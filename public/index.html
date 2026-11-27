@@ -302,7 +302,51 @@
         <input id="chatInput" type="text" placeholder="Message the auction room..." maxlength="240" />
         <button class="btn btn-gold btn-sm" type="submit">Send</button>
       </form>
+      <div class="emoji-comm-bar" aria-label="Send emoji directly">
+        <span class="emoji-lbl">TAP TO SEND EMOJI</span>
+        <div class="emoji-grid">
+          <button type="button" class="emoji-send-btn" data-emoji="🔥">🔥</button>
+          <button type="button" class="emoji-send-btn" data-emoji="💸">💸</button>
+          <button type="button" class="emoji-send-btn" data-emoji="🔨">🔨</button>
+          <button type="button" class="emoji-send-btn" data-emoji="🤯">🤯</button>
+          <button type="button" class="emoji-send-btn" data-emoji="🏏">🏏</button>
+          <button type="button" class="emoji-send-btn" data-emoji="🏆">🏆</button>
+          <button type="button" class="emoji-send-btn" data-emoji="👑">👑</button>
+          <button type="button" class="emoji-send-btn" data-emoji="😂">😂</button>
+          <button type="button" class="emoji-send-btn" data-emoji="💀">💀</button>
+          <button type="button" class="emoji-send-btn" data-emoji="👏">👏</button>
+          <button type="button" class="emoji-send-btn" data-emoji="🤑">🤑</button>
+          <button type="button" class="emoji-send-btn" data-emoji="🎯">🎯</button>
+          <button type="button" class="emoji-send-btn" data-emoji="🤝">🤝</button>
+          <button type="button" class="emoji-send-btn" data-emoji="⚡">⚡</button>
+          <button type="button" class="emoji-send-btn" data-emoji="🫡">🫡</button>
+          <button type="button" class="emoji-send-btn" data-emoji="❤️">❤️</button>
+        </div>
+      </div>
     </aside>
+
+    <!-- LOWER BROADCAST DECK: LATEST BUYS + UPCOMING PLAYERS IN SET -->
+    <section class="lower-broadcast-deck">
+      <div class="ticker-card glass-card luxury-border">
+        <div class="ticker-head">
+          <span class="ticker-title">🔨 LATEST BUYS</span>
+          <span id="latestBuysCount" class="mono muted tiny">0 SOLD</span>
+        </div>
+        <div id="latestBuysStrip" class="h-scroll-strip">
+          <span class="muted tiny">No players sold yet — waiting for the first gavel!</span>
+        </div>
+      </div>
+
+      <div class="ticker-card glass-card">
+        <div class="ticker-head">
+          <span class="ticker-title">🎲 UPCOMING IN THIS SET <span class="rand-pill">RANDOM DRAW</span></span>
+          <span id="upcomingSetCount" class="mono muted tiny">0 REMAINING</span>
+        </div>
+        <div id="upcomingSetStrip" class="h-scroll-strip">
+          <span class="muted tiny">Loading upcoming players in this set...</span>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- VIEW 4: POST-AUCTION AI RATING & ANALYTICS DASHBOARD -->

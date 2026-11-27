@@ -135,15 +135,33 @@ function nextIncrement(currentBidLakhs) {
   return 25;                             // 5 Cr+  -> +25L
 }
 
+function shuffleArray(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 function buildQueue(poolMode) {
-  const list = PLAYERS.slice();
+  let list = PLAYERS.slice();
   if (poolMode === 'blitz60') {
-    return list.sort((a, b) => b.ovr - a.ovr).slice(0, 60).sort((a, b) => a.set - b.set || b.ovr - a.ovr);
+    list = list.sort((a, b) => b.ovr - a.ovr).slice(0, 60);
+  } else if (poolMode === 'top120') {
+    list = list.sort((a, b) => b.ovr - a.ovr).slice(0, 120);
   }
-  if (poolMode === 'top120') {
-    return list.sort((a, b) => b.ovr - a.ovr).slice(0, 120).sort((a, b) => a.set - b.set || b.ovr - a.ovr);
-  }
-  return list;
+  // Group by Set (1..8) and randomly shuffle players within each Set every auction
+  const bySet = new Map();
+  list.forEach(p => {
+    if (!bySet.has(p.set)) bySet.set(p.set, []);
+    bySet.get(p.set).push(p);
+  });
+  const result = [];
+  Array.from(bySet.keys()).sort((a, b) => a - b).forEach(setNum => {
+    result.push(...shuffleArray(bySet.get(setNum)));
+  });
+  return result;
 }
 
 function getMaxAllowedBid(room, team) {
@@ -258,6 +276,34 @@ function serializeRoom(room) {
     timeLeft: room.timeLeft,
     unsoldCount: room.unsold.length,
     soldCount: room.soldHistory.length,
+    latestBuys: room.soldHistory.slice(-25).reverse().map(p => ({
+      id: p.id,
+      name: p.name,
+      role: p.role,
+      ovr: p.ovr,
+      soldTo: p.soldTo,
+      soldPrice: p.soldPrice,
+      country: p.country
+    })),
+    upcomingInSet: (() => {
+      if (!room.queue.length) return [];
+      const remaining = room.queue.slice(room.currentIndex + 1);
+      const activeSet = room.currentPlayer ? room.currentPlayer.set : (remaining[0]?.set ?? null);
+      const inSet = room.isAccelerated
+        ? remaining
+        : remaining.filter(p => p.set === activeSet);
+      // Sort alphabetically in the preview strip so the exact random draw order stays a surprise
+      return inSet.slice().sort((a, b) => a.name.localeCompare(b.name)).map(p => ({
+        id: p.id,
+        name: p.name,
+        role: p.role,
+        ovr: p.ovr,
+        basePrice: p.basePrice,
+        country: p.country,
+        overseas: p.overseas,
+        retainedBy: p.retainedBy
+      }));
+    })(),
     isAccelerated: room.isAccelerated,
     setNames: SET_NAMES,
     chat: room.chat.slice(-60),
@@ -839,7 +885,7 @@ io.on('connection', (socket) => {
     if (!room || room.hostSessionId !== currentSessionId || room.unsold.length === 0) return;
     if (room.botTimeout) clearTimeout(room.botTimeout);
     if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
-    room.queue = [...room.unsold];
+    room.queue = shuffleArray(room.unsold);
     room.unsold = [];
     room.currentIndex = -1;
     room.isAccelerated = true;

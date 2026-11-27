@@ -413,3 +413,78 @@ kbd { background: #1e293b; border: 1px solid var(--border); padding: 1px 6px; bo
 }
 .toast.err { border-color: var(--crimson); color: #fecaca; }
 .toast.ok { border-color: var(--emerald); color: #bbf7d0; }
+
+
+/* DIRECT EMOJI COMMUNICATION BAR UNDER CHAT */
+.emoji-comm-bar {
+  margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border);
+}
+.emoji-lbl {
+  display: block; font-size: 9.5px; font-weight: 800; letter-spacing: 1px;
+  color: var(--muted); margin-bottom: 6px;
+}
+.emoji-grid {
+  display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px;
+}
+.emoji-send-btn {
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+  height: 30px; font-size: 15px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .1s, border-color .15s, background .15s;
+}
+.emoji-send-btn:hover {
+  transform: scale(1.12); border-color: var(--gold); background: rgba(212, 175, 55, 0.16);
+}
+.emoji-send-btn:active { transform: scale(0.95); }
+.chat-msg.emoji-only { font-size: 20px; line-height: 1.25; }
+.chat-msg.emoji-only .who { font-size: 12px; vertical-align: middle; }
+
+/* LOWER BROADCAST DECK (FULL-WIDTH UNDER 3-COLUMN ARENA) */
+.lower-broadcast-deck {
+  grid-column: 1 / -1;
+  display: flex; flex-direction: column; gap: 12px;
+  margin-top: 2px;
+}
+.ticker-card { padding: 13px 16px; border-radius: 14px; }
+.ticker-head {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 10px; gap: 8px;
+}
+.ticker-title {
+  font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--gold);
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.rand-pill {
+  font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 99px;
+  background: rgba(59, 130, 246, 0.18); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.35);
+  letter-spacing: 0.7px;
+}
+.h-scroll-strip {
+  display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px;
+  scroll-behavior: smooth;
+  scrollbar-width: thin; scrollbar-color: var(--gold-deep) rgba(15, 23, 42, 0.6);
+}
+.h-scroll-strip::-webkit-scrollbar { height: 6px; }
+.h-scroll-strip::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); border-radius: 99px; }
+.h-scroll-strip::-webkit-scrollbar-thumb { background: var(--gold-deep); border-radius: 99px; }
+
+.buy-chip, .upcoming-chip {
+  flex: 0 0 auto;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid var(--border);
+  border-radius: 11px; padding: 9px 13px;
+  min-width: 195px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.buy-chip { border-color: var(--border-gold); }
+.buy-chip-top, .upcoming-chip-top {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 700;
+}
+.buy-team-tag {
+  font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 5px;
+}
+.buy-chip-sub, .upcoming-chip-sub {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11.5px; color: var(--muted);
+}

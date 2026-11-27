@@ -209,6 +209,9 @@ $('chatForm').onsubmit = (e) => {
 document.querySelectorAll('.react-btn').forEach(btn => {
   btn.onclick = () => socket.emit('chat:send', { message: btn.dataset.msg });
 });
+document.querySelectorAll('.emoji-send-btn').forEach(btn => {
+  btn.onclick = () => socket.emit('chat:send', { message: btn.dataset.emoji });
+});
 
 // Stats Tabs
 document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -388,13 +391,61 @@ function renderArena() {
 
   updateTimerUI();
 
-  // Chat
+  // Chat (highlight emoji-only messages nicely)
   const chatBox = $('chatBox');
-  chatBox.innerHTML = state.chat.map(c => c.system
-    ? `<div class="chat-msg sys">${escapeHtml(c.text)}</div>`
-    : `<div class="chat-msg"><span class="who">[${escapeHtml(c.teamId)}] ${escapeHtml(c.sender)}:</span><span>${escapeHtml(c.text)}</span></div>`
-  ).join('');
+  chatBox.innerHTML = state.chat.map(c => {
+    if (c.system) return `<div class="chat-msg sys">${escapeHtml(c.text)}</div>`;
+    const isShortEmoji = /^[\p{Emoji}‍️\s]{1,8}$/u.test(c.text);
+    return `<div class="chat-msg ${isShortEmoji ? 'emoji-only' : ''}"><span class="who">[${escapeHtml(c.teamId)}] ${escapeHtml(c.sender)}:</span><span>${escapeHtml(c.text)}</span></div>`;
+  }).join('');
   chatBox.scrollTop = chatBox.scrollHeight;
+
+  // Lower Broadcast Deck: Latest Buys (Horizontal Scroll)
+  const buys = state.latestBuys || [];
+  $('latestBuysCount').textContent = `${state.soldCount || 0} SOLD`;
+  const buysStrip = $('latestBuysStrip');
+  if (buys.length === 0) {
+    buysStrip.innerHTML = '<span class="muted tiny">No players sold yet — waiting for the first gavel!</span>';
+  } else {
+    buysStrip.innerHTML = buys.map(b => {
+      const team = state.teams[b.soldTo];
+      const bg = team ? team.color : '#334155';
+      const fg = team ? team.text : '#fff';
+      return `
+        <div class="buy-chip">
+          <div class="buy-chip-top">
+            <span>${escapeHtml(b.name)}</span>
+            <span class="buy-team-tag" style="background:${bg};color:${fg}">${escapeHtml(b.soldTo)}</span>
+          </div>
+          <div class="buy-chip-sub">
+            <span>${b.role} • OVR ${b.ovr}</span>
+            <strong class="mono gold">${fmtLakhs(b.soldPrice)}</strong>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Lower Broadcast Deck: Upcoming Players in Current Set (Horizontal Scroll)
+  const upcoming = state.upcomingInSet || [];
+  $('upcomingSetCount').textContent = `${upcoming.length} REMAINING IN SET`;
+  const upStrip = $('upcomingSetStrip');
+  if (upcoming.length === 0) {
+    upStrip.innerHTML = '<span class="muted tiny">Last player of this set is currently on the block!</span>';
+  } else {
+    upStrip.innerHTML = upcoming.map(u => `
+      <div class="upcoming-chip">
+        <div class="upcoming-chip-top">
+          <span>${escapeHtml(u.name)}</span>
+          <span class="mono gold tiny">OVR ${u.ovr}</span>
+        </div>
+        <div class="upcoming-chip-sub">
+          <span>${u.role} • ${escapeHtml(u.country)}${u.overseas ? ' ✈' : ''}</span>
+          <span class="mono">Base ${fmtLakhs(u.basePrice)}</span>
+        </div>
+      </div>
+    `).join('');
+  }
 }
 
 function updateTimerUI() {
