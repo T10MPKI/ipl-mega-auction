@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>IPL Mega Auction — Royal Broadcast Edition</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -493,6 +493,27 @@
       <div id="registerBody" class="modal-body register-list"></div>
     </div>
   </div>
+
+  <!-- NATIVE MOBILE BOTTOM TAB BAR (Hidden on Desktop, Active in Live Arena on Mobile) -->
+  <nav id="mobileBottomNav" class="mobile-bottom-nav hidden" aria-label="Mobile Arena Navigation">
+    <button type="button" class="mnav-btn active" data-mview="stage">
+      <span class="mnav-ico">🔨</span>
+      <span class="mnav-lbl">Stage</span>
+    </button>
+    <button type="button" class="mnav-btn" data-mview="purses">
+      <span class="mnav-ico">💰</span>
+      <span class="mnav-lbl">Teams</span>
+    </button>
+    <button type="button" class="mnav-btn" data-mview="chat">
+      <span class="mnav-ico">💬</span>
+      <span class="mnav-lbl">Chat</span>
+      <span id="mnavChatDot" class="mnav-dot hidden"></span>
+    </button>
+    <button type="button" class="mnav-btn" data-mview="ticker">
+      <span class="mnav-ico">📊</span>
+      <span class="mnav-lbl">Buys &amp; Set</span>
+    </button>
+  </nav>
 
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>

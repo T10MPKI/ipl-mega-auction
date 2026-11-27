@@ -13,6 +13,8 @@ const SESSION_ID = getSessionId();
 
 let state = null;
 let activeStatsTab = 'ipl';
+let activeMobileView = 'stage';
+let lastSeenChatCount = 0;
 let soundEnabled = true;
 let lastBioPlayer = null;
 let allPlayersCache = [];
@@ -213,6 +215,28 @@ document.querySelectorAll('.emoji-send-btn').forEach(btn => {
   btn.onclick = () => socket.emit('chat:send', { message: btn.dataset.emoji });
 });
 
+// Native Mobile Bottom Nav Tabs
+function setMobileView(view) {
+  activeMobileView = view;
+  const arena = $('viewArena');
+  if (arena) arena.setAttribute('data-mview', view);
+  document.querySelectorAll('.mnav-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.mview === view);
+  });
+  if (view === 'chat') {
+    $('mnavChatDot')?.classList.add('hidden');
+    if (state?.chat) lastSeenChatCount = state.chat.length;
+    setTimeout(() => {
+      const cb = $('chatBox');
+      if (cb) cb.scrollTop = cb.scrollHeight;
+    }, 30);
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+document.querySelectorAll('.mnav-btn').forEach(btn => {
+  btn.onclick = () => setMobileView(btn.dataset.mview);
+});
+
 // Stats Tabs
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.onclick = () => {
@@ -257,7 +281,10 @@ function renderAll() {
   const isHost = state.hostSessionId === SESSION_ID;
   $('viewLanding').classList.add('hidden');
   $('viewLobby').classList.toggle('hidden', state.status !== 'LOBBY');
-  $('viewArena').classList.toggle('hidden', !(state.status === 'LIVE' || state.status === 'PAUSED'));
+  const inArena = (state.status === 'LIVE' || state.status === 'PAUSED');
+  $('viewArena').classList.toggle('hidden', !inArena);
+  $('viewArena').setAttribute('data-mview', activeMobileView);
+  $('mobileBottomNav')?.classList.toggle('hidden', !inArena);
   $('viewRatings').classList.toggle('hidden', state.status !== 'ENDED');
 
   if (state.status === 'LOBBY') {
@@ -399,6 +426,12 @@ function renderArena() {
     return `<div class="chat-msg ${isShortEmoji ? 'emoji-only' : ''}"><span class="who">[${escapeHtml(c.teamId)}] ${escapeHtml(c.sender)}:</span><span>${escapeHtml(c.text)}</span></div>`;
   }).join('');
   chatBox.scrollTop = chatBox.scrollHeight;
+  if (activeMobileView === 'chat') {
+    lastSeenChatCount = state.chat.length;
+    $('mnavChatDot')?.classList.add('hidden');
+  } else if (state.chat.length > lastSeenChatCount) {
+    $('mnavChatDot')?.classList.remove('hidden');
+  }
 
   // Lower Broadcast Deck: Latest Buys (Horizontal Scroll)
   const buys = state.latestBuys || [];

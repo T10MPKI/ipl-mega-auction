@@ -488,3 +488,313 @@ kbd { background: #1e293b; border: 1px solid var(--border); padding: 1px 6px; bo
   display: flex; justify-content: space-between; align-items: center;
   font-size: 11.5px; color: var(--muted);
 }
+
+
+/* =========================================================
+   DESKTOP, TABLET & MOBILE RESPONSIVE COMPATIBILITY (v3.2)
+   ========================================================= */
+
+/* Eliminate 300ms tap delay on mobile rapid bidding */
+button, .btn, .team-card, .purse-item, .tab-btn, .emoji-send-btn, .react-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Tablet & Small Laptop (<= 1120px) */
+@media (max-width: 1120px) {
+  .arena-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 0 12px 28px;
+  }
+  /* Put Live Bidding Stage FIRST on tablet & mobile so users see the player & bid button immediately */
+  .stage-center { order: 1; }
+  .lower-broadcast-deck { order: 2; }
+  .sidebar-left { order: 3; }
+  .sidebar-right { order: 4; height: 460px; }
+
+  /* Show franchise purses in a compact 2-column grid on tablet/mobile */
+  .purse-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+    gap: 8px;
+  }
+}
+
+/* Mobile Phones (<= 768px) */
+@media (max-width: 768px) {
+  .topbar {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .brand-crest { width: 34px; height: 34px; font-size: 18px; border-radius: 9px; }
+  .brand h1 { font-size: 14.5px; letter-spacing: 0.8px; }
+  .sub { display: none; }
+  .top-actions {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .top-actions .btn { padding: 7px 10px; font-size: 12px; }
+  .room-pill { width: 100%; justify-content: space-between; }
+
+  .container { margin: 14px auto; padding: 0 12px 32px; }
+  .glass-card { padding: 15px; border-radius: 14px; }
+
+  .hero-banner { margin: 4px auto 18px; }
+  .hero-headline { font-size: 24px; }
+  .hero-desc { font-size: 13px; margin-bottom: 14px; }
+  .hero-metrics { gap: 6px; }
+  .metric-chip { padding: 5px 10px; font-size: 11.5px; }
+
+  .hero-grid { grid-template-columns: 1fr; gap: 14px; }
+  .form-row { grid-template-columns: 1fr; gap: 0; }
+
+  /* Prevent iOS Safari auto-zoom on input focus */
+  input, select, textarea { font-size: 16px !important; }
+
+  /* Lobby */
+  .lobby-header { flex-direction: column; align-items: flex-start; }
+  .lobby-actions { width: 100%; }
+  .lobby-actions .btn { flex: 1; }
+  .rules-strip { gap: 8px; padding: 10px 12px; font-size: 11.5px; }
+  .franchise-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .team-card { padding: 12px; }
+  .team-card h4 { font-size: 13.5px; }
+
+  /* Live Arena Player Card */
+  .host-bar { gap: 6px; padding: 9px 10px; }
+  .player-hero { gap: 12px; }
+  .avatar-box { width: 88px; height: 88px; border-radius: 12px; }
+  .initials { font-size: 26px; }
+  .name-row h2 { font-size: 19px; }
+  .player-sub { font-size: 12px; }
+  .bio-text { font-size: 12px; }
+
+  /* Stats Grid: 2 columns on mobile */
+  .stats-tabs { gap: 4px; }
+  .tab-btn { flex: 1; text-align: center; padding: 7px 6px; font-size: 11px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 7px; }
+
+  /* Bid Console: Thumb-friendly & crisp */
+  .bid-readout { grid-template-columns: 1fr auto; gap: 8px; }
+  .center-block { grid-column: 1 / -1; order: 3; }
+  .bid-amount { font-size: 24px; }
+  .timer-num { font-size: 24px; }
+  .btn-bid {
+    min-height: 54px;
+    font-size: 16px;
+    padding: 14px 12px;
+  }
+  .kbd { display: none; } /* Hide desktop SPACE badge on touch screens */
+
+  /* Emoji bar: 8 columns with comfortable tap height */
+  .emoji-grid { grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .emoji-send-btn { height: 34px; font-size: 16px; }
+
+  /* Lower Broadcast Tickers */
+  .buy-chip, .upcoming-chip { min-width: 170px; padding: 8px 10px; }
+
+  /* Modals: Full-height mobile friendly */
+  .modal { padding: 8px; align-items: flex-end; }
+  .modal-card, .modal-wide {
+    max-width: 100%;
+    max-height: 90vh;
+    border-radius: 18px 18px 12px 12px;
+  }
+  .rules-grid { grid-template-columns: 1fr; }
+  .pillar-row { grid-template-columns: repeat(2, 1fr); }
+  .gavel-card { padding: 26px 24px; width: 92%; }
+  .gavel-status { font-size: 32px; }
+
+  /* Ratings Dashboard */
+  .ratings-hero { flex-direction: column; align-items: flex-start; }
+  .rating-actions { width: 100%; }
+  .rating-actions .btn { flex: 1; }
+  .awards-grid { grid-template-columns: 1fr; }
+  .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+
+  /* Toast positioned safely above bottom bar */
+  .toast-stack {
+    left: 12px; right: 12px; bottom: 14px; max-width: none;
+  }
+}
+
+/* Extra-small phones (<= 400px) */
+@media (max-width: 400px) {
+  .franchise-grid { grid-template-columns: 1fr; }
+  .purse-list { grid-template-columns: 1fr; }
+  .emoji-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+
+/* =========================================================
+   NATIVE MOBILE APP SHELL (v3.3 — Niche Mobile Experience)
+   Desktop (> 768px) remains completely untouched!
+   ========================================================= */
+.mobile-bottom-nav { display: none; }
+
+@media (max-width: 768px) {
+  body {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Compact, sleek 2-line-max mobile topbar */
+  .topbar {
+    padding: 8px 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .brand { gap: 9px; }
+  .brand-crest { width: 32px; height: 32px; font-size: 16px; border-radius: 8px; }
+  .brand h1 { font-size: 13.5px; letter-spacing: 0.6px; }
+  .badge-live { font-size: 9px; padding: 2px 6px; }
+  .top-actions {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 5px; flex-wrap: nowrap; overflow-x: auto;
+  }
+  .conn-pill { padding: 4px 8px; font-size: 10.5px; flex-shrink: 0; }
+  #connText { display: none; } /* Show clean status dot on mobile */
+  .top-actions .btn {
+    padding: 6px 9px; font-size: 11px; white-space: nowrap; flex-shrink: 0;
+  }
+  .room-pill {
+    width: auto; padding: 3px 6px 3px 9px; gap: 6px; font-size: 11px; flex-shrink: 0;
+  }
+  .room-pill .btn-xs { padding: 4px 7px; font-size: 10px; }
+
+  /* Native Mobile Arena: Tab-Switched Views instead of Stretched Vertical Stack */
+  .arena-layout {
+    display: block !important;
+    margin: 10px auto 0;
+    padding: 0 10px 16px;
+  }
+
+  /* Hide non-active mobile tabs cleanly */
+  .arena-layout[data-mview="stage"] .sidebar-left,
+  .arena-layout[data-mview="stage"] .sidebar-right,
+  .arena-layout[data-mview="stage"] .lower-broadcast-deck { display: none !important; }
+
+  .arena-layout[data-mview="purses"] .stage-center,
+  .arena-layout[data-mview="purses"] .sidebar-right,
+  .arena-layout[data-mview="purses"] .lower-broadcast-deck { display: none !important; }
+
+  .arena-layout[data-mview="chat"] .stage-center,
+  .arena-layout[data-mview="chat"] .sidebar-left,
+  .arena-layout[data-mview="chat"] .lower-broadcast-deck { display: none !important; }
+
+  .arena-layout[data-mview="ticker"] .stage-center,
+  .arena-layout[data-mview="ticker"] .sidebar-left,
+  .arena-layout[data-mview="ticker"] .sidebar-right { display: none !important; }
+
+  /* Compact, Niche Player Stage Card on Mobile */
+  .player-stage { padding: 13px; border-radius: 16px; }
+  .stage-meta { margin-bottom: 10px; }
+  .pill-set { font-size: 10.5px; padding: 3px 9px; }
+
+  .player-hero {
+    display: flex; flex-direction: row; flex-wrap: nowrap;
+    gap: 11px; align-items: center;
+  }
+  .avatar-box { width: 72px; height: 72px; border-radius: 12px; flex-shrink: 0; }
+  .initials { font-size: 22px; }
+  .ovr-shield { bottom: 3px; right: 3px; padding: 1px 5px; border-radius: 6px; }
+  .ovr-lbl { font-size: 7px; }
+  .ovr-val { font-size: 12px; }
+
+  .player-info { min-width: 0; }
+  .name-row h2 { font-size: 17px; line-height: 1.2; }
+  .player-sub { font-size: 11.5px; margin-top: 2px; }
+  .retained-tag { font-size: 10px; padding: 2px 7px; margin-top: 4px; }
+  .tag-row { margin-top: 5px; gap: 4px; }
+  .tag { font-size: 10px; padding: 1px 7px; }
+  .bio-text {
+    margin-top: 6px; font-size: 11.5px; line-height: 1.38;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .web-links { margin-top: 5px; gap: 10px; font-size: 11px; }
+
+  /* Compact 3-Tab Stats */
+  .stats-panel { margin-top: 10px; padding: 9px; border-radius: 12px; }
+  .stats-tabs { margin-bottom: 8px; }
+  .tab-btn { padding: 6px 4px; font-size: 10.5px; }
+  .stats-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .stat-box { padding: 6px 4px; border-radius: 8px; }
+  .stat-box .k { font-size: 9px; }
+  .stat-box .v { font-size: 13px; margin-top: 1px; }
+
+  /* Compact Bid Console */
+  .bid-panel { margin-top: 10px; padding-top: 10px; }
+  .bid-readout { grid-template-columns: 1fr auto; gap: 6px; }
+  .bid-amount { font-size: 22px; }
+  .timer-num { font-size: 22px; }
+  .bidder-badge { font-size: 12px; padding: 4px 9px; width: 100%; text-align: center; }
+  .timer-track { margin: 8px 0; height: 6px; }
+  .bid-tape { margin-bottom: 6px; min-height: 22px; }
+  .btn-bid {
+    min-height: 52px; font-size: 15.5px; border-radius: 12px;
+    box-shadow: 0 8px 22px rgba(34, 197, 94, 0.35);
+  }
+  .bid-footer-row { margin-top: 6px; font-size: 11px; }
+
+  /* Dedicated Mobile Chat View: Full viewport height feel */
+  .sidebar-right {
+    height: calc(100vh - 165px);
+    min-height: 420px;
+    padding: 13px;
+  }
+  .emoji-grid { grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .emoji-send-btn { height: 34px; font-size: 16px; }
+
+  /* Dedicated Mobile Purses View */
+  .sidebar-left { padding: 13px; }
+  .purse-list { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+
+  /* Dedicated Mobile Ticker View */
+  .lower-broadcast-deck { gap: 12px; }
+  .ticker-card { padding: 13px; }
+  .h-scroll-strip { gap: 8px; }
+
+  /* Host Deck compact on mobile */
+  .host-bar { padding: 8px 10px; gap: 5px; margin-bottom: 10px; }
+  .host-bar .btn-xs { padding: 5px 8px; font-size: 11px; }
+  .host-bar .select-sm { font-size: 12px !important; padding: 4px 6px; }
+
+  /* Native Mobile Bottom Navigation Bar */
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 90;
+    background: rgba(7, 11, 22, 0.96);
+    border-top: 1px solid var(--border-gold);
+    backdrop-filter: blur(18px);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
+  }
+  .mnav-btn {
+    background: transparent; border: none; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; padding: 5px 4px; border-radius: 10px; cursor: pointer; position: relative;
+    transition: color .15s, background .15s;
+  }
+  .mnav-ico { font-size: 18px; line-height: 1; }
+  .mnav-lbl { font-size: 10.5px; font-weight: 700; letter-spacing: 0.2px; }
+  .mnav-btn.active {
+    color: var(--gold);
+    background: rgba(212, 175, 55, 0.14);
+  }
+  .mnav-dot {
+    position: absolute; top: 4px; right: 24%;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--crimson); box-shadow: 0 0 8px var(--crimson);
+  }
+
+  /* Keep toasts safely above the mobile bottom tab bar */
+  .toast-stack {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+}
