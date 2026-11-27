@@ -1,7 +1,17 @@
-const socket = io();
+const socket = io({ reconnection: true, reconnectionAttempts: 15, reconnectionDelay: 1000 });
+
+// Persistent sessionId so page refresh or mobile sleep NEVER loses your franchise
+function getSessionId() {
+  let id = localStorage.getItem('ipl_auction_sid');
+  if (!id) {
+    id = 'sid_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem('ipl_auction_sid', id);
+  }
+  return id;
+}
+const SESSION_ID = getSessionId();
 
 let state = null;
-let mySocketId = null;
 let activeStatsTab = 'ipl';
 let soundEnabled = true;
 let lastBioPlayer = null;
@@ -15,10 +25,19 @@ function fmtLakhs(l) {
   return `₹${l} L`;
 }
 
-// Simple Web Audio API tones
+function showToast(msg, type = 'info') {
+  const stack = $('toastStack');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3200);
+}
+
+// Web Audio API Luxury Tones
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
-function playTone(freq, dur = 0.12, type = 'sine') {
+function playTone(freq, dur = 0.11, type = 'sine') {
   if (!soundEnabled) return;
   try {
     if (!audioCtx) audioCtx = new AudioCtx();
@@ -26,7 +45,7 @@ function playTone(freq, dur = 0.12, type = 'sine') {
     const gain = audioCtx.createGain();
     osc.type = type;
     osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
@@ -35,15 +54,40 @@ function playTone(freq, dur = 0.12, type = 'sine') {
   } catch {}
 }
 
-// Auto-fill room code if opened via /room/XXXXXX
-(function checkUrlRoom() {
-  const m = window.location.pathname.match(/\/room\/([A-Za-z0-9]{6})/i);
-  if (m) {
-    $('joinCode').value = m[1].toUpperCase();
-  }
-})();
+// Connection Indicator + Auto-Rejoin on Refresh / Reconnect
+socket.on('connect', () => {
+  $('connBadge').className = 'conn-pill online';
+  $('connText').textContent = 'Connected';
 
-socket.on('connect', () => { mySocketId = socket.id; });
+  // Auto-rejoin if user refreshed inside an active /room/XXXXXX
+  const urlMatch = window.location.pathname.match(/\/room\/([A-Za-z0-9]{6})/i);
+  const savedCode = localStorage.getItem('ipl_auction_room');
+  const savedName = localStorage.getItem('ipl_auction_name') || '';
+
+  if (urlMatch) {
+    const code = urlMatch[1].toUpperCase();
+    $('joinCode').value = code;
+    if (savedCode === code) {
+      socket.emit('room:join', { sessionId: SESSION_ID, code, name: savedName }, (res) => {
+        if (res?.ok) {
+          state = res.room;
+          renderAll();
+          if (res.reconnected) showToast(`Reconnected to Room ${code}`, 'ok');
+        }
+      });
+    }
+  }
+});
+
+socket.on('disconnect', () => {
+  $('connBadge').className = 'conn-pill offline';
+  $('connText').textContent = 'Reconnecting...';
+});
+
+// Rules Modal Helpers
+window.openRulesModal = () => $('rulesModal').classList.remove('hidden');
+$('btnRules').onclick = () => $('rulesModal').classList.remove('hidden');
+$('closeRulesModal').onclick = () => $('rulesModal').classList.add('hidden');
 
 // Create Room
 $('btnCreateRoom').onclick = () => {
@@ -51,14 +95,18 @@ $('btnCreateRoom').onclick = () => {
   const settings = {
     purseCr: Number($('createPurse').value) || 120,
     timerSec: Number($('createTimer').value) || 15,
+    minSquad: Number($('createMinSquad').value) || 15,
     poolMode: $('createPool').value,
     aiBots: $('createBots').checked
   };
-  socket.emit('room:create', { name, settings }, (res) => {
+  localStorage.setItem('ipl_auction_name', name);
+  socket.emit('room:create', { sessionId: SESSION_ID, name, settings }, (res) => {
     if (res?.ok) {
+      localStorage.setItem('ipl_auction_room', res.code);
       window.history.replaceState({}, '', `/room/${res.code}`);
       state = res.room;
       renderAll();
+      showToast(`Room ${res.code} created! Share the invite link.`, 'ok');
     }
   });
 };
@@ -68,14 +116,21 @@ $('btnJoinRoom').onclick = () => {
   const name = $('joinName').value.trim() || 'Manager';
   const code = $('joinCode').value.trim().toUpperCase();
   $('landingError').textContent = '';
-  socket.emit('room:join', { code, name }, (res) => {
+  if (code.length !== 6) {
+    $('landingError').textContent = 'Please enter a valid 6-character room code.';
+    return;
+  }
+  localStorage.setItem('ipl_auction_name', name);
+  socket.emit('room:join', { sessionId: SESSION_ID, code, name }, (res) => {
     if (!res?.ok) {
       $('landingError').textContent = res?.error || 'Could not join room';
       return;
     }
+    localStorage.setItem('ipl_auction_room', res.code);
     window.history.replaceState({}, '', `/room/${res.code}`);
     state = res.room;
     renderAll();
+    showToast(`Joined Room ${res.code}! Claim your franchise.`, 'ok');
   });
 };
 
@@ -83,22 +138,30 @@ $('btnCopyLink').onclick = () => {
   if (!state) return;
   const link = `${window.location.origin}/room/${state.code}`;
   navigator.clipboard?.writeText(link);
-  $('btnCopyLink').textContent = 'Copied!';
-  setTimeout(() => ($('btnCopyLink').textContent = 'Copy Invite Link'), 1800);
+  showToast('Invite link copied! Send it on WhatsApp or Discord.', 'ok');
 };
 
 $('btnSound').onclick = () => {
   soundEnabled = !soundEnabled;
-  $('btnSound').textContent = soundEnabled ? '🔊 Sound ON' : '🔇 Sound OFF';
+  $('btnSound').textContent = soundEnabled ? '🔊' : '🔇';
 };
 
 // Host Controls
-$('btnStartAuction').onclick = () => socket.emit('host:start');
+$('btnStartAuction').onclick = () => {
+  socket.emit('host:start', {}, (res) => {
+    if (!res?.ok && res?.error) showToast(res.error, 'err');
+  });
+};
 $('btnPause').onclick = () => socket.emit('host:togglePause');
+$('btnUndoBid').onclick = () => {
+  socket.emit('host:undoBid', {}, (res) => {
+    if (!res?.ok && res?.error) showToast(res.error, 'err');
+  });
+};
 $('btnSkip').onclick = () => socket.emit('host:skip');
 $('btnAccel').onclick = () => socket.emit('host:accelerated');
 $('btnFinish').onclick = () => {
-  if (confirm('Finish the auction now and generate AI Team Ratings?')) {
+  if (confirm('Finish the auction now and generate the 6-Pillar AI Team Ratings?')) {
     socket.emit('host:finish');
   }
 };
@@ -109,16 +172,33 @@ $('jumpSetSelect').onchange = (e) => {
   }
 };
 
-// Bid Button
-$('btnBid').onclick = () => {
-  socket.emit('auction:bid', {}, (res) => {
+// Place Bid (with Race-Condition ExpectedBid Guard)
+function triggerBid() {
+  if (!state || state.status !== 'LIVE' || state.phase !== 'BIDDING') return;
+  socket.emit('auction:bid', { expectedBid: state.nextBid }, (res) => {
     if (!res?.ok && res?.reason) {
-      $('bidStatusMsg').textContent = res.reason;
+      showToast(res.reason, 'err');
     }
   });
-};
+}
+$('btnBid').onclick = triggerBid;
 
-// Chat
+// Desktop Spacebar Shortcut (ignored when typing in inputs)
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+    if (state && state.status === 'LIVE' && !$('btnBid').disabled) {
+      e.preventDefault();
+      triggerBid();
+    }
+  }
+  if (e.code === 'Escape') {
+    $('rulesModal').classList.add('hidden');
+    $('squadModal').classList.add('hidden');
+    $('registerModal').classList.add('hidden');
+  }
+});
+
+// Chat & Quick Reactions
 $('chatForm').onsubmit = (e) => {
   e.preventDefault();
   const msg = $('chatInput').value.trim();
@@ -126,6 +206,9 @@ $('chatForm').onsubmit = (e) => {
   socket.emit('chat:send', { message: msg });
   $('chatInput').value = '';
 };
+document.querySelectorAll('.react-btn').forEach(btn => {
+  btn.onclick = () => socket.emit('chat:send', { message: btn.dataset.msg });
+});
 
 // Stats Tabs
 document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -137,7 +220,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   };
 });
 
-// Socket Events
+// Socket Broadcasts
 socket.on('room:update', (room) => {
   state = room;
   renderAll();
@@ -147,22 +230,20 @@ socket.on('auction:tick', ({ timeLeft }) => {
   if (!state) return;
   state.timeLeft = timeLeft;
   updateTimerUI();
-  if (timeLeft <= 3 && timeLeft > 0) playTone(520, 0.08, 'triangle');
+  if (timeLeft <= 3 && timeLeft > 0) playTone(540, 0.08, 'triangle');
 });
 
-socket.on('auction:bid', () => {
-  playTone(760, 0.1, 'sine');
-});
+socket.on('auction:bid', () => playTone(780, 0.09, 'sine'));
 
 socket.on('auction:result', (res) => {
-  playTone(res.status === 'SOLD' ? 880 : 240, 0.25, 'square');
+  playTone(res.status === 'SOLD' ? 920 : 240, 0.25, 'square');
   $('gavelStatus').textContent = res.status === 'SOLD' ? '🔨 SOLD!' : '❌ UNSOLD';
   $('gavelPlayer').textContent = res.player.name;
   $('gavelDetail').textContent = res.status === 'SOLD'
     ? `to ${res.teamName} (${res.teamId}) for ${fmtLakhs(res.price)}`
-    : 'Moved to Accelerated Round pool';
+    : 'Moved to Accelerated Round Pool';
   $('gavelOverlay').classList.remove('hidden');
-  setTimeout(() => $('gavelOverlay').classList.add('hidden'), 2200);
+  setTimeout(() => $('gavelOverlay').classList.add('hidden'), 2300);
 });
 
 function renderAll() {
@@ -170,7 +251,7 @@ function renderAll() {
   $('roomPill').classList.remove('hidden');
   $('roomCodeText').textContent = state.code;
 
-  const isHost = state.hostSocketId === mySocketId;
+  const isHost = state.hostSessionId === SESSION_ID;
   $('viewLanding').classList.add('hidden');
   $('viewLobby').classList.toggle('hidden', state.status !== 'LOBBY');
   $('viewArena').classList.toggle('hidden', !(state.status === 'LIVE' || state.status === 'PAUSED'));
@@ -178,10 +259,14 @@ function renderAll() {
 
   if (state.status === 'LOBBY') {
     $('hostLobbyControls').classList.toggle('hidden', !isHost);
+    $('lobbyPurse').textContent = `₹${state.settings.purseCr} Cr`;
+    $('lobbyTimer').textContent = `${state.settings.timerSec}s`;
+    $('lobbySquad').textContent = `${state.settings.minSquad}–${state.settings.maxSquad}`;
     renderLobby();
   } else if (state.status === 'LIVE' || state.status === 'PAUSED') {
     $('hostControlsBar').classList.toggle('hidden', !isHost);
     $('btnPause').textContent = state.status === 'PAUSED' ? '▶ Resume' : '⏸ Pause';
+    $('pauseBadge').classList.toggle('hidden', state.status !== 'PAUSED');
     $('unsoldCount').textContent = state.unsoldCount;
     renderArena();
   } else if (state.status === 'ENDED') {
@@ -190,52 +275,62 @@ function renderAll() {
 }
 
 function renderLobby() {
-  const myTeamId = state.participants[mySocketId]?.teamId;
+  const myTeamId = state.participants[SESSION_ID]?.teamId;
   const grid = $('franchiseGrid');
   grid.innerHTML = '';
   Object.values(state.teams).forEach(t => {
     const div = document.createElement('div');
     const isMine = t.id === myTeamId;
-    const claimed = Boolean(t.ownerSocketId);
+    const claimed = Boolean(t.ownerSessionId);
     div.className = `team-card ${isMine ? 'mine' : claimed ? 'claimed' : ''}`;
+    div.style.setProperty('--team-color', t.accent || t.color);
     div.innerHTML = `
       <span class="team-badge" style="background:${t.color};color:${t.text}">${t.id}</span>
       <h4>${t.name}</h4>
-      <p class="muted" style="margin-top:6px;">Purse: ${fmtLakhs(t.purseLakhs)}</p>
-      <p style="margin-top:8px;font-size:12px;font-weight:700;color:${isMine ? '#4ade80' : claimed ? '#f5b921' : '#94a3b8'}">
-        ${isMine ? '✓ Your Franchise' : claimed ? `Claimed by ${t.ownerName}` : 'Click to Claim'}
+      <p class="muted mono" style="margin-top:6px;">Purse: ${fmtLakhs(t.purseLakhs)}</p>
+      <p style="margin-top:10px;font-size:12px;font-weight:700;color:${isMine ? '#4ade80' : claimed ? '#f5d061' : '#94a3b8'}">
+        ${isMine ? '✓ Your Franchise' : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Tap to Claim Franchise'}
       </p>
     `;
-    div.onclick = () => socket.emit('team:claim', { teamId: t.id });
+    div.onclick = () => {
+      socket.emit('team:claim', { teamId: t.id }, (res) => {
+        if (!res?.ok && res?.error) showToast(res.error, 'err');
+      });
+    };
     grid.appendChild(div);
   });
 }
 
 function renderArena() {
-  // Purses sidebar
   const list = $('teamPurseList');
   list.innerHTML = '';
   Object.values(state.teams).forEach(t => {
-    const ov = t.squad.filter(p => p.overseas).length;
     const item = document.createElement('div');
     item.className = `purse-item ${state.highestBidder === t.id ? 'leading' : ''}`;
+    const pct = Math.min(100, Math.round((t.squad.length / state.settings.maxSquad) * 100));
     item.innerHTML = `
-      <div>
-        <strong style="color:${t.color === '#1B2133' ? '#D4AF37' : t.color}">${t.id}</strong>
-        <span class="muted tiny">(${t.ownerName || 'Open'})</span>
-        <div class="tiny muted">${t.squad.length}/25 • OS ${ov}/8</div>
+      <div class="purse-top">
+        <div>
+          <span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span>
+          <strong style="color:${t.accent || t.color}">${t.id}</strong>
+          <span class="muted tiny">(${escapeHtml(t.ownerName || 'Open')})</span>
+        </div>
+        <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
       </div>
-      <strong>${fmtLakhs(t.purseLakhs)}</strong>
+      <div class="tiny muted" style="display:flex;justify-content:space-between;margin-top:4px;">
+        <span>Squad ${t.squad.length}/${state.settings.maxSquad}</span>
+        <span>OS ${t.overseasCount}/${state.settings.maxOverseas}</span>
+      </div>
+      <div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%"></div></div>
     `;
     item.onclick = () => openSquadModal(t);
     list.appendChild(item);
   });
 
-  // Player stage
   const p = state.currentPlayer;
   if (p) {
     $('setBadge').textContent = state.isAccelerated ? '⚡ Accelerated Round' : (state.setNames[p.set] || `Set ${p.set}`);
-    $('queueProgress').textContent = `Player ${state.currentIndex + 1} / ${state.totalInQueue}`;
+    $('queueProgress').textContent = `PLAYER ${state.currentIndex + 1} / ${state.totalInQueue}`;
     $('playerName').textContent = p.name;
     $('playerOvr').textContent = p.ovr;
     $('playerForm').textContent = p.form;
@@ -243,13 +338,13 @@ function renderArena() {
     $('playerSub').textContent = `${p.country} ${p.overseas ? '(OS)' : '(IND)'} • ${p.role} • ${p.style} • Base ${fmtLakhs(p.basePrice)}`;
 
     if (p.retainedBy) {
-      $('retainedTag').textContent = `🔓 Ex-${p.retainedBy} Retained (Nov 2026) • Available to Buy`;
+      $('retainedTag').textContent = `🔓 Ex-${p.retainedBy} Retained (Nov 2026) • Unlocked & Available`;
       $('retainedTag').classList.remove('hidden');
     } else {
       $('retainedTag').classList.add('hidden');
     }
 
-    $('playerTags').innerHTML = (p.tags || []).map(tag => `<span class="tag">${tag}</span>`).join('');
+    $('playerTags').innerHTML = (p.tags || []).map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('');
     $('playerInitials').textContent = p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
     if (lastBioPlayer !== p.name) {
@@ -261,30 +356,44 @@ function renderArena() {
 
     $('currentBidText').textContent = state.highestBidder ? fmtLakhs(state.currentBid) : fmtLakhs(p.basePrice);
     $('highestBidderText').textContent = state.highestBidder
-      ? `${state.highestBidder} (${state.teams[state.highestBidder].ownerName})`
+      ? `${state.highestBidder} • ${state.teams[state.highestBidder].ownerName}`
       : 'Opening Bid';
 
-    const myTeamId = state.participants[mySocketId]?.teamId;
+    // Bid History Tape
+    const tape = $('bidTape');
+    if (state.bidHistory && state.bidHistory.length > 0) {
+      tape.innerHTML = state.bidHistory.slice().reverse().map((b, i) => `
+        <span class="tape-chip mono ${i === 0 ? 'latest' : ''}">${b.teamId} ${fmtLakhs(b.amount)}</span>
+      `).join('');
+    } else {
+      tape.innerHTML = '<span class="muted tiny">Awaiting opening paddle raise...</span>';
+    }
+
+    const myTeamId = state.participants[SESSION_ID]?.teamId;
+    const myTeam = myTeamId ? state.teams[myTeamId] : null;
     const btn = $('btnBid');
-    btn.textContent = `🔨 PLACE BID — ${fmtLakhs(state.nextBid)}`;
-    btn.disabled = !myTeamId || state.status !== 'LIVE' || state.highestBidder === myTeamId;
-    $('bidStatusMsg').textContent = !myTeamId
-      ? 'You are spectating (no franchise claimed).'
-      : state.highestBidder === myTeamId
-      ? `You (${myTeamId}) hold the highest bid!`
-      : `Bidding as ${myTeamId} • Purse left: ${fmtLakhs(state.teams[myTeamId].purseLakhs)}`;
+    btn.innerHTML = `🔨 PLACE BID — ${fmtLakhs(state.nextBid)} <span class="kbd">SPACE</span>`;
+    btn.disabled = !myTeam || state.status !== 'LIVE' || state.phase !== 'BIDDING' || state.highestBidder === myTeamId;
+
+    if (!myTeam) {
+      $('bidStatusMsg').textContent = 'Spectator mode — claim an open AI team to bid.';
+      $('maxAllowedMsg').textContent = '';
+    } else {
+      $('bidStatusMsg').textContent = state.highestBidder === myTeamId
+        ? `✓ ${myTeamId} holds the highest bid!`
+        : `Bidding as ${myTeamId} • Purse: ${fmtLakhs(myTeam.purseLakhs)}`;
+      $('maxAllowedMsg').textContent = `Safe Max Bid: ${fmtLakhs(myTeam.maxAllowedBid)}`;
+    }
   }
 
   updateTimerUI();
 
   // Chat
   const chatBox = $('chatBox');
-  chatBox.innerHTML = state.chat.map(c => `
-    <div class="chat-msg">
-      <span class="who">[${c.teamId}] ${c.sender}:</span>
-      <span>${escapeHtml(c.text)}</span>
-    </div>
-  `).join('');
+  chatBox.innerHTML = state.chat.map(c => c.system
+    ? `<div class="chat-msg sys">${escapeHtml(c.text)}</div>`
+    : `<div class="chat-msg"><span class="who">[${escapeHtml(c.teamId)}] ${escapeHtml(c.sender)}:</span><span>${escapeHtml(c.text)}</span></div>`
+  ).join('');
   chatBox.scrollTop = chatBox.scrollHeight;
 }
 
@@ -303,47 +412,47 @@ function renderStats() {
   let html = '';
   if (activeStatsTab === 'ipl') {
     html = `
-      <div class="stat-box"><div class="k">IPL 2026</div><div class="v" style="font-size:12.5px;color:#f5b921">${st.season2026}</div></div>
-      <div class="stat-box"><div class="k">Matches</div><div class="v">${st.matches}</div></div>
-      <div class="stat-box"><div class="k">Runs</div><div class="v">${st.runs}</div></div>
-      <div class="stat-box"><div class="k">Bat Avg / SR</div><div class="v">${st.avg} / ${st.sr}</div></div>
-      <div class="stat-box"><div class="k">Wickets</div><div class="v">${st.wkts}</div></div>
-      <div class="stat-box"><div class="k">Economy</div><div class="v">${st.econ || '-'}</div></div>
+      <div class="stat-box"><div class="k">IPL 2026</div><div class="v gold" style="font-size:12.5px">${escapeHtml(st.season2026)}</div></div>
+      <div class="stat-box"><div class="k">Matches</div><div class="v mono">${st.matches}</div></div>
+      <div class="stat-box"><div class="k">Runs</div><div class="v mono">${st.runs}</div></div>
+      <div class="stat-box"><div class="k">Avg / SR</div><div class="v mono">${st.avg} / ${st.sr}</div></div>
+      <div class="stat-box"><div class="k">Wickets</div><div class="v mono">${st.wkts}</div></div>
+      <div class="stat-box"><div class="k">Economy</div><div class="v mono">${st.econ || '—'}</div></div>
     `;
   } else if (activeStatsTab === 'intl') {
     html = `
-      <div class="stat-box"><div class="k">T20I Matches</div><div class="v">${st.matches}</div></div>
-      <div class="stat-box"><div class="k">Runs</div><div class="v">${st.runs}</div></div>
-      <div class="stat-box"><div class="k">Avg / SR</div><div class="v">${st.avg} / ${st.sr}</div></div>
-      <div class="stat-box"><div class="k">Wickets</div><div class="v">${st.wkts}</div></div>
-      <div class="stat-box"><div class="k">Economy</div><div class="v">${st.econ || '-'}</div></div>
+      <div class="stat-box"><div class="k">T20I Mat</div><div class="v mono">${st.matches}</div></div>
+      <div class="stat-box"><div class="k">Runs</div><div class="v mono">${st.runs}</div></div>
+      <div class="stat-box"><div class="k">Avg / SR</div><div class="v mono">${st.avg} / ${st.sr}</div></div>
+      <div class="stat-box"><div class="k">Wickets</div><div class="v mono">${st.wkts}</div></div>
+      <div class="stat-box"><div class="k">Economy</div><div class="v mono">${st.econ || '—'}</div></div>
     `;
   } else {
     html = `
-      <div class="stat-box"><div class="k">League</div><div class="v" style="font-size:13px">${st.league}</div></div>
-      <div class="stat-box"><div class="k">Matches</div><div class="v">${st.matches}</div></div>
-      <div class="stat-box"><div class="k">Runs</div><div class="v">${st.runs}</div></div>
-      <div class="stat-box"><div class="k">Avg / SR</div><div class="v">${st.avg} / ${st.sr}</div></div>
-      <div class="stat-box"><div class="k">Wickets</div><div class="v">${st.wkts}</div></div>
-      <div class="stat-box"><div class="k">Economy</div><div class="v">${st.econ || '-'}</div></div>
+      <div class="stat-box"><div class="k">League</div><div class="v" style="font-size:12.5px">${escapeHtml(st.league)}</div></div>
+      <div class="stat-box"><div class="k">Matches</div><div class="v mono">${st.matches}</div></div>
+      <div class="stat-box"><div class="k">Runs</div><div class="v mono">${st.runs}</div></div>
+      <div class="stat-box"><div class="k">Avg / SR</div><div class="v mono">${st.avg} / ${st.sr}</div></div>
+      <div class="stat-box"><div class="k">Wickets</div><div class="v mono">${st.wkts}</div></div>
+      <div class="stat-box"><div class="k">Economy</div><div class="v mono">${st.econ || '—'}</div></div>
     `;
   }
   $('statsContent').innerHTML = html;
 }
 
 async function loadLiveBio(name) {
-  $('playerBio').textContent = 'Fetching live web profile...';
+  $('playerBio').textContent = 'Fetching live verified profile...';
   $('playerPhoto').classList.add('hidden');
   $('playerInitials').classList.remove('hidden');
   try {
     const r = await fetch(`/api/player-bio?name=${encodeURIComponent(name)}`);
     const d = await r.json();
     if (lastBioPlayer !== name) return;
-    $('playerBio').textContent = d.extract.slice(0, 220) + (d.extract.length > 220 ? '...' : '');
+    $('playerBio').textContent = d.extract.slice(0, 210) + (d.extract.length > 210 ? '...' : '');
     $('playerLinks').innerHTML = `
-      <a href="${d.wikiUrl}" target="_blank">Wikipedia ↗</a>
-      <a href="${d.cricinfoUrl}" target="_blank">ESPNcricinfo ↗</a>
-      <a href="${d.iplUrl}" target="_blank">IPLT20 ↗</a>
+      <a href="${d.wikiUrl}" target="_blank" rel="noopener">Wikipedia ↗</a>
+      <a href="${d.cricinfoUrl}" target="_blank" rel="noopener">ESPNcricinfo ↗</a>
+      <a href="${d.iplUrl}" target="_blank" rel="noopener">IPLT20 ↗</a>
     `;
     if (d.thumbnail) {
       $('playerPhoto').src = d.thumbnail;
@@ -360,18 +469,18 @@ function renderRatings() {
   if (!r) return;
   const aw = r.awards;
   $('awardsGrid').innerHTML = `
-    <div class="award-card"><div class="muted tiny">🏆 AUCTION CHAMPION</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '-'}</h3></div>
-    <div class="award-card"><div class="muted tiny">💰 MOST EXPENSIVE BUY</div><h3>${aw.mostExpensive ? `${aw.mostExpensive.name} — ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '-'}</h3></div>
-    <div class="award-card"><div class="muted tiny">💎 BEST VALUE STEAL</div><h3>${aw.bestSteal ? `${aw.bestSteal.name} (OVR ${aw.bestSteal.ovr}) — ${fmtLakhs(aw.bestSteal.price)}` : '-'}</h3></div>
-    <div class="award-card"><div class="muted tiny">🎯 STRONGEST BOWLING</div><h3>${aw.bestBowlingTeam ? `${aw.bestBowlingTeam.teamId} (${aw.bestBowlingTeam.score}/100)` : '-'}</h3></div>
+    <div class="award-card"><div class="muted tiny">🏆 AUCTION CHAMPION</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">💰 MOST EXPENSIVE BUY</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} — ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">💎 BEST VALUE STEAL</div><h3>${aw.bestSteal ? `${escapeHtml(aw.bestSteal.name)} (OVR ${aw.bestSteal.ovr}) — ${fmtLakhs(aw.bestSteal.price)}` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">🎯 STRONGEST BOWLING</div><h3>${aw.bestBowlingTeam ? `${aw.bestBowlingTeam.teamId} (${aw.bestBowlingTeam.score}/100)` : '—'}</h3></div>
   `;
 
   $('rankingsList').innerHTML = r.rankings.map(t => `
-    <div class="rank-card">
+    <div class="rank-card ${t.rank === 1 ? 'champ' : ''}">
       <div class="rank-head">
         <div>
-          <h3>#${t.rank} ${t.teamName} (${t.teamId})</h3>
-          <p class="muted">${t.ownerName} • ${t.squadCount} Players (OS ${t.overseasCount}) • Spent ${fmtLakhs(t.spentLakhs)} • Left ${fmtLakhs(t.purseLeftLakhs)}</p>
+          <h3>#${t.rank} ${escapeHtml(t.teamName)} (${t.teamId})</h3>
+          <p class="muted">${escapeHtml(t.ownerName)} • ${t.squadCount} Players (BAT ${t.roleSplit.BAT} | WK ${t.roleSplit.WK} | AR ${t.roleSplit.AR} | BOWL ${t.roleSplit.BOWL}) • OS ${t.overseasCount} • Spent ${fmtLakhs(t.spentLakhs)}</p>
         </div>
         <div class="grade-pill">${t.grade} • ${t.overall}/100</div>
       </div>
@@ -385,16 +494,16 @@ function renderRatings() {
           'Value': t.metrics.value
         }).map(([k, v]) => `
           <div>
-            <div style="display:flex;justify-content:space-between;font-size:12px;"><span>${k}</span><strong>${v}</strong></div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;"><span>${k}</span><strong class="mono">${v}</strong></div>
             <div class="bar-bg"><div class="bar-fg" style="width:${v}%"></div></div>
           </div>
         `).join('')}
       </div>
-      <p class="tiny" style="color:#4ade80"><strong>Strengths:</strong> ${t.strengths.join(' • ')}</p>
-      <p class="tiny" style="color:#f87171;margin-top:4px;"><strong>Gaps:</strong> ${t.gaps.join(' • ')}</p>
-      <div style="margin-top:10px;"><strong class="tiny muted">AUTO-PICKED BEST PLAYING XI${t.impactSub ? ` (+ Impact Sub: ${t.impactSub.name})` : ''}:</strong></div>
+      <p class="tiny" style="color:#4ade80"><strong>Strengths:</strong> ${t.strengths.map(escapeHtml).join(' • ')}</p>
+      <p class="tiny" style="color:#f87171;margin-top:4px;"><strong>Gaps:</strong> ${t.gaps.map(escapeHtml).join(' • ')}</p>
+      <div style="margin-top:12px;"><strong class="tiny muted">AUTO-PICKED BEST PLAYING XI${t.impactSub ? ` (+ Impact Sub: ${escapeHtml(t.impactSub.name)})` : ''}:</strong></div>
       <div class="xi-grid">
-        ${t.bestXI.map(p => `<span class="xi-chip">${p.name} (${p.role}${p.overseas ? ' ✈' : ''}) • ${p.ovr}</span>`).join('')}
+        ${t.bestXI.map(p => `<span class="xi-chip">${escapeHtml(p.name)} (${p.role}${p.overseas ? ' ✈' : ''}) • <strong class="mono gold">${p.ovr}</strong></span>`).join('')}
       </div>
     </div>
   `).join('');
@@ -406,8 +515,7 @@ $('btnCopyReport').onclick = () => {
     `#${t.rank} ${t.teamId} (${t.grade} - ${t.overall}/100) | ${t.squadCount} players | Best XI: ${t.bestXI.map(x => x.name).join(', ')}`
   ).join('\n');
   navigator.clipboard?.writeText(text);
-  $('btnCopyReport').textContent = 'Copied!';
-  setTimeout(() => ($('btnCopyReport').textContent = '📋 Copy Summary'), 1800);
+  showToast('Standings copied to clipboard!', 'ok');
 };
 
 $('btnDownloadReport').onclick = () => {
@@ -419,15 +527,26 @@ $('btnDownloadReport').onclick = () => {
   a.click();
 };
 
-// Squad Modal
+// Squad Inspector Modal
 function openSquadModal(team) {
-  $('squadModalTitle').textContent = `${team.name} (${team.id}) — ${team.squad.length}/25 • Purse ${fmtLakhs(team.purseLakhs)}`;
+  $('squadModalTitle').textContent = `${team.name} (${team.id})`;
+  const bat = team.squad.filter(p => p.role === 'BAT').length;
+  const wk = team.squad.filter(p => p.role === 'WK').length;
+  const ar = team.squad.filter(p => p.role === 'AR').length;
+  const bowl = team.squad.filter(p => p.role === 'BOWL').length;
+  $('squadModalMeta').innerHTML = `
+    <span>Purse: <strong class="mono gold">${fmtLakhs(team.purseLakhs)}</strong></span>
+    <span>Safe Max Bid: <strong class="mono">${fmtLakhs(team.maxAllowedBid)}</strong></span>
+    <span>Squad: <strong>${team.squad.length}/${state.settings.maxSquad}</strong></span>
+    <span>OS: <strong>${team.overseasCount}/${state.settings.maxOverseas}</strong></span>
+    <span>BAT ${bat} • WK ${wk} • AR ${ar} • BOWL ${bowl}</span>
+  `;
   $('squadModalBody').innerHTML = team.squad.length === 0
-    ? '<p class="muted">No players bought yet.</p>'
+    ? '<p class="muted">No players signed yet.</p>'
     : team.squad.map(p => `
       <div class="reg-row">
-        <div><strong>${p.name}</strong> <span class="muted">(${p.role} • ${p.country} • OVR ${p.ovr})</span></div>
-        <strong style="color:#f5b921">${fmtLakhs(p.soldPrice)}</strong>
+        <div><strong>${escapeHtml(p.name)}</strong> <span class="muted">(${p.role} • ${p.country} • OVR ${p.ovr})</span></div>
+        <strong class="mono gold">${fmtLakhs(p.soldPrice)}</strong>
       </div>
     `).join('');
   $('squadModal').classList.remove('hidden');
@@ -459,22 +578,22 @@ function renderRegisterList() {
     if (q && !p.name.toLowerCase().includes(q) && !(p.retainedBy || '').toLowerCase().includes(q) && !p.country.toLowerCase().includes(q)) return false;
     return true;
   });
-  $('registerBody').innerHTML = `<p class="muted tiny" style="margin-bottom:8px;">Showing ${filtered.length} of ${allPlayersCache.length} players</p>` +
+  $('registerBody').innerHTML = `<p class="muted tiny" style="margin-bottom:8px;">Showing ${filtered.length} of ${allPlayersCache.length} registered players</p>` +
     filtered.slice(0, 150).map(p => `
       <div class="reg-row">
         <div>
-          <strong>${p.name}</strong> <span class="muted">(${p.country} • ${p.role} • Set ${p.set})</span>
-          ${p.retainedBy ? `<span class="tag" style="color:#f5b921">Ex-${p.retainedBy}</span>` : ''}
-          <div class="tiny muted">IPL 2026: ${p.stats.ipl.season2026}</div>
+          <strong>${escapeHtml(p.name)}</strong> <span class="muted">(${p.country} • ${p.role} • Set ${p.set})</span>
+          ${p.retainedBy ? `<span class="tag gold">Ex-${p.retainedBy}</span>` : ''}
+          <div class="tiny muted">IPL 2026: ${escapeHtml(p.stats.ipl.season2026)}</div>
         </div>
         <div style="text-align:right">
-          <div><strong>OVR ${p.ovr}</strong></div>
-          <div class="tiny muted">Base ${fmtLakhs(p.basePrice)}</div>
+          <div class="mono gold"><strong>OVR ${p.ovr}</strong></div>
+          <div class="tiny muted mono">Base ${fmtLakhs(p.basePrice)}</div>
         </div>
       </div>
     `).join('');
 }
 
 function escapeHtml(str) {
-  return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 }
