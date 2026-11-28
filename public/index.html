@@ -3,59 +3,73 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>IPL Mega Auction — Royal Broadcast Edition</title>
+  <title>IPL Mega Auction — Live Franchise War Room</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=4.2" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css?v=5.0" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-  <div class="ambient-glow"></div>
-
-  <!-- LUXURY TOP NAVIGATION -->
+  <!-- TOP NAVIGATION -->
   <header class="topbar">
     <div class="brand">
-      <div class="brand-crest">🏆</div>
+      <div class="brand-crest" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.5 13.5 19 18a2 2 0 0 1-2.83 2.83l-4.5-4.5"/>
+          <path d="m11 6 7 7-3.5 3.5-7-7L11 6Z"/>
+          <path d="M2 21h10"/>
+        </svg>
+      </div>
       <div>
         <div class="brand-title">
           <h1>IPL MEGA AUCTION</h1>
-          <span class="badge-live"><span class="pulse-dot"></span>LIVE ARENA</span>
+          <span class="badge-live"><span class="pulse-dot"></span>LIVE</span>
         </div>
-        <p class="sub">333-Player Register • Nov 2026 Retentions Unlocked • Royal Broadcast Edition</p>
+        <p class="sub">333-Player Register &middot; Season 2027 &middot; Multiplayer War Room</p>
       </div>
     </div>
 
     <div class="top-actions">
       <div id="connBadge" class="conn-pill online" title="Server connection status">
-        <span class="conn-dot"></span><span id="connText">Connected</span>
+        <span class="conn-dot"></span><span id="connText">Live</span>
       </div>
-      <button id="btnRules" class="btn btn-gold-outline">📜 Official Rules</button>
-      <button id="btnRegister" class="btn btn-ghost">📋 333 Register</button>
-      <button id="btnTheme" class="btn btn-ghost" title="Switch Light / Dark Theme">🌙</button>
-      <button id="btnSound" class="btn btn-ghost" title="Toggle Audio">🔊</button>
+      <button id="btnRules" class="btn btn-outline">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        <span>Rules</span>
+      </button>
+      <button id="btnRegister" class="btn btn-ghost">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+        <span>333 Register</span>
+      </button>
+      <button id="btnTheme" class="btn btn-icon" title="Switch Light / Dark Theme" aria-label="Switch Theme">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+      <button id="btnSound" class="btn btn-icon" title="Toggle Audio" aria-label="Toggle Audio">
+        <svg class="ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </button>
       <div id="userPill" class="user-pill hidden">
         <span id="userPillName">Manager</span>
         <button id="btnSignOut" class="btn btn-ghost btn-xs" title="Sign out">Sign Out</button>
       </div>
       <div id="roomPill" class="room-pill hidden">
         <span class="mono">ROOM <strong id="roomCodeText">------</strong></span>
-        <button id="btnCopyLink" class="btn btn-gold btn-xs">Copy Invite</button>
-        <button id="btnLogout" class="btn btn-ghost btn-xs" title="Exit room (re-login anytime with your password)">🚪 Exit</button>
+        <button id="btnCopyLink" class="btn btn-primary btn-xs">Copy Link</button>
+        <button id="btnLogout" class="btn btn-ghost btn-xs" title="Exit room">Exit</button>
       </div>
     </div>
   </header>
 
   <!-- VIEW 0: SIGN UP / SIGN IN GATE -->
   <main id="viewAuth" class="container">
-    <section class="hero-banner" style="margin-bottom:24px;">
-      <div class="hero-kicker">OFFICIAL MULTIPLAYER FRANCHISE ROOM</div>
-      <h2 class="hero-headline">Sign In to Enter the War Room</h2>
-      <p class="hero-desc">Create an account with your email or Google to host rooms, bid live, and resume your exact franchise anytime from any device.</p>
+    <section class="hero-banner" style="margin-bottom:28px;">
+      <div class="hero-kicker">MULTIPLAYER FRANCHISE AUCTION</div>
+      <h2 class="hero-headline">Sign in to enter the War Room</h2>
+      <p class="hero-desc">Sign in with email or Google to host rooms, bid in real time, and resume your franchise seamlessly across devices.</p>
     </section>
 
-    <div class="auth-card glass-card luxury-border">
+    <div class="auth-card surface-card">
       <div class="auth-tabs">
         <button type="button" id="tabSignIn" class="auth-tab active">Sign In</button>
         <button type="button" id="tabSignUp" class="auth-tab">Create Account</button>
@@ -72,9 +86,9 @@
         </div>
         <div class="form-group">
           <label>Password</label>
-          <input id="authPassword" type="password" placeholder="At least 6 characters" minlength="6" required />
+          <input id="authPassword" type="password" placeholder="Minimum 6 characters" minlength="6" required />
         </div>
-        <button id="btnAuthSubmit" type="submit" class="btn btn-gold btn-full btn-lg">Sign In to Auction</button>
+        <button id="btnAuthSubmit" type="submit" class="btn btn-primary btn-full btn-lg">Sign In</button>
         <p id="authError" class="error-text"></p>
       </form>
 
@@ -83,39 +97,41 @@
       <div id="googleBtnWrap" class="google-btn-wrap">
         <div id="googleBtnOfficial"></div>
         <button type="button" id="btnGoogleFallback" class="btn btn-ghost btn-full google-fallback-btn">
-          <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          <svg width="17" height="17" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
           <span>Continue with Google</span>
         </button>
       </div>
     </div>
   </main>
 
-  <!-- VIEW 1: LUXURY LANDING / CREATE OR JOIN -->
+  <!-- VIEW 1: LANDING / CREATE OR JOIN -->
   <main id="viewLanding" class="container hidden">
     <section class="hero-banner">
-      <div class="hero-kicker">OFFICIAL MULTIPLAYER FRANCHISE ROOM</div>
+      <div class="hero-kicker">OFFICIAL MULTIPLAYER FRANCHISE ENGINE</div>
       <h2 class="hero-headline">Command the War Room. Build a Dynasty.</h2>
       <p class="hero-desc">
-        Real-time synchronized bidding across phones &amp; laptops with official IPL increment slabs, reserve-purse protection, 333 researched players, and post-auction 6-pillar AI franchise grading.
+        Synchronized live bidding across desktop and mobile with official IPL increment slabs, 18-player purse reserve protection, post-auction trading, Starting XI + 4 Impact selection, and dual franchise ratings.
       </p>
       <div class="hero-metrics">
-        <div class="metric-chip"><span class="mono gold">333</span> Players &amp; 8 Sets</div>
-        <div class="metric-chip"><span class="mono gold">₹120 Cr</span> Standard Purse</div>
-        <div class="metric-chip"><span class="mono gold">10</span> IPL Franchises</div>
-        <div class="metric-chip"><span class="mono gold">6-Pillar</span> AI Rating Engine</div>
+        <div class="metric-chip"><span class="mono accent-num">333</span> Players &middot; 8 Sets</div>
+        <div class="metric-chip"><span class="mono accent-num">₹120 Cr</span> Standard Purse</div>
+        <div class="metric-chip"><span class="mono accent-num">18–25</span> Squad Rules</div>
+        <div class="metric-chip"><span class="mono accent-num">Dual</span> XI &amp; Squad Ratings</div>
       </div>
     </section>
 
     <div class="hero-grid">
-      <section class="glass-card luxury-border">
+      <section class="surface-card">
         <div class="card-header-row">
           <div>
             <span class="card-kicker">HOST A TABLE</span>
             <h3>Create Online Auction Room</h3>
           </div>
-          <span class="card-icon">👑</span>
+          <span class="card-badge-ico">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          </span>
         </div>
-        <p class="muted">Configure your rules and share a direct invite link on WhatsApp or Discord.</p>
+        <p class="muted">Configure your room settings and share a direct invite link with your group.</p>
 
         <div class="form-group">
           <label>Host Display Name</label>
@@ -147,11 +163,10 @@
             </select>
           </div>
           <div class="form-group">
-            <label>Minimum Squad Target</label>
+            <label>Minimum Squad Size</label>
             <select id="createMinSquad">
-              <option value="11">11 Players (Blitz)</option>
-              <option value="15" selected>15 Players (Standard)</option>
-              <option value="18">18 Players (Full IPL)</option>
+              <option value="18" selected>18 Players (Official IPL Minimum)</option>
+              <option value="20">20 Players (Deep Squad)</option>
             </select>
           </div>
         </div>
@@ -161,76 +176,76 @@
           <span>Enable Smart AI Franchise Bots for unclaimed teams</span>
         </label>
 
-        <button id="btnCreateRoom" class="btn btn-gold btn-full btn-lg">🚀 Create Room &amp; Get Invite Link</button>
+        <button id="btnCreateRoom" class="btn btn-primary btn-full btn-lg">Create Room &amp; Get Invite Link</button>
       </section>
 
-      <section class="glass-card">
+      <section class="surface-card">
         <div class="card-header-row">
           <div>
             <span class="card-kicker">JOIN A TABLE</span>
             <h3>Enter Friend's Auction Room</h3>
           </div>
-          <span class="card-icon">🎟️</span>
+          <span class="card-badge-ico">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          </span>
         </div>
-        <p class="muted">Have a 6-character code or invite link? Enter below to claim your franchise.</p>
-
-        <p class="muted tiny" style="margin-bottom:8px;">🔐 Signed in! Enter the 6-character code to join or resume your exact franchise mid-game.</p>
+        <p class="muted">Enter a 6-character room code to join or resume your exact franchise mid-game.</p>
 
         <div class="form-group">
           <label>6-Character Room Code</label>
           <input id="joinCode" type="text" placeholder="X7K9P2" maxlength="6" class="code-input mono" />
         </div>
 
-        <button id="btnJoinRoom" class="btn btn-royal btn-full btn-lg">🔐 Join / Resume Auction Room</button>
+        <button id="btnJoinRoom" class="btn btn-primary btn-full btn-lg">Join / Resume Room</button>
         <p id="landingError" class="error-text"></p>
 
         <div class="quick-rules-box">
           <div class="qr-head">
-            <strong>📜 Essential Rules at a Glance</strong>
-            <button class="link-btn" onclick="openRulesModal()">Read Full Handbook →</button>
+            <strong>Key Auction Regulations</strong>
+            <button class="link-btn" onclick="openRulesModal()">Full Rulebook &rarr;</button>
           </div>
           <ul>
-            <li><strong>Official Increments:</strong> +₹5L (&lt;1Cr) • +₹10L (1–2Cr) • +₹20L (2–5Cr) • +₹25L (5Cr+)</li>
-            <li><strong>Squad &amp; Overseas Cap:</strong> 15–25 players max • Max 8 Overseas in squad (4 in Playing XI)</li>
-            <li><strong>Purse Reserve Guard:</strong> System protects ₹30L per remaining minimum-squad slot</li>
-            <li><strong>Refresh-Safe:</strong> Accidentally closed the tab? Reopen to auto-reclaim your franchise</li>
+            <li><strong>Increments:</strong> +₹5L (&lt;1Cr) &middot; +₹10L (1–2Cr) &middot; +₹20L (2–5Cr) &middot; +₹25L (5Cr+)</li>
+            <li><strong>Mandatory Squad:</strong> 18–25 players (cannot end below 18) &middot; Max 8 Overseas</li>
+            <li><strong>Reserve Guard:</strong> Auto-locks ₹30L per remaining open slot up to 18 players</li>
+            <li><strong>Post-Auction Flow:</strong> Trade Window &rarr; Starting XI + 4 Impact &rarr; Dual Ratings</li>
           </ul>
         </div>
       </section>
     </div>
   </main>
 
-  <!-- VIEW 2: LOBBY (FRANCHISE SELECTION + CLEAR RULES BANNER) -->
+  <!-- VIEW 2: LOBBY -->
   <main id="viewLobby" class="container hidden">
-    <div class="glass-card lobby-header luxury-border">
+    <div class="surface-card lobby-header">
       <div>
         <span class="card-kicker">PRE-AUCTION WAR ROOM</span>
         <h2>Select Your IPL Franchise</h2>
-        <p class="muted">Share your invite link so friends can claim teams. Unclaimed slots can be managed by AI Bots.</p>
+        <p class="muted">Share your invite link so managers can claim teams. Unclaimed franchises can be run by AI Bots.</p>
       </div>
       <div class="lobby-actions">
-        <button class="btn btn-gold-outline" onclick="openRulesModal()">📜 Review Rules</button>
+        <button class="btn btn-outline" onclick="openRulesModal()">Review Rules</button>
         <div id="hostLobbyControls" class="hidden">
-          <button id="btnStartAuction" class="btn btn-gold btn-lg">🔨 Start Live Mega Auction</button>
+          <button id="btnStartAuction" class="btn btn-primary btn-lg">Start Live Auction</button>
         </div>
       </div>
     </div>
 
-    <div class="rules-strip glass-card">
-      <div class="rule-pill"><span>💰</span> Purse: <strong id="lobbyPurse">₹120 Cr</strong></div>
-      <div class="rule-pill"><span>⏱</span> Timer: <strong id="lobbyTimer">15s</strong> (Resets on bid)</div>
-      <div class="rule-pill"><span>👥</span> Squad: <strong id="lobbySquad">15–25</strong> (Max 8 OS)</div>
-      <div class="rule-pill"><span>🛡️</span> Reserve Guard: <strong>₹30L / open min slot</strong></div>
-      <div class="rule-pill"><span>🔓</span> Retentions: <strong>All Unlocked to Buy</strong></div>
+    <div class="rules-strip surface-card">
+      <div class="rule-pill">Purse: <strong id="lobbyPurse">₹120 Cr</strong></div>
+      <div class="rule-pill">Timer: <strong id="lobbyTimer">15s</strong> (resets on bid)</div>
+      <div class="rule-pill">Squad: <strong id="lobbySquad">18–25</strong> (Max 8 OS)</div>
+      <div class="rule-pill">Reserve Guard: <strong>₹30L / open min slot</strong></div>
+      <div class="rule-pill">Pool: <strong>All Nov 2026 Retentions Unlocked</strong></div>
     </div>
 
     <div id="franchiseGrid" class="franchise-grid"></div>
   </main>
 
-  <!-- VIEW 3: LIVE BROADCAST AUCTION ARENA -->
+  <!-- VIEW 3: LIVE AUCTION ARENA -->
   <main id="viewArena" class="arena-layout hidden">
-    <!-- Left Column: Franchise Purses & Squads -->
-    <aside class="glass-card sidebar-left">
+    <!-- Left Column: Franchise Purses -->
+    <aside class="surface-card sidebar-left">
       <div class="sidebar-head">
         <h3>Franchise Purses</h3>
         <span class="muted tiny">Tap team to inspect</span>
@@ -238,13 +253,13 @@
       <div id="teamPurseList" class="purse-list"></div>
     </aside>
 
-    <!-- Center Stage: Host Deck + Player Spotlight + Stats + Bid Console -->
+    <!-- Center Stage -->
     <section class="stage-center">
-      <div id="hostControlsBar" class="host-bar glass-card hidden">
-        <span class="host-tag">👑 HOST DECK</span>
-        <button id="btnPause" class="btn btn-ghost btn-xs">⏸ Pause</button>
-        <button id="btnUndoBid" class="btn btn-ghost btn-xs" title="Undo last bid">↩ Undo Bid</button>
-        <button id="btnSkip" class="btn btn-ghost btn-xs">⏭ Hammer / Next</button>
+      <div id="hostControlsBar" class="host-bar surface-card hidden">
+        <span class="host-tag">HOST CONTROLS</span>
+        <button id="btnPause" class="btn btn-ghost btn-xs">Pause</button>
+        <button id="btnUndoBid" class="btn btn-ghost btn-xs" title="Undo last bid">Undo Bid</button>
+        <button id="btnSkip" class="btn btn-ghost btn-xs">Hammer / Next</button>
         <select id="jumpSetSelect" class="select-sm">
           <option value="">Jump to Set...</option>
           <option value="1">Set 1: Marquee</option>
@@ -256,11 +271,11 @@
           <option value="7">Set 7: Spinners</option>
           <option value="8">Set 8: Uncapped/Assoc</option>
         </select>
-        <button id="btnAccel" class="btn btn-ghost btn-xs">⚡ Accelerated (<span id="unsoldCount">0</span>)</button>
-        <button id="btnFinish" class="btn btn-danger btn-xs">🏁 Finish &amp; Rate</button>
+        <button id="btnAccel" class="btn btn-ghost btn-xs">Accelerated (<span id="unsoldCount">0</span>)</button>
+        <button id="btnFinish" class="btn btn-danger btn-xs">Finish &amp; Trade</button>
       </div>
 
-      <div class="player-stage glass-card luxury-border">
+      <div class="player-stage surface-card">
         <div class="stage-meta">
           <span id="setBadge" class="pill-set">Set 1: Marquee Superstars</span>
           <div class="stage-meta-right">
@@ -284,15 +299,24 @@
               <h2 id="playerName">Loading Player...</h2>
               <span id="playerForm" class="form-badge HOT">HOT</span>
             </div>
-            <div id="playerSub" class="player-sub">India • BAT • RHB • Base ₹2.00 Cr</div>
-            <div id="retainedTag" class="retained-tag hidden">🔓 Ex-RCB Retained • Available to Buy</div>
+            <div id="playerSub" class="player-sub">India &middot; BAT &middot; RHB &middot; Base ₹2.00 Cr</div>
+            <div id="retainedTag" class="retained-tag hidden">Ex-RCB Retained &middot; Available</div>
             <div id="playerTags" class="tag-row"></div>
             <p id="playerBio" class="bio-text">Fetching live verified profile...</p>
             <div class="web-links-wrap">
               <div id="playerLinks" class="web-links"></div>
-              <button type="button" id="btnStageFullStats" class="btn btn-gold-outline btn-xs">📊 Full Career Stats</button>
+              <button type="button" id="btnStageFullStats" class="btn btn-outline btn-xs">Full Career Stats</button>
             </div>
           </div>
+        </div>
+
+        <!-- Live Scout Brief Rating -->
+        <div id="scoutBriefBox" class="scout-brief-box">
+          <div class="scout-brief-top">
+            <span id="scoutTierPill" class="scout-tier-pill">S-TIER &middot; 96/100</span>
+            <span id="scoutFairVal" class="mono accent-num tiny">Est. Value: ₹14–18 Cr</span>
+          </div>
+          <p id="scoutVerdictText" class="scout-verdict-text">Loading scout brief...</p>
         </div>
 
         <!-- 3-Tab Research Stats Panel -->
@@ -324,20 +348,19 @@
 
           <div class="timer-track"><div id="timerBar" class="timer-fill"></div></div>
 
-          <!-- Live Bid History Tape -->
           <div id="bidTape" class="bid-tape"></div>
 
-          <button id="btnBid" class="btn btn-bid">🔨 PLACE BID — ₹2.00 Cr <span class="kbd">SPACE</span></button>
+          <button id="btnBid" class="btn btn-bid">PLACE BID — ₹2.00 Cr <span class="kbd">SPACE</span></button>
           <div class="bid-footer-row">
             <p id="bidStatusMsg" class="muted tiny"></p>
-            <p id="maxAllowedMsg" class="gold tiny mono"></p>
+            <p id="maxAllowedMsg" class="accent-num tiny mono"></p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Right Column: Live Room Chat & Activity Feed -->
-    <aside class="glass-card sidebar-right">
+    <!-- Right Column: War Room Feed -->
+    <aside class="surface-card sidebar-right">
       <div class="sidebar-head">
         <h3>War Room Feed</h3>
         <div class="quick-reacts">
@@ -350,10 +373,10 @@
       <div id="chatBox" class="chat-box"></div>
       <form id="chatForm" class="chat-form">
         <input id="chatInput" type="text" placeholder="Message the auction room..." maxlength="240" />
-        <button class="btn btn-gold btn-sm" type="submit">Send</button>
+        <button class="btn btn-primary btn-sm" type="submit">Send</button>
       </form>
       <div class="emoji-comm-bar" aria-label="Send emoji directly">
-        <span class="emoji-lbl">TAP TO SEND EMOJI</span>
+        <span class="emoji-lbl">QUICK EMOJI</span>
         <div class="emoji-grid">
           <button type="button" class="emoji-send-btn" data-emoji="🔥">🔥</button>
           <button type="button" class="emoji-send-btn" data-emoji="💸">💸</button>
@@ -375,118 +398,191 @@
       </div>
     </aside>
 
-    <!-- LOWER BROADCAST DECK: LATEST BUYS + UPCOMING PLAYERS IN SET -->
+    <!-- LOWER BROADCAST DECK: CONTINUOUS LATEST BUYS + UPCOMING SET -->
     <section class="lower-broadcast-deck">
-      <div class="ticker-card glass-card luxury-border">
+      <div class="ticker-card surface-card">
         <div class="ticker-head">
-          <span class="ticker-title">🔨 LATEST BUYS</span>
+          <span class="ticker-title">LATEST BUYS</span>
           <span id="latestBuysCount" class="mono muted tiny">0 SOLD</span>
         </div>
-        <div id="latestBuysStrip" class="h-scroll-strip">
-          <span class="muted tiny">No players sold yet — waiting for the first gavel!</span>
+        <div id="latestBuysStrip" class="h-scroll-strip ticker-marquee-viewport">
+          <span class="muted tiny">No players sold yet — waiting for the first gavel.</span>
         </div>
       </div>
 
-      <div class="ticker-card glass-card">
+      <div class="ticker-card surface-card">
         <div class="ticker-head">
-          <span class="ticker-title">🎲 UPCOMING IN THIS SET <span class="rand-pill">RANDOM DRAW</span></span>
+          <span class="ticker-title">UPCOMING IN THIS SET <span class="rand-pill">RANDOM DRAW</span></span>
           <span id="upcomingSetCount" class="mono muted tiny">0 REMAINING</span>
         </div>
-        <div id="upcomingSetStrip" class="h-scroll-strip">
+        <div id="upcomingSetStrip" class="h-scroll-strip ticker-marquee-viewport">
           <span class="muted tiny">Loading upcoming players in this set...</span>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- VIEW 3.5: POST-AUCTION PLAYING XI BUILDER -->
-  <main id="viewSelectXI" class="container hidden">
-    <div class="glass-card luxury-border xi-header">
+  <!-- VIEW 3.2: POST-AUCTION TRADE WINDOW -->
+  <main id="viewTrades" class="container hidden">
+    <div class="surface-card xi-header">
       <div>
-        <span class="card-kicker">POST-AUCTION TEAM SELECTION</span>
-        <h2>🏏 Select Your Playing XI Before Rating</h2>
-        <p class="muted">Pick your strongest 11 players (Max 4 Overseas) and an optional Impact Sub. Once all managers lock in, the AI Rating Engine will grade every franchise!</p>
+        <span class="card-kicker">POST-AUCTION TRANSFER MARKET</span>
+        <h2>Post-Auction Trade Window</h2>
+        <p class="muted">Swap players (Player-for-Player), buy players with remaining purse (All-Cash), or combine Player + Cash before Match Sheet selection. All trades enforce Min 18 / Max 25 squad &amp; Max 8 Overseas.</p>
       </div>
-      <div id="hostXICtrls" class="hidden">
-        <button id="btnForceRatings" class="btn btn-gold">🏆 Finalize &amp; Rate All Teams Now</button>
+      <div id="hostTradeCtrls" class="hidden">
+        <button id="btnCloseTrades" class="btn btn-primary btn-lg">Close Trade Window &rarr; Match Sheet</button>
       </div>
     </div>
 
-    <div id="xiStatusBar" class="glass-card xi-status-bar"></div>
+    <div class="trade-grid">
+      <section class="surface-card">
+        <div class="card-header-row">
+          <div>
+            <span class="card-kicker">NEW PROPOSAL</span>
+            <h3>Propose a Franchise Trade</h3>
+          </div>
+        </div>
+        <p id="tradeMyPurseInfo" class="muted tiny" style="margin-bottom:10px;">Your Purse: ₹0.00 Cr</p>
 
-    <div id="xiBuilderWrap" class="glass-card">
+        <div class="form-group">
+          <label>Target Franchise</label>
+          <select id="tradeTargetTeam"></select>
+        </div>
+
+        <div class="form-group">
+          <label>Player You Want (from Target Franchise)</label>
+          <select id="tradeRequestPlayer"></select>
+        </div>
+
+        <div class="form-group">
+          <label>Player You Offer (Optional — leave blank for All-Cash Buy)</label>
+          <select id="tradeOfferPlayer">
+            <option value="">None (All-Cash Trade using remaining purse)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Cash Sweetener from Your Purse (₹ Lakhs — e.g. 200 = ₹2.00 Cr)</label>
+          <input id="tradeCashLakhs" type="number" min="0" step="10" value="0" placeholder="0" />
+        </div>
+
+        <button type="button" id="btnProposeTrade" class="btn btn-primary btn-full">Send Trade Offer</button>
+      </section>
+
+      <section class="surface-card">
+        <div class="card-header-row">
+          <div>
+            <span class="card-kicker">LIVE TRANSFER DESK</span>
+            <h3>Trade Offers &amp; Completed Deals</h3>
+          </div>
+        </div>
+        <div id="tradeFeedList" class="trade-feed-list">
+          <p class="muted tiny">No trade offers yet. Propose a player swap or cash deal on the left.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- VIEW 3.5: POST-AUCTION STARTING XI + 4 IMPACT PLAYERS BUILDER -->
+  <main id="viewSelectXI" class="container hidden">
+    <div class="surface-card xi-header">
+      <div>
+        <span class="card-kicker">OFFICIAL IPL MATCH SHEET</span>
+        <h2>Select Starting XI (11) + 4 Impact Players</h2>
+        <p class="muted">Pick your <strong>11 Starters</strong> (Max 4 Overseas) and name <strong>4 Impact Players</strong> from your bench. If 4 Overseas start in your XI, all 4 Impact Players must be Indian.</p>
+      </div>
+      <div id="hostXICtrls" class="hidden">
+        <button id="btnForceRatings" class="btn btn-primary">Finalize &amp; Rate All Teams</button>
+      </div>
+    </div>
+
+    <div id="xiStatusBar" class="surface-card xi-status-bar"></div>
+
+    <div id="xiBuilderWrap" class="surface-card">
       <div class="xi-builder-top">
         <div>
           <h3 id="xiTeamTitle">Your Squad</h3>
-          <p class="muted tiny" id="xiCounters">Selected: 0 / 11 • Overseas: 0 / 4</p>
+          <p class="muted tiny" id="xiCounters">Starting XI: 0 / 11 &middot; Impact Players: 0 / 4 &middot; Overseas in XI: 0 / 4</p>
         </div>
         <div class="xi-builder-actions">
-          <button type="button" id="btnAutoPickXI" class="btn btn-gold-outline btn-sm">✨ Auto-Pick Best XI</button>
+          <button type="button" id="btnAutoPickXI" class="btn btn-outline btn-sm">Auto-Pick 11 + 4 Impact</button>
           <button type="button" id="btnClearXI" class="btn btn-ghost btn-sm">Clear</button>
         </div>
       </div>
 
-      <div id="xiSquadGrid" class="xi-squad-grid"></div>
-
-      <div class="xi-impact-row">
-        <label for="xiImpactSelect">Optional Impact Sub (from remaining bench):</label>
-        <select id="xiImpactSelect">
-          <option value="">None / Auto-pick bench</option>
-        </select>
+      <div class="xi-mode-bar">
+        <button type="button" id="modePickXI" class="xi-mode-btn active">1. Starting XI (11)</button>
+        <button type="button" id="modePickImpact" class="xi-mode-btn">2. Impact Players (4)</button>
       </div>
 
-      <button type="button" id="btnLockXI" class="btn btn-bid" style="margin-top:14px;">🔒 Lock In Playing XI &amp; Submit for Rating</button>
+      <div id="xiSquadGrid" class="xi-squad-grid"></div>
+
+      <button type="button" id="btnLockXI" class="btn btn-bid" style="margin-top:16px;">Lock In 11 Starters + 4 Impact Players</button>
     </div>
   </main>
 
-  <!-- VIEW 4: POST-AUCTION AI RATING & ANALYTICS DASHBOARD -->
+  <!-- VIEW 4: POST-AUCTION DUAL RATINGS DASHBOARD -->
   <main id="viewRatings" class="container hidden">
-    <div class="glass-card ratings-hero luxury-border">
+    <div class="surface-card ratings-hero">
       <div>
-        <span class="card-kicker">POST-AUCTION INTELLIGENCE REPORT</span>
-        <h2>🏆 Franchise Power Rankings &amp; Best XI</h2>
-        <p class="muted">Weighted evaluation across Batting (24%), Bowling (24%), All-Round (14%), Balance (14%), 2026 Form (14%), and Value (10%).</p>
+        <span class="card-kicker">POST-AUCTION ANALYTICS REPORT</span>
+        <h2>Dual Franchise Ratings — Playing XII &amp; Full Squad</h2>
+        <p class="muted">Two independent evaluations per franchise: <strong>Rating 1: Playing XII (11 + Impact)</strong> and <strong>Rating 2: Full Squad (Min 18 Players &amp; Backups)</strong>.</p>
       </div>
       <div class="rating-actions">
-        <button class="btn btn-gold-outline" onclick="openRulesModal()">📊 How Ratings Work</button>
-        <button id="btnCopyReport" class="btn btn-gold">📋 Copy Standings</button>
-        <button id="btnDownloadReport" class="btn btn-ghost">⬇ Export JSON</button>
+        <button class="btn btn-outline" onclick="openRulesModal()">Scoring Formula</button>
+        <button id="btnCopyReport" class="btn btn-primary">Copy Standings</button>
+        <button id="btnDownloadReport" class="btn btn-ghost">Export JSON</button>
       </div>
+    </div>
+
+    <div class="rating-sort-bar">
+      <button type="button" class="rsort-btn active" data-rsort="playing12">Rating 1: Playing XII</button>
+      <button type="button" class="rsort-btn" data-rsort="squad">Rating 2: Full Squad</button>
+      <button type="button" class="rsort-btn" data-rsort="combined">Combined Power Ranking</button>
     </div>
 
     <div id="awardsGrid" class="awards-grid"></div>
     <div id="rankingsList" class="rankings-list"></div>
   </main>
 
+  <!-- SITE FOOTER WITH CREATOR ATTRIBUTION -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>IPL Mega Auction Platform &middot; Real-Time Multiplayer Engine</span>
+      <span>Created &amp; Engineered by <strong>Tirumalaraju Rishit Varma</strong></span>
+    </div>
+  </footer>
+
   <!-- GAVEL OVERLAY -->
   <div id="gavelOverlay" class="overlay hidden">
     <div class="gavel-card">
-      <div class="gavel-ring"></div>
-      <div id="gavelStatus" class="gavel-status">SOLD!</div>
+      <div id="gavelStatus" class="gavel-status">SOLD</div>
       <h2 id="gavelPlayer">Virat Kohli</h2>
       <p id="gavelDetail">to RCB for ₹18.50 Cr</p>
     </div>
   </div>
 
-  <!-- OFFICIAL RULES & SCORING HANDBOOK MODAL -->
+  <!-- OFFICIAL RULES & SCORING HANDBOOK MODAL (FULLY UPDATED FOR v5.0) -->
   <div id="rulesModal" class="modal hidden">
-    <div class="modal-card modal-wide luxury-border">
+    <div class="modal-card modal-wide">
       <div class="modal-head">
         <div>
-          <span class="card-kicker">OFFICIAL AUCTION HANDBOOK</span>
-          <h3>📜 IPL Mega Auction Rules &amp; Scoring Guide</h3>
+          <span class="card-kicker">OFFICIAL AUCTION HANDBOOK &middot; CREATED BY TIRUMALARAJU RISHIT VARMA</span>
+          <h3>IPL Mega Auction Rules &amp; Dual Rating System</h3>
         </div>
-        <button id="closeRulesModal" class="btn btn-ghost btn-sm">✕</button>
+        <button id="closeRulesModal" class="btn btn-ghost btn-sm">&times;</button>
       </div>
       <div class="modal-body rules-body">
         <div class="rules-grid">
           <div class="rule-card">
-            <h4>1. Purse, Squad Size &amp; Overseas Cap</h4>
+            <h4>1. Purse, Mandatory 18-Player Minimum &amp; Overseas Cap</h4>
             <ul>
-              <li><strong>Starting Purse:</strong> ₹120 Cr by default (customizable ₹60–₹200 Cr by Host).</li>
-              <li><strong>Squad Limits:</strong> Target <strong>15–25 players</strong> per franchise (hard cap: 25).</li>
-              <li><strong>Overseas Limit:</strong> Maximum <strong>8 Overseas (OS)</strong> players in your squad, and maximum <strong>4 OS</strong> in your auto-picked Best Playing XI.</li>
-              <li><strong>Purse Reserve Guard:</strong> The engine automatically reserves <strong>₹30 Lakh per remaining minimum-squad slot</strong> so no team can accidentally go bankrupt before reaching a full squad.</li>
+              <li><strong>Starting Purse:</strong> ₹120 Cr standard (Host-configurable ₹60–₹200 Cr).</li>
+              <li><strong>Mandatory Squad Size:</strong> Every franchise must sign <strong>18–25 players</strong>. The auction <strong>cannot finish</strong> until all active franchises reach at least 18 players (an Accelerated Round launches automatically if needed).</li>
+              <li><strong>Purse Reserve Guard:</strong> Automatically locks <strong>₹30 Lakh per remaining required slot up to 18</strong> and displays your live <strong>Safe Max Bid</strong>, making it impossible to go bankrupt before completing 18 signings.</li>
+              <li><strong>Overseas Limit:</strong> Maximum <strong>8 Overseas (OS)</strong> players in your squad.</li>
             </ul>
           </div>
 
@@ -495,46 +591,60 @@
             <table class="rules-table">
               <thead><tr><th>Current Bid Range</th><th>Next Increment</th></tr></thead>
               <tbody>
-                <tr><td>Up to ₹1.00 Cr</td><td class="mono gold">+₹5 Lakh</td></tr>
-                <tr><td>₹1.00 Cr – ₹2.00 Cr</td><td class="mono gold">+₹10 Lakh</td></tr>
-                <tr><td>₹2.00 Cr – ₹5.00 Cr</td><td class="mono gold">+₹20 Lakh</td></tr>
-                <tr><td>Above ₹5.00 Cr</td><td class="mono gold">+₹25 Lakh</td></tr>
+                <tr><td>Up to ₹1.00 Cr</td><td class="mono accent-num">+₹5 Lakh</td></tr>
+                <tr><td>₹1.00 Cr – ₹2.00 Cr</td><td class="mono accent-num">+₹10 Lakh</td></tr>
+                <tr><td>₹2.00 Cr – ₹5.00 Cr</td><td class="mono accent-num">+₹20 Lakh</td></tr>
+                <tr><td>Above ₹5.00 Cr</td><td class="mono accent-num">+₹25 Lakh</td></tr>
               </tbody>
             </table>
           </div>
 
           <div class="rule-card">
-            <h4>3. Timer, Anti-Snipe &amp; Fair Play</h4>
+            <h4>3. Live Bidding, Random Draw &amp; Fair Play</h4>
             <ul>
-              <li><strong>Countdown Reset:</strong> Every valid bid immediately resets the countdown timer to give all managers fair reaction time.</li>
-              <li><strong>Race-Condition Protection:</strong> If two managers tap Bid at the exact same millisecond, the second tap is safely paused so you never accidentally overpay above the price you saw.</li>
-              <li><strong>Keyboard Shortcut:</strong> Press <kbd>Space</kbd> on desktop to bid instantly (disabled while typing in chat).</li>
-              <li><strong>Refresh &amp; Disconnect Safety:</strong> Accidentally refreshed? Reopening the link automatically restores your exact franchise &amp; Host controls. Disconnected players get a 60-second grace window before AI Standby assists.</li>
+              <li><strong>333-Player Pool (8 Sets):</strong> All Nov 2026 retentions are unlocked and available. Players inside each set are shuffled randomly every auction.</li>
+              <li><strong>Scout Brief &amp; Live Web Stats:</strong> Every player on the block displays a live tier &amp; fair-value Scout Brief. Tap any player anywhere (Register, Latest Buys, Upcoming Set, Squad) to pull their full career stats from the web.</li>
+              <li><strong>Anti-Snipe &amp; Race Protection:</strong> Every valid bid resets the countdown. Simultaneous clicks are validated server-side so you never overpay above the price you saw. Press <kbd>Space</kbd> on desktop to bid.</li>
+              <li><strong>Account Continuity:</strong> Signed in via Email or Google—rejoin your exact franchise from any device if you exit or refresh.</li>
             </ul>
           </div>
 
           <div class="rule-card">
-            <h4>4. 333-Player Pool &amp; Accelerated Round</h4>
+            <h4>4. Post-Auction Trade Window &amp; Match Sheet (11 + 4 Impact)</h4>
             <ul>
-              <li><strong>Unlocked Retentions:</strong> All November 2026 / IPL 2027 retained &amp; traded stars are tagged <em>Ex-Franchise Retained</em> and are <strong>fully available to buy</strong>.</li>
-              <li><strong>8 Structured Sets:</strong> Marquee → Indian Batters → Overseas Batters → Wicketkeepers → All-Rounders → Fast Bowlers → Spinners → Uncapped &amp; Associate Stars.</li>
-              <li><strong>Accelerated Round:</strong> Any player who goes Unsold moves into the Accelerated Pool, which the Host can launch at any time.</li>
+              <li><strong>Post-Auction Trade Window:</strong> Immediately after bidding ends, teams can execute <strong>Player-for-Player Swaps</strong>, <strong>All-Cash Buys</strong> (using remaining purse), or <strong>Player + Cash</strong> deals. All trades enforce Min 18 / Max 25 squad and Max 8 OS. AI Bots evaluate fairness automatically.</li>
+              <li><strong>Official IPL Match Sheet:</strong> After trades close, each manager selects <strong>11 Starters</strong> (Max 4 OS) + <strong>4 Impact Players</strong> from their bench.</li>
+              <li><strong>4-Overseas Match Rule:</strong> If 4 Overseas players are named in your Starting XI, all 4 Impact Players must be Indian.</li>
             </ul>
           </div>
         </div>
 
         <div class="rule-card full-span">
-          <h4>5. How Teams Are Rated at the End (0–100 Score &amp; Grade S to D)</h4>
-          <p class="muted tiny" style="margin-bottom:10px;">Every franchise is automatically scored out of 100 across 6 weighted pillars, and the engine auto-picks your strongest Playing XI (max 4 Overseas) + Impact Sub:</p>
-          <div class="pillar-row" style="margin-bottom:12px;">
-            <div class="pillar-item"><strong class="mono gold">24%</strong><span>Batting Firepower</span><small class="tiny muted">Top 6 BAT/WK/AR OVR + batting depth</small></div>
-            <div class="pillar-item"><strong class="mono gold">24%</strong><span>Bowling Attack</span><small class="tiny muted">Top 5 BOWL/AR OVR + bowling depth</small></div>
-            <div class="pillar-item"><strong class="mono gold">14%</strong><span>All-Round Core</span><small class="tiny muted">Top 4 AR OVR + multi-skill count</small></div>
-            <div class="pillar-item"><strong class="mono gold">14%</strong><span>Balance &amp; Rules</span><small class="tiny muted">1+ WK, 4+ BAT, 4+ BOWL &amp; min squad</small></div>
-            <div class="pillar-item"><strong class="mono gold">14%</strong><span>2026 Form &amp; Stars</span><small class="tiny muted">Best XI avg OVR + HOT 2026 players</small></div>
-            <div class="pillar-item"><strong class="mono gold">10%</strong><span>Value Efficiency</span><small class="tiny muted">Total squad OVR per ₹ Cr spent</small></div>
+          <h4>5. End-of-Auction Dual Rating System (2 Independent Scores, 0–100 &amp; Grade S–D)</h4>
+          <div class="dual-rules-grid">
+            <div class="sub-rule-box">
+              <strong>Rating 1 — Playing XII Rating (Match-Day Strength)</strong>
+              <p class="muted tiny">Grades your chosen Starting XI + highest-impact substitute across:</p>
+              <div class="pillar-mini-list">
+                <span><strong>28%</strong> XII Batting</span>
+                <span><strong>28%</strong> XII Bowling</span>
+                <span><strong>14%</strong> XII All-Round</span>
+                <span><strong>15%</strong> Tactical Balance &amp; Impact</span>
+                <span><strong>15%</strong> 2026 Form</span>
+              </div>
+            </div>
+            <div class="sub-rule-box">
+              <strong>Rating 2 — Full Squad Rating (18–25 Depth &amp; Backups)</strong>
+              <p class="muted tiny">Grades real-life bench resilience &amp; purse efficiency (<code>-12</code> penalty if &lt;18 players):</p>
+              <div class="pillar-mini-list">
+                <span><strong>35%</strong> Backup Cover (WK, BAT, AR, 2+ BOWL, OS)</span>
+                <span><strong>25%</strong> Bench Quality OVR</span>
+                <span><strong>25%</strong> 18-Player Rule Compliance</span>
+                <span><strong>15%</strong> Purse Value Efficiency</span>
+              </div>
+            </div>
           </div>
-          <div class="grade-scale-row">
+          <div class="grade-scale-row" style="margin-top:12px;">
             <span class="tag"><strong>S:</strong> 90–100</span>
             <span class="tag"><strong>A+:</strong> 84–89</span>
             <span class="tag"><strong>A:</strong> 78–83</span>
@@ -542,6 +652,7 @@
             <span class="tag"><strong>B:</strong> 60–69</span>
             <span class="tag"><strong>C:</strong> 45–59</span>
             <span class="tag"><strong>D:</strong> &lt;45</span>
+            <span class="tag"><strong>Combined Rank:</strong> 60% Playing XII + 40% Full Squad</span>
           </div>
         </div>
       </div>
@@ -550,10 +661,10 @@
 
   <!-- SQUAD INSPECTOR MODAL -->
   <div id="squadModal" class="modal hidden">
-    <div class="modal-card luxury-border">
+    <div class="modal-card">
       <div class="modal-head">
         <h3 id="squadModalTitle">Franchise Squad</h3>
-        <button id="closeSquadModal" class="btn btn-ghost btn-sm">✕</button>
+        <button id="closeSquadModal" class="btn btn-ghost btn-sm">&times;</button>
       </div>
       <div id="squadModalMeta" class="squad-meta-bar"></div>
       <div id="squadModalBody" class="modal-body"></div>
@@ -562,13 +673,13 @@
 
   <!-- 333-PLAYER REGISTER MODAL -->
   <div id="registerModal" class="modal hidden">
-    <div class="modal-card modal-wide luxury-border">
+    <div class="modal-card modal-wide">
       <div class="modal-head">
         <div>
           <span class="card-kicker">VERIFIED RESEARCH DATABASE</span>
-          <h3>📋 Complete 333-Player IPL Mega Auction Register</h3>
+          <h3>Complete 333-Player IPL Mega Auction Register</h3>
         </div>
-        <button id="closeRegisterModal" class="btn btn-ghost btn-sm">✕</button>
+        <button id="closeRegisterModal" class="btn btn-ghost btn-sm">&times;</button>
       </div>
       <div class="filter-bar">
         <input id="regSearch" type="text" placeholder="Search player, country, or ex-franchise..." />
@@ -597,35 +708,35 @@
 
   <!-- PLAYER FULL STATS & WEB DOSSIER MODAL -->
   <div id="playerDetailModal" class="modal modal-top hidden">
-    <div class="modal-card modal-wide luxury-border">
+    <div class="modal-card modal-wide">
       <div class="modal-head">
         <div>
           <span class="card-kicker">LIVE WEB &amp; AUCTION SCOUTING DOSSIER</span>
           <h3 id="pdModalTitle">Player Full Statistics</h3>
         </div>
-        <button id="closePlayerDetailModal" class="btn btn-ghost btn-sm">✕</button>
+        <button id="closePlayerDetailModal" class="btn btn-ghost btn-sm">&times;</button>
       </div>
       <div id="pdModalBody" class="modal-body pd-body"></div>
     </div>
   </div>
 
-  <!-- NATIVE MOBILE BOTTOM TAB BAR (Hidden on Desktop, Active in Live Arena on Mobile) -->
+  <!-- NATIVE MOBILE BOTTOM TAB BAR -->
   <nav id="mobileBottomNav" class="mobile-bottom-nav hidden" aria-label="Mobile Arena Navigation">
     <button type="button" class="mnav-btn active" data-mview="stage">
-      <span class="mnav-ico">🔨</span>
+      <svg class="mnav-svg" viewBox="0 0 24 24"><path d="M14.5 13.5 19 18a2 2 0 0 1-2.83 2.83l-4.5-4.5"/><path d="m11 6 7 7-3.5 3.5-7-7L11 6Z"/><path d="M2 21h10"/></svg>
       <span class="mnav-lbl">Stage</span>
     </button>
     <button type="button" class="mnav-btn" data-mview="purses">
-      <span class="mnav-ico">💰</span>
+      <svg class="mnav-svg" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span class="mnav-lbl">Teams</span>
     </button>
     <button type="button" class="mnav-btn" data-mview="chat">
-      <span class="mnav-ico">💬</span>
+      <svg class="mnav-svg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       <span class="mnav-lbl">Chat</span>
       <span id="mnavChatDot" class="mnav-dot hidden"></span>
     </button>
     <button type="button" class="mnav-btn" data-mview="ticker">
-      <span class="mnav-ico">📊</span>
+      <svg class="mnav-svg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
       <span class="mnav-lbl">Buys &amp; Set</span>
     </button>
   </nav>
@@ -633,6 +744,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=4.2"></script>
+  <script src="/app.js?v=5.0"></script>
 </body>
 </html>
