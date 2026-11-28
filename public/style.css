@@ -1060,3 +1060,369 @@ kbd { background: var(--surface); border: 1px solid var(--border-strong); paddin
     margin-bottom: 10px;
   }
 }
+
+
+/* ============================================================================
+   v5.5 ZERO-SCROLL VERSATILE MOBILE ARENA
+   ============================================================================ */
+.mobile-host-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: default;
+}
+#mobileHostChevron { display: none; }
+.host-bar-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  flex: 1;
+}
+.mobile-stats-toggle {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* Hide footer during live arena so mobile viewport stays clean */
+  body.in-live-arena .site-footer {
+    display: none !important;
+  }
+
+  /* Compact single-row header in live arena */
+  body.in-live-arena .topbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  body.in-live-arena .brand h1 {
+    font-size: 13px;
+    letter-spacing: 0.2px;
+  }
+  body.in-live-arena .badge-live {
+    display: none;
+  }
+  body.in-live-arena .brand-crest {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+  }
+  body.in-live-arena .brand-crest svg {
+    width: 14px;
+    height: 14px;
+  }
+  body.in-live-arena .top-actions {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  body.in-live-arena #connBadge,
+  body.in-live-arena #btnRegister,
+  body.in-live-arena #userPill {
+    display: none !important;
+  }
+  body.in-live-arena #btnRules span {
+    display: none;
+  }
+  body.in-live-arena #btnRules {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+  }
+  body.in-live-arena .btn-icon {
+    width: 28px;
+    height: 28px;
+  }
+  body.in-live-arena .room-pill {
+    padding: 2px 4px 2px 7px;
+    font-size: 10.5px;
+    gap: 4px;
+  }
+  body.in-live-arena .room-pill .btn-xs {
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+
+  /* Ultra-compact Discord + Online strip on mobile */
+  .room-status-bar {
+    padding: 5px 10px;
+  }
+  .room-status-inner {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .discord-prompt {
+    flex-shrink: 0;
+  }
+  .btn-discord span {
+    display: none;
+  }
+  .btn-discord {
+    padding: 5px 8px;
+  }
+  .online-managers-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+  .online-lbl {
+    font-size: 9.5px;
+  }
+  .online-mgr-pill {
+    padding: 2px 7px;
+    font-size: 10.5px;
+  }
+
+  /* Hide Upcoming-in-Set on Stage tab (it lives in the "Buys & Set" tab on mobile!) */
+  .arena-layout[data-mview="stage"] .top-broadcast-deck {
+    display: none !important;
+  }
+  /* Show both Upcoming-in-Set AND Latest Buys cleanly on the "Buys & Set" tab */
+  .arena-layout[data-mview="ticker"] .top-broadcast-deck,
+  .arena-layout[data-mview="ticker"] .lower-broadcast-deck {
+    display: flex !important;
+    flex-direction: column;
+  }
+
+  /* Collapsible Host Controls on mobile */
+  .host-bar {
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+  .mobile-host-toggle {
+    width: 100%;
+    justify-content: space-between;
+    cursor: pointer;
+    padding: 2px 0;
+  }
+  #mobileHostChevron {
+    display: inline-block;
+    font-size: 12px;
+  }
+  .host-bar-controls {
+    display: none;
+    width: 100%;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .host-bar.mobile-open .host-bar-controls {
+    display: flex;
+  }
+
+  /* Zero-scroll Stage Card + Fixed Thumb-Reach Bid Dock */
+  .arena-layout[data-mview="stage"] {
+    padding: 6px 10px calc(225px + env(safe-area-inset-bottom, 0px)) !important;
+    margin: 0 auto !important;
+  }
+  .arena-layout[data-mview="stage"] .player-stage {
+    padding: 11px 12px;
+    overflow: visible !important;
+  }
+  .stage-meta {
+    margin-bottom: 8px;
+    gap: 5px;
+  }
+  .pill-set {
+    font-size: 10px;
+    padding: 2px 8px;
+  }
+  .su-pill {
+    font-size: 9.5px;
+    padding: 2px 6px;
+  }
+  #queueProgress {
+    font-size: 10px;
+  }
+
+  .player-hero {
+    gap: 10px;
+    align-items: center;
+  }
+  .avatar-box {
+    width: 62px;
+    height: 62px;
+    border-radius: 10px;
+  }
+  .initials {
+    font-size: 18px;
+  }
+  .ovr-shield {
+    bottom: 2px;
+    right: 2px;
+    padding: 1px 4px;
+  }
+  .ovr-lbl { font-size: 6px; }
+  .ovr-val { font-size: 11px; }
+  .name-row h2 {
+    font-size: 16.5px;
+    line-height: 1.15;
+  }
+  .player-sub {
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  .retained-tag {
+    margin-top: 4px;
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+  .tag-row {
+    margin-top: 4px;
+    gap: 4px;
+  }
+  .tag {
+    font-size: 9.5px;
+    padding: 1px 6px;
+  }
+  /* Hide long Wikipedia bio & external links on main mobile stage (available in Full Career Stats modal) */
+  .player-stage .bio-text,
+  .player-stage .web-links {
+    display: none;
+  }
+  .player-stage .web-links-wrap {
+    margin-top: 5px;
+  }
+
+  .scout-brief-box {
+    margin-top: 8px;
+    padding: 7px 10px;
+  }
+  .scout-tier-pill {
+    font-size: 10px;
+  }
+  .scout-verdict-text {
+    font-size: 11px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Collapsible Stats Panel on Mobile */
+  .mobile-stats-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-soft);
+    font-size: 11.5px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .stats-panel {
+    display: none;
+    margin-top: 6px;
+    padding: 8px;
+  }
+  .stats-panel.mobile-open {
+    display: block;
+  }
+
+  /* STICKY FIXED BID DOCK ABOVE BOTTOM NAV (Zero-Scroll Bidding!) */
+  .arena-layout[data-mview="stage"] .bid-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    z-index: 85;
+    margin: 0;
+    padding: 9px 12px 10px;
+    background: var(--surface);
+    border-top: 1px solid var(--border-strong);
+    box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.12);
+    overflow: visible !important;
+  }
+  .arena-layout[data-mview="stage"] .bid-readout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .arena-layout[data-mview="stage"] .bid-block {
+    min-width: 0;
+  }
+  .arena-layout[data-mview="stage"] .center-block {
+    flex: 1;
+    order: 0;
+    text-align: center;
+  }
+  .arena-layout[data-mview="stage"] .label {
+    font-size: 8.5px;
+    margin-bottom: 1px;
+  }
+  .arena-layout[data-mview="stage"] .bid-amount {
+    font-size: 19px;
+  }
+  .arena-layout[data-mview="stage"] .timer-num {
+    font-size: 19px;
+  }
+  .arena-layout[data-mview="stage"] .bidder-badge {
+    font-size: 11px;
+    padding: 3px 7px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .arena-layout[data-mview="stage"] .timer-track {
+    margin: 6px 0;
+    height: 4px;
+  }
+  .arena-layout[data-mview="stage"] .bid-tape {
+    margin-bottom: 6px;
+    padding-bottom: 2px;
+    min-height: 20px;
+  }
+  .arena-layout[data-mview="stage"] .tape-chip {
+    font-size: 10px;
+    padding: 2px 7px;
+  }
+  .arena-layout[data-mview="stage"] .btn-bid {
+    min-height: 46px;
+    padding: 10px 12px;
+    font-size: 14.5px;
+  }
+  .arena-layout[data-mview="stage"] .bid-footer-row {
+    margin-top: 5px;
+    gap: 4px;
+  }
+  .arena-layout[data-mview="stage"] .bid-footer-row p {
+    font-size: 10.5px;
+  }
+  .arena-layout[data-mview="stage"] .withdrawn-bar {
+    margin-top: 5px;
+    gap: 4px;
+  }
+
+  /* Slimmer bottom nav (56px) */
+  .mobile-bottom-nav {
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+  .mnav-btn {
+    padding: 4px 4px;
+    gap: 2px;
+  }
+  .mnav-svg {
+    width: 17px;
+    height: 17px;
+  }
+  .mnav-lbl {
+    font-size: 10px;
+  }
+  /* Move toast stack above the sticky bid dock on mobile stage */
+  body.in-live-arena .toast-stack {
+    bottom: calc(225px + env(safe-area-inset-bottom, 0px));
+  }
+}

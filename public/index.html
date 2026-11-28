@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=5.4" />
+  <link rel="stylesheet" href="/style.css?v=5.5" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -285,7 +285,11 @@
     <!-- Center Stage -->
     <section class="stage-center">
       <div id="hostControlsBar" class="host-bar surface-card hidden">
-        <span class="host-tag">HOST CONTROLS</span>
+        <button type="button" id="btnMobileHostToggle" class="mobile-host-toggle">
+          <span class="host-tag" style="margin:0;">HOST CONTROLS</span>
+          <span id="mobileHostChevron" class="tiny muted">&#9662;</span>
+        </button>
+        <div class="host-bar-controls">
         <button id="btnPause" class="btn btn-ghost btn-xs">Pause</button>
         <button id="btnUndoBid" class="btn btn-ghost btn-xs" title="Undo last bid">Undo Bid</button>
         <button id="btnSkip" class="btn btn-ghost btn-xs">Hammer / Next</button>
@@ -302,6 +306,7 @@
         </select>
         <button id="btnAccel" class="btn btn-ghost btn-xs">Accelerated (<span id="unsoldCount">0</span>)</button>
         <button id="btnFinish" class="btn btn-danger btn-xs">Finish &amp; Trade</button>
+        </div>
       </div>
 
       <div class="player-stage surface-card">
@@ -350,8 +355,14 @@
           <p id="scoutVerdictText" class="scout-verdict-text">Loading scout brief...</p>
         </div>
 
+        <!-- Mobile Quick Stats Toggle -->
+        <button type="button" id="btnMobileStatsToggle" class="mobile-stats-toggle">
+          <span>View IPL / T20I / Domestic Stats</span>
+          <span id="mobileStatsChevron">&#9662;</span>
+        </button>
+
         <!-- 3-Tab Research Stats Panel -->
-        <div class="stats-panel">
+        <div id="stageStatsPanel" class="stats-panel">
           <div class="stats-tabs">
             <button class="tab-btn active" data-tab="ipl">IPL (2026 &amp; Career)</button>
             <button class="tab-btn" data-tab="intl">International (T20I)</button>
@@ -827,6 +838,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=5.4"></script>
+  <script src="/app.js?v=5.5"></script>
 </body>
 </html>

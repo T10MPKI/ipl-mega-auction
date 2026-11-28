@@ -454,6 +454,7 @@ function renderAll() {
   $('viewLanding').classList.add('hidden');
   $('viewLobby').classList.toggle('hidden', state.status !== 'LOBBY');
   const inArena = (state.status === 'LIVE' || state.status === 'PAUSED');
+  document.body.classList.toggle('in-live-arena', inArena);
   $('viewArena').classList.toggle('hidden', !inArena);
   $('viewArena').setAttribute('data-mview', activeMobileView);
   $('mobileBottomNav')?.classList.toggle('hidden', !inArena);
@@ -1641,3 +1642,19 @@ $('btnStartAccelAll').onclick = () => {
     if (!res?.ok && res?.error) showToast(res.error, 'err');
   });
 };
+
+
+// Mobile Collapsible Host Controls & Stats Panel (v5.5)
+$('btnMobileHostToggle')?.addEventListener('click', () => {
+  const bar = $('hostControlsBar');
+  if (!bar) return;
+  const open = bar.classList.toggle('mobile-open');
+  if ($('mobileHostChevron')) $('mobileHostChevron').innerHTML = open ? '&#9652;' : '&#9662;';
+});
+
+$('btnMobileStatsToggle')?.addEventListener('click', () => {
+  const panel = $('stageStatsPanel');
+  if (!panel) return;
+  const open = panel.classList.toggle('mobile-open');
+  if ($('mobileStatsChevron')) $('mobileStatsChevron').innerHTML = open ? '&#9652;' : '&#9662;';
+});
