@@ -146,6 +146,7 @@ $('authForm').onsubmit = async (e) => {
 };
 
 $('btnSignOut').onclick = () => {
+  try { socket.emit('room:leave'); socket.disconnect(); } catch {}
   localStorage.removeItem('ipl_auth_token');
   localStorage.removeItem('ipl_auction_room');
   window.location.href = '/room';
@@ -250,9 +251,16 @@ $('btnJoinRoom').onclick = () => {
 
 $('btnLogout').onclick = () => {
   if (!confirm('Exit this room? You can rejoin anytime mid-game with the same Room Code.')) return;
+  try { socket.emit('room:leave'); socket.disconnect(); } catch {}
   localStorage.removeItem('ipl_auction_room');
   window.location.href = '/room';
 };
+
+window.addEventListener('pagehide', () => {
+  if (state) {
+    try { socket.emit('room:leave'); } catch {}
+  }
+});
 
 $('btnCopyLink').onclick = () => {
   if (!state) return;
@@ -1456,28 +1464,36 @@ window.respondTrade = (tradeId, accept) => {
 // ============================================================================
 function renderOnlineManagers() {
   if (!state || !state.participants) return;
-  const online = Object.entries(state.participants)
-    .filter(([, p]) => p.online)
-    .map(([sid, p]) => ({ sid, ...p }));
+  const all = Object.entries(state.participants).map(([sid, p]) => ({ sid, ...p }));
+  const online = all.filter(m => m.online);
+  const offline = all.filter(m => !m.online);
+
   const countEl = $('onlineCount');
   const listEl = $('onlineManagersList');
   if (countEl) countEl.textContent = String(online.length);
   if (!listEl) return;
-  if (online.length === 0) {
-    listEl.innerHTML = '<span class="muted tiny">No managers online</span>';
+  if (all.length === 0) {
+    listEl.innerHTML = '<span class="muted tiny">No managers in room</span>';
     return;
   }
-  listEl.innerHTML = online.map(m => {
+
+  const renderPill = (m, isOff) => {
     const isMe = m.sid === SESSION_ID;
     const team = m.teamId && state.teams[m.teamId];
     const badgeStyle = team ? `background:${team.color};color:${team.text};` : '';
     return `
-      <span class="online-mgr-pill">
+      <span class="online-mgr-pill ${isOff ? 'offline' : ''}">
+        <span class="online-mgr-dot"></span>
         <span class="online-mgr-team" style="${badgeStyle}">${escapeHtml(m.teamId || 'SPEC')}</span>
-        <span>${escapeHtml(m.name)}${isMe ? ' (You)' : ''}</span>
+        <span>${escapeHtml(m.name)}${isMe ? ' (You)' : ''}${isOff ? ' · Offline' : ''}</span>
       </span>
     `;
-  }).join('');
+  };
+
+  listEl.innerHTML = [
+    ...online.map(m => renderPill(m, false)),
+    ...offline.map(m => renderPill(m, true))
+  ].join('');
 }
 
 // Two-Option Withdraw Menu (Temporary vs. Permanent)

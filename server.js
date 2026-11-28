@@ -10,8 +10,8 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: '*' },
-  pingTimeout: 25000,
-  pingInterval: 10000
+  pingTimeout: 10000,
+  pingInterval: 5000
 });
 
 const PORT = process.env.PORT || 3000;
@@ -1834,6 +1834,22 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
+
+  socket.on('room:leave', () => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || !currentSessionId) return;
+    const part = room.participants[currentSessionId];
+    if (part && part.socketId === socket.id) {
+      part.online = false;
+      if (part.teamId && room.teams[part.teamId]) {
+        room.teams[part.teamId].online = false;
+      }
+      socket.leave(room.code);
+      pushSystemMsg(room, `${part.name} went offline`);
+      broadcastRoom(room);
+    }
+    currentRoomCode = null;
+  });
 
   socket.on('disconnect', () => {
     const room = rooms.get(currentRoomCode);

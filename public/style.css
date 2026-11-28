@@ -1027,3 +1027,36 @@ kbd { background: var(--surface); border: 1px solid var(--border-strong); paddin
 @media (max-width: 768px) {
   .withdraw-menu { right: 0; width: 225px; }
 }
+
+
+/* ============================================================================
+   v5.4 TOP UPCOMING SET DECK & OFFLINE MANAGER PILLS
+   ============================================================================ */
+.top-broadcast-deck {
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-width: 100%;
+}
+.online-mgr-pill.offline {
+  opacity: 0.58;
+  border-style: dashed;
+}
+.online-mgr-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--emerald-bright);
+  flex-shrink: 0;
+}
+.online-mgr-pill.offline .online-mgr-dot {
+  background: var(--muted);
+}
+@media (max-width: 768px) {
+  .arena-layout[data-mview="purses"] .top-broadcast-deck,
+  .arena-layout[data-mview="chat"] .top-broadcast-deck {
+    display: none !important;
+  }
+  .top-broadcast-deck {
+    margin-bottom: 10px;
+  }
+}

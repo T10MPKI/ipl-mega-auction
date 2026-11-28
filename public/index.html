@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=5.3" />
+  <link rel="stylesheet" href="/style.css?v=5.4" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -261,6 +261,18 @@
 
   <!-- VIEW 3: LIVE AUCTION ARENA -->
   <main id="viewArena" class="arena-layout hidden">
+    <!-- TOP BROADCAST DECK: UPCOMING IN THIS SET -->
+    <section class="top-broadcast-deck">
+      <div class="ticker-card surface-card">
+        <div class="ticker-head">
+          <span class="ticker-title">UPCOMING IN THIS SET <span class="rand-pill">RANDOM DRAW</span></span>
+          <span id="upcomingSetCount" class="mono muted tiny">0 REMAINING</span>
+        </div>
+        <div id="upcomingSetStrip" class="h-scroll-strip ticker-marquee-viewport">
+          <span class="muted tiny">Loading upcoming players in this set...</span>
+        </div>
+      </div>
+    </section>
     <!-- Left Column: Franchise Purses -->
     <aside class="surface-card sidebar-left">
       <div class="sidebar-head">
@@ -445,15 +457,6 @@
         </div>
       </div>
 
-      <div class="ticker-card surface-card">
-        <div class="ticker-head">
-          <span class="ticker-title">UPCOMING IN THIS SET <span class="rand-pill">RANDOM DRAW</span></span>
-          <span id="upcomingSetCount" class="mono muted tiny">0 REMAINING</span>
-        </div>
-        <div id="upcomingSetStrip" class="h-scroll-strip ticker-marquee-viewport">
-          <span class="muted tiny">Loading upcoming players in this set...</span>
-        </div>
-      </div>
     </section>
   </main>
 
@@ -824,6 +827,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=5.3"></script>
+  <script src="/app.js?v=5.4"></script>
 </body>
 </html>
