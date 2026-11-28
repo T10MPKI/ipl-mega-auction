@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=5.0" />
+  <link rel="stylesheet" href="/style.css?v=5.1" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -60,6 +60,31 @@
       </div>
     </div>
   </header>
+
+  <!-- PERSISTENT VOICE ROOM BAR (Active whenever inside a room) -->
+  <section id="voiceBar" class="voice-bar hidden" aria-label="War Room Voice Chat">
+    <div class="voice-bar-inner">
+      <div class="voice-controls">
+        <button type="button" id="btnVoiceJoin" class="btn btn-primary btn-xs">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <span>Join Voice</span>
+        </button>
+        <button type="button" id="btnVoiceMute" class="btn btn-ghost btn-xs hidden" title="Mute / Unmute Mic (Shortcut: M)">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <span>Mic On</span>
+        </button>
+        <button type="button" id="btnVoiceDeafen" class="btn btn-ghost btn-xs hidden" title="Mute incoming voice audio">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+          <span>Audio On</span>
+        </button>
+        <button type="button" id="btnVoiceLeave" class="btn btn-danger btn-xs hidden">Leave Voice</button>
+      </div>
+      <div id="voiceRoster" class="voice-roster">
+        <span class="muted tiny">Voice Channel idle — click Join Voice to talk live with managers</span>
+      </div>
+    </div>
+    <div id="voiceAudioPool" class="hidden" aria-hidden="true"></div>
+  </section>
 
   <!-- VIEW 0: SIGN UP / SIGN IN GATE -->
   <main id="viewAuth" class="container">
@@ -744,6 +769,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=5.0"></script>
+  <script src="/app.js?v=5.1"></script>
 </body>
 </html>

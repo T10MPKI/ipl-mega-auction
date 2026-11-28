@@ -77,6 +77,21 @@ app.get('/api/auth/config', (req, res) => {
   res.json({ googleClientId: GOOGLE_CLIENT_ID });
 });
 
+app.get('/api/voice/config', (req, res) => {
+  const iceServers = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' }
+  ];
+  if (process.env.TURN_URL) {
+    const turn = { urls: process.env.TURN_URL };
+    if (process.env.TURN_USERNAME) turn.username = process.env.TURN_USERNAME;
+    if (process.env.TURN_CREDENTIAL) turn.credential = process.env.TURN_CREDENTIAL;
+    iceServers.push(turn);
+  }
+  res.json({ iceServers });
+});
+
 app.get('/api/auth/me', (req, res) => {
   const hdr = String(req.headers.authorization || '');
   const token = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
@@ -539,7 +554,7 @@ function buildQueue(poolMode) {
 }
 
 function getMaxAllowedBid(room, team) {
-  const minSquad = room.settings.minSquad || 15;
+  const minSquad = room.settings.minSquad || 18;
   const remainingRequired = Math.max(0, minSquad - team.squad.length - 1);
   const reserveLakhs = remainingRequired * MIN_BASE_PRICE_LAKHS;
   return Math.max(0, team.purseLakhs - reserveLakhs);
@@ -549,7 +564,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
   const code = genRoomCode();
   const purseCr = Math.min(200, Math.max(60, Number(settings?.purseCr) || 120));
   const timerSec = Math.min(30, Math.max(8, Number(settings?.timerSec) || 15));
-  const minSquad = Math.min(18, Math.max(11, Number(settings?.minSquad) || 15));
+  const minSquad = Math.min(20, Math.max(18, Number(settings?.minSquad) || 18));
   const maxSquad = 25;
   const maxOverseas = 8;
   const aiBots = Boolean(settings?.aiBots ?? true);
@@ -567,7 +582,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
       startingPurseLakhs: purseCr * 100,
       squad: [],
       selectedXI: [],
-      selectedImpactSub: null,
+      selectedImpactSubs: [],
       xiLocked: false
     };
   });
@@ -592,6 +607,8 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
     soldHistory: [],
     isAccelerated: false,
     chat: [],
+    trades: [],            // [{ id, fromTeam, toTeam, offerPlayerId, requestPlayerId, cashLakhs, status, createdAt }]
+    voicePeers: {},        // socketId -> { socketId, sessionId, name, teamId, muted }
     ratings: null,
     interval: null,
     botTimeout: null,
@@ -632,10 +649,15 @@ function serializeRoom(room) {
   });
 
   const safeTeams = {};
+  const minReq = Math.max(18, room.settings.minSquad || 18);
   Object.values(room.teams).forEach(t => {
+    const slotsToMin = Math.max(0, minReq - t.squad.length);
+    const reservedLakhs = Math.max(0, slotsToMin - 1) * MIN_BASE_PRICE_LAKHS;
     safeTeams[t.id] = {
       ...t,
       maxAllowedBid: getMaxAllowedBid(room, t),
+      reservedLakhs,
+      slotsToMin,
       overseasCount: t.squad.filter(p => p.overseas).length
     };
   });
@@ -693,6 +715,8 @@ function serializeRoom(room) {
     isAccelerated: room.isAccelerated,
     setNames: SET_NAMES,
     chat: room.chat.slice(-60),
+    trades: room.trades.slice(-30),
+    voicePeers: Object.values(room.voicePeers || {}),
     ratings: room.ratings
   };
 }
@@ -867,11 +891,25 @@ function finalizeCurrentPlayer(room) {
   }, TRANSITION_DELAY_MS);
 }
 
+function getShortTeams(room) {
+  const minReq = Math.max(18, room.settings.minSquad || 18);
+  return Object.values(room.teams).filter(t => (t.ownerSessionId || t.isBot) && t.squad.length < minReq);
+}
+
 function loadNextPlayer(room) {
   room.currentIndex += 1;
   if (room.currentIndex >= room.queue.length) {
-    finishAuction(room);
-    return;
+    const shortTeams = getShortTeams(room);
+    if (shortTeams.length > 0 && room.unsold.length > 0) {
+      room.queue = shuffleArray(room.unsold);
+      room.unsold = [];
+      room.currentIndex = 0;
+      room.isAccelerated = true;
+      pushSystemMsg(room, `⚡ Auto-Accelerated Round! ${shortTeams.length} team(s) still below the mandatory 18-player minimum.`);
+    } else {
+      finishAuction(room);
+      return;
+    }
   }
   room.currentPlayer = room.queue[room.currentIndex];
   room.currentBid = 0;
@@ -896,7 +934,7 @@ function startTimer(room) {
 }
 
 // ========================
-// POST-AUCTION 6-PILLAR ANALYTICS ENGINE
+// POST-AUCTION DUAL ANALYTICS ENGINE (PLAYING XII + SQUAD & BACKUP DEPTH)
 // ========================
 function pickBestXI(squad) {
   const sorted = [...squad].sort((a, b) => b.ovr - a.ovr);
@@ -921,53 +959,101 @@ function pickBestXI(squad) {
     if (xi.length >= 11) break;
     tryAdd(p);
   }
-  const impactSub = sorted.find(p => !xi.find(x => x.id === p.id) && (!p.overseas || ovCount < 4)) || null;
-  return { xi, impactSub };
+  // Pick up to 4 Impact Players (substitutes) obeying IPL Overseas rules
+  const impactSubs = [];
+  for (const p of sorted) {
+    if (impactSubs.length >= 4) break;
+    if (xi.find(x => x.id === p.id)) continue;
+    if (p.overseas && ovCount >= 4) continue;
+    impactSubs.push(p);
+  }
+  return { xi, impactSubs };
 }
 
 function calculateTeamRatings(room) {
   const activeTeams = Object.values(room.teams).filter(t => t.ownerSessionId || t.isBot || t.squad.length > 0);
+  const avgOvr = (arr) => arr.length ? arr.reduce((s, p) => s + p.ovr, 0) / arr.length : 0;
 
   const scored = activeTeams.map(team => {
     const sq = team.squad;
     const auto = pickBestXI(sq);
     const xi = (team.selectedXI && team.selectedXI.length > 0) ? team.selectedXI : auto.xi;
-    const impactSub = team.selectedImpactSub !== undefined && team.selectedXI?.length > 0 ? team.selectedImpactSub : auto.impactSub;
-    const batters = sq.filter(p => p.role === 'BAT' || p.role === 'WK');
-    const bowlers = sq.filter(p => p.role === 'BOWL');
-    const ars = sq.filter(p => p.role === 'AR');
-    const wks = sq.filter(p => p.role === 'WK');
-    const hotCount = sq.filter(p => p.form === 'HOT').length;
+    const impactSubs = (team.selectedXI && team.selectedXI.length > 0) ? (team.selectedImpactSubs || []) : auto.impactSubs;
+    const impactSub = impactSubs.length > 0 ? [...impactSubs].sort((a, b) => b.ovr - a.ovr)[0] : null;
+    const playingXII = impactSub ? [...xi, impactSub] : [...xi];
+    const p12Ids = new Set(playingXII.map(p => p.id));
+    const bench = sq.filter(p => !p12Ids.has(p.id));
 
-    const avgOvr = (arr) => arr.length ? arr.reduce((s, p) => s + p.ovr, 0) / arr.length : 0;
+    // ---- PART A: PLAYING XII RATING (0-100, Weight 65%) ----
+    const p12Bat = playingXII.filter(p => p.role === 'BAT' || p.role === 'WK');
+    const p12Bowl = playingXII.filter(p => p.role === 'BOWL');
+    const p12AR = playingXII.filter(p => p.role === 'AR');
+    const p12WK = playingXII.filter(p => p.role === 'WK');
+    const p12Hot = playingXII.filter(p => p.form === 'HOT').length;
 
-    const battingScore = sq.length === 0 ? 0 : Math.min(100, Math.round(
-      (avgOvr([...batters, ...ars].sort((a, b) => b.ovr - a.ovr).slice(0, 6)) * 0.85) +
-      Math.min(18, batters.length * 3)
+    const p12Batting = playingXII.length === 0 ? 0 : Math.min(100, Math.round(
+      (avgOvr([...p12Bat, ...p12AR].sort((a, b) => b.ovr - a.ovr).slice(0, 7)) * 0.86) +
+      Math.min(16, p12Bat.length * 3)
     ));
 
-    const bowlingScore = sq.length === 0 ? 0 : Math.min(100, Math.round(
-      (avgOvr([...bowlers, ...ars].sort((a, b) => b.ovr - a.ovr).slice(0, 5)) * 0.85) +
-      Math.min(18, bowlers.length * 3.2)
+    const p12Bowling = playingXII.length === 0 ? 0 : Math.min(100, Math.round(
+      (avgOvr([...p12Bowl, ...p12AR].sort((a, b) => b.ovr - a.ovr).slice(0, 6)) * 0.86) +
+      Math.min(16, p12Bowl.length * 3.5)
     ));
 
-    const allRoundScore = sq.length === 0 ? 0 : Math.min(100, Math.round(
-      (avgOvr(ars.slice(0, 4)) * 0.65) + Math.min(38, ars.length * 10)
+    const p12AllRound = playingXII.length === 0 ? 0 : Math.min(100, Math.round(
+      (avgOvr(p12AR.slice(0, 4)) * 0.65) + Math.min(38, p12AR.length * 12)
     ));
 
-    let balanceScore = 0;
-    if (sq.length > 0) {
-      balanceScore = 36;
-      if (wks.length >= 1) balanceScore += 18;
-      if (bowlers.length >= 4) balanceScore += 16;
-      if (batters.length >= 4) balanceScore += 15;
-      if (sq.length >= room.settings.minSquad) balanceScore += 15;
-      else if (sq.length >= 11) balanceScore += 8;
+    let p12Balance = 0;
+    if (playingXII.length > 0) {
+      p12Balance = 32;
+      if (p12WK.length >= 1) p12Balance += 18;
+      if (p12Bowl.length + p12AR.length >= 6) p12Balance += 18;
+      else if (p12Bowl.length + p12AR.length >= 5) p12Balance += 12;
+      if (p12Bat.length + p12AR.length >= 7) p12Balance += 16;
+      if (impactSub) p12Balance += 16; // Official Playing XII Impact advantage
     }
 
-    const formStarScore = sq.length === 0 ? 0 : Math.min(100, Math.round(
-      (avgOvr(xi) * 0.72) + Math.min(28, hotCount * 4.5)
+    const p12Form = playingXII.length === 0 ? 0 : Math.min(100, Math.round(
+      (avgOvr(playingXII) * 0.74) + Math.min(26, p12Hot * 4.2)
     ));
+
+    const playing12Rating = playingXII.length === 0 ? 0 : Math.round(
+      p12Batting * 0.28 +
+      p12Bowling * 0.28 +
+      p12AllRound * 0.14 +
+      p12Balance * 0.15 +
+      p12Form * 0.15
+    );
+
+    // ---- PART B: FULL SQUAD & REAL-LIFE BACKUP RATING (0-100, Min 18 Players Rule) ----
+    const benchWK = bench.filter(p => p.role === 'WK');
+    const benchBat = bench.filter(p => p.role === 'BAT');
+    const benchAR = bench.filter(p => p.role === 'AR');
+    const benchBowl = bench.filter(p => p.role === 'BOWL');
+    const benchOS = bench.filter(p => p.overseas);
+    const benchInd = bench.filter(p => !p.overseas);
+
+    // Backup coverage checklist (like real IPL franchise scouting)
+    let backupCoverage = 0;
+    if (sq.length > 0) {
+      if (benchWK.length >= 1) backupCoverage += 22;
+      if (benchBat.length >= 1) backupCoverage += 18;
+      if (benchAR.length >= 1) backupCoverage += 18;
+      if (benchBowl.length >= 2) backupCoverage += 24;
+      else if (benchBowl.length === 1) backupCoverage += 14;
+      if (benchOS.length >= 2) backupCoverage += 18;
+      else if (benchOS.length === 1) backupCoverage += 10;
+    }
+
+    const benchQuality = bench.length === 0 ? 0 : Math.min(100, Math.round(
+      avgOvr([...bench].sort((a, b) => b.ovr - a.ovr).slice(0, 6)) * 1.05
+    ));
+
+    const targetSquad = Math.max(18, room.settings.minSquad || 18);
+    const meetsMinSquad = sq.length >= targetSquad;
+    const squadCompleteness = sq.length === 0 ? 0 : Math.min(100, Math.round((sq.length / targetSquad) * 100));
 
     const spentLakhs = team.startingPurseLakhs - team.purseLakhs;
     const totalOvr = sq.reduce((s, p) => s + p.ovr, 0);
@@ -975,37 +1061,51 @@ function calculateTeamRatings(room) {
       Math.min(100, (totalOvr / Math.max(1, spentLakhs / 100)) * 7.2)
     ));
 
-    const overall = sq.length === 0 ? 0 : Math.round(
-      battingScore * 0.24 +
-      bowlingScore * 0.24 +
-      allRoundScore * 0.14 +
-      balanceScore * 0.14 +
-      formStarScore * 0.14 +
-      valueScore * 0.10
+    const rawSquadRating = sq.length === 0 ? 0 : Math.round(
+      backupCoverage * 0.35 +
+      benchQuality * 0.25 +
+      squadCompleteness * 0.25 +
+      valueScore * 0.15
     );
+    // Official 18-player minimum rule penalty if squad is incomplete
+    const squadDepthRating = sq.length === 0 ? 0 : (meetsMinSquad ? rawSquadRating : Math.max(0, rawSquadRating - 12));
 
-    const grade =
-      overall >= 90 ? 'S' :
-      overall >= 84 ? 'A+' :
-      overall >= 78 ? 'A' :
-      overall >= 70 ? 'B+' :
-      overall >= 60 ? 'B' :
-      overall >= 45 ? 'C' : 'D';
+    const scoreToGrade = (s) =>
+      s >= 90 ? 'S' :
+      s >= 84 ? 'A+' :
+      s >= 78 ? 'A' :
+      s >= 70 ? 'B+' :
+      s >= 60 ? 'B' :
+      s >= 45 ? 'C' : 'D';
 
+    const playing12Grade = scoreToGrade(playing12Rating);
+    const squadGrade = scoreToGrade(squadDepthRating);
+
+    // Combined reference score (60% Playing XII + 40% Full Squad)
+    const overall = sq.length === 0 ? 0 : Math.round(
+      playing12Rating * 0.60 + squadDepthRating * 0.40
+    );
+    const grade = scoreToGrade(overall);
+
+    // Real-life scouting report (Strengths & Backup Gaps)
     const strengths = [];
     const gaps = [];
-    if (battingScore >= 82) strengths.push('Elite top & middle-order batting firepower');
-    if (bowlingScore >= 82) strengths.push('Lethal bowling unit with wicket-taking depth');
-    if (allRoundScore >= 78) strengths.push('Flexible multi-skill all-rounder core');
-    if (hotCount >= 5) strengths.push(`${hotCount} players carrying HOT 2026 form`);
-    if (valueScore >= 78) strengths.push('Disciplined purse management & value buys');
+    if (p12Batting >= 83) strengths.push('Explosive Playing XII batting unit');
+    if (p12Bowling >= 83) strengths.push('Lethal Playing XII bowling attack');
+    if (impactSub) strengths.push(`Tactical Impact Player: ${impactSub.name} (${impactSub.role})`);
+    if (meetsMinSquad) strengths.push(`Meets official ${targetSquad}-player minimum squad rule (${sq.length}/25)`);
+    if (backupCoverage >= 80) strengths.push('Complete real-life bench & injury cover across all roles');
+    if (benchQuality >= 82) strengths.push(`High-quality bench (${bench.length} backups avg ${Math.round(avgOvr(bench))} OVR)`);
+    if (p12Hot >= 5) strengths.push(`${p12Hot} starters in HOT 2026 form`);
 
-    if (wks.length === 0) gaps.push('Missing a specialist wicketkeeper');
-    if (bowlers.length < 4) gaps.push('Thin specialist bowling rotation');
-    if (sq.length < room.settings.minSquad) gaps.push(`Below ${room.settings.minSquad}-player minimum squad target (${sq.length} signed)`);
-    if (ars.length < 2) gaps.push('Limited all-rounder cover');
+    if (!meetsMinSquad) gaps.push(`Under ${targetSquad}-player minimum squad rule (${sq.length}/${targetSquad} signed — -12 squad penalty)`);
+    if (p12WK.length === 0) gaps.push('No specialist Wicketkeeper in Playing XII');
+    if (benchWK.length === 0) gaps.push('No backup Wicketkeeper on the bench');
+    if (benchBowl.length < 2) gaps.push('Thin bowling injury cover on the bench');
+    if (benchOS.length === 0) gaps.push('No overseas backup on the bench');
+    if (!impactSub && sq.length >= 12) gaps.push('No Impact Player selected');
     if (strengths.length === 0 && sq.length > 0) strengths.push('Balanced developmental squad');
-    if (gaps.length === 0 && sq.length > 0) gaps.push('No major structural weaknesses detected');
+    if (gaps.length === 0 && sq.length > 0) gaps.push('Zero structural or backup gaps detected');
 
     return {
       teamId: team.id,
@@ -1014,32 +1114,54 @@ function calculateTeamRatings(room) {
       accent: team.accent,
       ownerName: team.isBot ? 'AI Franchise Bot' : (team.ownerName || 'Unclaimed'),
       squadCount: sq.length,
+      minSquadRequired: targetSquad,
+      meetsMinSquad,
+      benchCount: bench.length,
       overseasCount: sq.filter(p => p.overseas).length,
       roleSplit: {
         BAT: sq.filter(p => p.role === 'BAT').length,
-        WK: wks.length,
-        AR: ars.length,
-        BOWL: bowlers.length
+        WK: sq.filter(p => p.role === 'WK').length,
+        AR: sq.filter(p => p.role === 'AR').length,
+        BOWL: sq.filter(p => p.role === 'BOWL').length
+      },
+      backupChecklist: {
+        backupWK: benchWK.length > 0,
+        backupBat: benchBat.length > 0,
+        backupAR: benchAR.length > 0,
+        backupBowl: benchBowl.length >= 2,
+        backupOS: benchOS.length > 0,
+        backupInd: benchInd.length >= 2
       },
       spentLakhs,
       purseLeftLakhs: team.purseLakhs,
       overall,
       grade,
+      playing12Rating,
+      playing12Grade,
+      squadDepthRating,
+      squadGrade,
       metrics: {
-        batting: battingScore,
-        bowling: bowlingScore,
-        allRound: allRoundScore,
-        balance: balanceScore,
-        formStars: formStarScore,
+        batting: p12Batting,
+        bowling: p12Bowling,
+        allRound: p12AllRound,
+        balance: p12Balance,
+        formStars: p12Form,
+        backupCoverage,
+        benchQuality,
         value: valueScore
       },
       bestXI: xi.map(p => ({ id: p.id, name: p.name, role: p.role, ovr: p.ovr, overseas: p.overseas, soldPrice: p.soldPrice })),
-      impactSub: impactSub ? { id: impactSub.id, name: impactSub.name, role: impactSub.role, ovr: impactSub.ovr } : null,
+      impactSub: impactSub ? { id: impactSub.id, name: impactSub.name, role: impactSub.role, ovr: impactSub.ovr, overseas: impactSub.overseas } : null,
+      impactSubs: impactSubs.map(p => ({ id: p.id, name: p.name, role: p.role, ovr: p.ovr, overseas: p.overseas })),
+      bench: bench.map(p => ({ id: p.id, name: p.name, role: p.role, ovr: p.ovr, overseas: p.overseas })),
       strengths,
       gaps
     };
   });
 
+  // Compute independent ranks for Playing XII, Full Squad, and Combined
+  [...scored].sort((a, b) => b.playing12Rating - a.playing12Rating).forEach((t, i) => { t.playing12Rank = i + 1; });
+  [...scored].sort((a, b) => b.squadDepthRating - a.squadDepthRating).forEach((t, i) => { t.squadRank = i + 1; });
   scored.sort((a, b) => b.overall - a.overall);
   scored.forEach((t, i) => { t.rank = i + 1; });
 
@@ -1048,8 +1170,8 @@ function calculateTeamRatings(room) {
   const bestSteal = allSold.length
     ? [...allSold].sort((a, b) => (b.ovr / Math.max(30, b.soldPrice)) - (a.ovr / Math.max(30, a.soldPrice)))[0]
     : null;
-  const bestBowlingTeam = scored.length ? [...scored].sort((a, b) => b.metrics.bowling - a.metrics.bowling)[0] : null;
-  const bestBattingTeam = scored.length ? [...scored].sort((a, b) => b.metrics.batting - a.metrics.batting)[0] : null;
+  const bestPlaying12Team = scored.length ? [...scored].sort((a, b) => b.playing12Rating - a.playing12Rating)[0] : null;
+  const bestBenchTeam = scored.length ? [...scored].sort((a, b) => b.squadDepthRating - a.squadDepthRating)[0] : null;
 
   return {
     rankings: scored,
@@ -1057,8 +1179,8 @@ function calculateTeamRatings(room) {
       champion: scored[0] || null,
       mostExpensive: mostExpensive ? { name: mostExpensive.name, teamId: mostExpensive.soldTo, price: mostExpensive.soldPrice } : null,
       bestSteal: bestSteal ? { name: bestSteal.name, teamId: bestSteal.soldTo, price: bestSteal.soldPrice, ovr: bestSteal.ovr } : null,
-      bestBowlingTeam: bestBowlingTeam ? { teamId: bestBowlingTeam.teamId, score: bestBowlingTeam.metrics.bowling } : null,
-      bestBattingTeam: bestBattingTeam ? { teamId: bestBattingTeam.teamId, score: bestBattingTeam.metrics.batting } : null
+      bestPlaying12Team: bestPlaying12Team ? { teamId: bestPlaying12Team.teamId, score: bestPlaying12Team.playing12Rating } : null,
+      bestBenchTeam: bestBenchTeam ? { teamId: bestBenchTeam.teamId, score: bestBenchTeam.squadDepthRating } : null
     }
   };
 }
@@ -1070,9 +1192,9 @@ function finalizeRatings(room) {
   // Auto-pick XI for any team that hasn't locked in yet
   Object.values(room.teams).forEach(t => {
     if (!t.xiLocked && t.squad.length > 0) {
-      const { xi, impactSub } = pickBestXI(t.squad);
+      const { xi, impactSubs } = pickBestXI(t.squad);
       t.selectedXI = xi;
-      t.selectedImpactSub = impactSub;
+      t.selectedImpactSubs = impactSubs;
       t.xiLocked = true;
     }
   });
@@ -1084,13 +1206,9 @@ function finalizeRatings(room) {
   broadcastRoom(room);
 }
 
-function finishAuction(room) {
-  if (room.interval) clearInterval(room.interval);
-  if (room.botTimeout) clearTimeout(room.botTimeout);
-  if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
-  room.currentPlayer = null;
-  room.phase = 'IDLE';
-
+function startSelectXI(room) {
+  // Cancel any remaining pending trades
+  room.trades.forEach(tr => { if (tr.status === 'PENDING') tr.status = 'EXPIRED'; });
   let pendingHumans = 0;
   Object.values(room.teams).forEach(t => {
     if (t.squad.length === 0) {
@@ -1098,9 +1216,9 @@ function finishAuction(room) {
       return;
     }
     if (t.isBot || !t.ownerSessionId) {
-      const { xi, impactSub } = pickBestXI(t.squad);
+      const { xi, impactSubs } = pickBestXI(t.squad);
       t.selectedXI = xi;
-      t.selectedImpactSub = impactSub;
+      t.selectedImpactSubs = impactSubs;
       t.xiLocked = true;
     } else {
       t.xiLocked = false;
@@ -1114,8 +1232,63 @@ function finishAuction(room) {
   }
 
   room.status = 'SELECT_XI';
-  pushSystemMsg(room, '📋 Auction complete! Managers: select and lock in your Playing XI to trigger final ratings.');
+  pushSystemMsg(room, '🏏 Trade Window closed! Managers: select and lock in your Playing XII (11 + Impact Player).');
   broadcastRoom(room);
+}
+
+function finishAuction(room) {
+  if (room.interval) clearInterval(room.interval);
+  if (room.botTimeout) clearTimeout(room.botTimeout);
+  if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
+  room.currentPlayer = null;
+  room.phase = 'IDLE';
+  room.status = 'TRADE_WINDOW';
+  pushSystemMsg(room, '🤝 Auction complete! Post-Auction Trade Window is now OPEN — swap players or buy with remaining purse before Playing XII & Ratings.');
+  broadcastRoom(room);
+}
+
+function validateAndExecuteTrade(room, tr, execute = false) {
+  const fromT = room.teams[tr.fromTeam];
+  const toT = room.teams[tr.toTeam];
+  if (!fromT || !toT || fromT.id === toT.id) return { ok: false, error: 'Invalid teams selected.' };
+
+  const offerP = tr.offerPlayerId ? fromT.squad.find(p => p.id === Number(tr.offerPlayerId)) : null;
+  const reqP = tr.requestPlayerId ? toT.squad.find(p => p.id === Number(tr.requestPlayerId)) : null;
+  const cash = Math.max(0, Math.round(Number(tr.cashLakhs) || 0)); // Cash paid by fromTeam -> toTeam
+
+  if (!reqP) return { ok: false, error: 'Select a target player to acquire.' };
+  if (!offerP && cash <= 0) return { ok: false, error: 'Offer either a player swap, cash from your purse, or both.' };
+  if (cash > fromT.purseLakhs) return { ok: false, error: `Insufficient purse (${fromT.id} only has ₹${(fromT.purseLakhs/100).toFixed(2)} Cr left).` };
+
+  const minReq = Math.max(18, room.settings.minSquad || 18);
+  const maxSq = room.settings.maxSquad || 25;
+  const maxOS = room.settings.maxOverseas || 8;
+
+  // Simulate post-trade squads
+  const newFromSq = fromT.squad.filter(p => !offerP || p.id !== offerP.id).concat(reqP);
+  const newToSq = toT.squad.filter(p => p.id !== reqP.id).concat(offerP ? [offerP] : []);
+
+  if (newFromSq.length > maxSq) return { ok: false, error: `${fromT.id} would exceed the ${maxSq}-player squad limit.` };
+  if (newToSq.length < minReq) return { ok: false, error: `${toT.id} cannot drop below the mandatory ${minReq}-player minimum (offer a player swap instead of all-cash).` };
+  if (newFromSq.length < minReq) return { ok: false, error: `${fromT.id} cannot drop below the mandatory ${minReq}-player minimum.` };
+
+  const fromOS = newFromSq.filter(p => p.overseas).length;
+  const toOS = newToSq.filter(p => p.overseas).length;
+  if (fromOS > maxOS) return { ok: false, error: `${fromT.id} would exceed the ${maxOS} Overseas limit.` };
+  if (toOS > maxOS) return { ok: false, error: `${toT.id} would exceed the ${maxOS} Overseas limit.` };
+
+  if (execute) {
+    fromT.squad = newFromSq;
+    toT.squad = newToSq;
+    fromT.purseLakhs -= cash;
+    toT.purseLakhs += cash;
+    tr.status = 'ACCEPTED';
+    const desc = offerP
+      ? `${fromT.id} traded ${offerP.name}${cash > 0 ? ` + ₹${(cash/100).toFixed(2)} Cr` : ''} to ${toT.id} for ${reqP.name}`
+      : `${fromT.id} bought ${reqP.name} from ${toT.id} for ₹${(cash/100).toFixed(2)} Cr (All-Cash Trade)`;
+    pushSystemMsg(room, `🤝 TRADE COMPLETED: ${desc}`);
+  }
+  return { ok: true, offerP, reqP, cash };
 }
 
 // ========================
@@ -1190,7 +1363,89 @@ io.on('connection', (socket) => {
     cb?.({ ok: true, code: room.code, sessionId: sid, room: serializeRoom(room), reconnected: false });
   });
 
-  socket.on('team:submitXI', ({ xiIds, impactSubId }, cb) => {
+
+  socket.on('trade:propose', ({ toTeamId, offerPlayerId, requestPlayerId, cashLakhs }, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.status !== 'TRADE_WINDOW' || !currentSessionId) {
+      return cb?.({ ok: false, error: 'Trade Window is not open.' });
+    }
+    const fromTeamId = room.participants[currentSessionId]?.teamId;
+    if (!fromTeamId) return cb?.({ ok: false, error: 'Claim a franchise to propose trades.' });
+
+    const tr = {
+      id: 'tr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      fromTeam: fromTeamId,
+      toTeam: toTeamId,
+      offerPlayerId: offerPlayerId ? Number(offerPlayerId) : null,
+      requestPlayerId: requestPlayerId ? Number(requestPlayerId) : null,
+      cashLakhs: Math.max(0, Math.round(Number(cashLakhs) || 0)),
+      status: 'PENDING',
+      createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    const check = validateAndExecuteTrade(room, tr, false);
+    if (!check.ok) return cb?.(check);
+
+    tr.offerPlayerName = check.offerP ? check.offerP.name : null;
+    tr.requestPlayerName = check.reqP ? check.reqP.name : null;
+    room.trades.push(tr);
+
+    // If target team is an AI Bot, auto-evaluate fairness!
+    const targetTeam = room.teams[toTeamId];
+    if (targetTeam && targetTeam.isBot) {
+      const reqVal = (check.reqP.ovr * 25) + (check.reqP.soldPrice || 100);
+      const offVal = (check.offerP ? (check.offerP.ovr * 25) + (check.offerP.soldPrice || 100) : 0) + tr.cashLakhs;
+      if (offVal >= reqVal * 0.92) {
+        validateAndExecuteTrade(room, tr, true);
+        broadcastRoom(room);
+        return cb?.({ ok: true, autoAccepted: true });
+      } else {
+        tr.status = 'DECLINED';
+        pushSystemMsg(room, `🤖 ${toTeamId} (AI) declined ${fromTeamId}'s trade offer for ${check.reqP.name} (offer too low)`);
+        broadcastRoom(room);
+        return cb?.({ ok: false, error: `${toTeamId} (AI) declined — offer higher OVR player or add cash.` });
+      }
+    }
+
+    pushSystemMsg(room, `📩 ${fromTeamId} sent a trade offer to ${toTeamId} for ${check.reqP.name}`);
+    broadcastRoom(room);
+    cb?.({ ok: true });
+  });
+
+  socket.on('trade:respond', ({ tradeId, accept }, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.status !== 'TRADE_WINDOW' || !currentSessionId) return cb?.({ ok: false, error: 'Trade Window closed.' });
+    const myTeamId = room.participants[currentSessionId]?.teamId;
+    const tr = room.trades.find(t => t.id === tradeId && t.status === 'PENDING');
+    if (!tr) return cb?.({ ok: false, error: 'Trade offer no longer pending.' });
+
+    if (tr.fromTeam === myTeamId && !accept) {
+      tr.status = 'CANCELLED';
+      broadcastRoom(room);
+      return cb?.({ ok: true });
+    }
+    if (tr.toTeam !== myTeamId) return cb?.({ ok: false, error: 'Not authorized to respond to this trade.' });
+
+    if (!accept) {
+      tr.status = 'DECLINED';
+      pushSystemMsg(room, `❌ ${myTeamId} declined ${tr.fromTeam}'s trade offer for ${tr.requestPlayerName}`);
+      broadcastRoom(room);
+      return cb?.({ ok: true });
+    }
+
+    const res = validateAndExecuteTrade(room, tr, true);
+    if (!res.ok) return cb?.(res);
+    broadcastRoom(room);
+    cb?.({ ok: true });
+  });
+
+  socket.on('host:closeTrades', () => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId || room.status !== 'TRADE_WINDOW') return;
+    startSelectXI(room);
+  });
+
+  socket.on('team:submitXI', ({ xiIds, impactSubIds }, cb) => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.status !== 'SELECT_XI' || !currentSessionId) {
       return cb?.({ ok: false, error: 'Playing XI selection is not active.' });
@@ -1204,25 +1459,30 @@ io.on('connection', (socket) => {
     const chosen = uniqueIds.map(id => team.squad.find(p => p.id === id)).filter(Boolean);
 
     if (chosen.length !== requiredCount) {
-      return cb?.({ ok: false, error: `Please select exactly ${requiredCount} players for your Playing XI.` });
+      return cb?.({ ok: false, error: `Please select exactly ${requiredCount} players for your Starting XI.` });
     }
     const ovInXI = chosen.filter(p => p.overseas).length;
     const indianAvail = team.squad.filter(p => !p.overseas).length;
     const minPossibleOv = Math.max(0, requiredCount - indianAvail);
     if (ovInXI > Math.max(4, minPossibleOv)) {
-      return cb?.({ ok: false, error: 'Maximum 4 Overseas players allowed in your Playing XI.' });
+      return cb?.({ ok: false, error: 'Maximum 4 Overseas players allowed in your Starting XI.' });
     }
 
-    let imp = null;
-    if (impactSubId) {
-      const found = team.squad.find(p => p.id === Number(impactSubId) && !uniqueIds.includes(p.id));
-      if (found) imp = found;
+    const reqImpact = Math.min(4, Math.max(0, team.squad.length - chosen.length));
+    const uniqueImpIds = Array.from(new Set((impactSubIds || []).map(Number))).filter(id => !uniqueIds.includes(id));
+    const chosenImp = uniqueImpIds.map(id => team.squad.find(p => p.id === id)).filter(Boolean);
+
+    if (chosenImp.length !== reqImpact) {
+      return cb?.({ ok: false, error: `Please select exactly ${reqImpact} Impact Players from your bench.` });
+    }
+    if (ovInXI >= 4 && chosenImp.some(p => p.overseas)) {
+      return cb?.({ ok: false, error: 'IPL Rule: Since your Starting XI already has 4 Overseas players, all 4 Impact Players must be Indian.' });
     }
 
     team.selectedXI = chosen;
-    team.selectedImpactSub = imp;
+    team.selectedImpactSubs = chosenImp;
     team.xiLocked = true;
-    pushSystemMsg(room, `✅ ${team.id} (${team.ownerName}) locked in their Playing XI!`);
+    pushSystemMsg(room, `✅ ${team.id} (${team.ownerName}) locked in their Starting XI + ${chosenImp.length} Impact Players!`);
 
     const allLocked = Object.values(room.teams).every(t => t.xiLocked || t.squad.length === 0 || !t.ownerSessionId);
     if (allLocked) {
@@ -1266,6 +1526,10 @@ io.on('connection', (socket) => {
     team.online = true;
     team.isBot = false;
     if (part) part.teamId = teamId;
+    if (room.voicePeers?.[socket.id]) {
+      room.voicePeers[socket.id].teamId = teamId;
+      io.to(room.code).emit('voice:roster', Object.values(room.voicePeers));
+    }
 
     broadcastRoom(room);
     cb?.({ ok: true });
@@ -1379,10 +1643,21 @@ io.on('connection', (socket) => {
     loadNextPlayer(room);
   });
 
-  socket.on('host:finish', () => {
+  socket.on('host:finish', (_, cb) => {
     const room = rooms.get(currentRoomCode);
-    if (!room || room.hostSessionId !== currentSessionId) return;
+    if (!room || room.hostSessionId !== currentSessionId) return cb?.({ ok: false, error: 'Host only' });
+    const minReq = Math.max(18, room.settings.minSquad || 18);
+    const shortTeams = getShortTeams(room);
+    if (shortTeams.length > 0) {
+      const summary = shortTeams.slice(0, 5).map(t => `${t.id} (${t.squad.length}/${minReq})`).join(', ') +
+        (shortTeams.length > 5 ? ` +${shortTeams.length - 5} more` : '');
+      return cb?.({
+        ok: false,
+        error: `Cannot finish auction yet! Every team must have at least ${minReq} players. Short: ${summary}`
+      });
+    }
     finishAuction(room);
+    cb?.({ ok: true });
   });
 
   socket.on('chat:send', ({ message }) => {
@@ -1405,8 +1680,61 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
+
+  // ========================
+  // WEBRTC VOICE CHAT SIGNALING
+  // ========================
+  const removeVoicePeer = (room) => {
+    if (!room || !room.voicePeers || !room.voicePeers[socket.id]) return;
+    delete room.voicePeers[socket.id];
+    socket.to(room.code).emit('voice:peer-left', { socketId: socket.id });
+    io.to(room.code).emit('voice:roster', Object.values(room.voicePeers));
+  };
+
+  socket.on('voice:join', (_, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || !currentSessionId) return cb?.({ ok: false, error: 'Join an auction room first.' });
+    const p = room.participants[currentSessionId];
+    const existingPeers = Object.values(room.voicePeers).filter(vp => vp.socketId !== socket.id);
+
+    room.voicePeers[socket.id] = {
+      socketId: socket.id,
+      sessionId: currentSessionId,
+      name: p?.name || 'Manager',
+      teamId: p?.teamId || 'SPEC',
+      muted: false
+    };
+
+    socket.to(room.code).emit('voice:peer-joined', room.voicePeers[socket.id]);
+    io.to(room.code).emit('voice:roster', Object.values(room.voicePeers));
+    cb?.({ ok: true, peers: existingPeers, self: room.voicePeers[socket.id] });
+  });
+
+  socket.on('voice:leave', () => {
+    const room = rooms.get(currentRoomCode);
+    removeVoicePeer(room);
+  });
+
+  socket.on('voice:mute', ({ muted }) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || !room.voicePeers?.[socket.id]) return;
+    room.voicePeers[socket.id].muted = Boolean(muted);
+    io.to(room.code).emit('voice:roster', Object.values(room.voicePeers));
+  });
+
+  socket.on('voice:signal', ({ to, signal }) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || !to || !signal || !room.voicePeers?.[to]) return;
+    io.to(to).emit('voice:signal', {
+      from: socket.id,
+      signal,
+      peer: room.voicePeers[socket.id] || null
+    });
+  });
+
   socket.on('disconnect', () => {
     const room = rooms.get(currentRoomCode);
+    if (room) removeVoicePeer(room);
     if (!room || !currentSessionId) return;
     const part = room.participants[currentSessionId];
     if (!part || part.socketId !== socket.id) return;

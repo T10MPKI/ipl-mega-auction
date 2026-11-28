@@ -336,6 +336,12 @@ document.addEventListener('keydown', (e) => {
       triggerBid();
     }
   }
+  if (e.code === 'KeyM' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+    if (voiceActive) {
+      e.preventDefault();
+      toggleVoiceMute();
+    }
+  }
   if (e.code === 'Escape') {
     if (!$('playerDetailModal').classList.contains('hidden')) {
       $('playerDetailModal').classList.add('hidden');
@@ -433,6 +439,7 @@ socket.on('auction:result', (res) => {
 function renderAll() {
   if (!state) return;
   $('roomPill').classList.remove('hidden');
+  $('voiceBar')?.classList.remove('hidden');
   $('roomCodeText').textContent = state.code;
 
   const isHost = state.hostSessionId === SESSION_ID;
@@ -468,6 +475,7 @@ function renderAll() {
   } else if (state.status === 'ENDED') {
     renderRatings();
   }
+  if (state.voicePeers) renderVoiceRoster(state.voicePeers);
 }
 
 function renderLobby() {
@@ -1404,3 +1412,255 @@ window.respondTrade = (tradeId, accept) => {
     if (!res?.ok && res?.error) showToast(res.error, 'err');
   });
 };
+
+
+// ============================================================================
+// WEBRTC PEER-TO-PEER VOICE CHAT ENGINE (v5.1)
+// ============================================================================
+let voiceActive = false;
+let voiceMuted = false;
+let voiceDeafened = false;
+let localVoiceStream = null;
+let voiceIceServers = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' }
+];
+const voicePCs = new Map();        // peerSocketId -> RTCPeerConnection
+const voiceAudios = new Map();     // peerSocketId -> HTMLAudioElement
+const voiceAnalysers = new Map();  // socketId -> { analyser, data }
+let voiceRosterData = [];
+let voiceSpeakTimer = null;
+let voiceAudioCtx = null;
+
+const SVG_MIC_ON = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
+const SVG_MIC_OFF = '<svg class="ico" viewBox="0 0 24 24"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
+const SVG_HEAD_ON = '<svg class="ico" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>';
+
+// Load ICE / STUN / TURN config from server
+fetch('/api/voice/config').then(r => r.json()).then(cfg => {
+  if (cfg?.iceServers?.length) voiceIceServers = cfg.iceServers;
+}).catch(() => {});
+
+function attachAnalyser(id, stream) {
+  try {
+    if (!voiceAudioCtx) voiceAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (voiceAudioCtx.state === 'suspended') voiceAudioCtx.resume();
+    const src = voiceAudioCtx.createMediaStreamSource(stream);
+    const analyser = voiceAudioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+    voiceAnalysers.set(id, { analyser, data: new Uint8Array(analyser.frequencyBinCount) });
+  } catch {}
+}
+
+function startSpeakingMonitor() {
+  if (voiceSpeakTimer) clearInterval(voiceSpeakTimer);
+  voiceSpeakTimer = setInterval(() => {
+    voiceAnalysers.forEach((entry, id) => {
+      const pill = document.querySelector(`.voice-peer-pill[data-vsid="${id}"]`);
+      if (!pill) return;
+      if (id === socket.id && voiceMuted) {
+        pill.classList.remove('speaking');
+        return;
+      }
+      entry.analyser.getByteFrequencyData(entry.data);
+      let sum = 0;
+      for (let i = 0; i < entry.data.length; i++) sum += entry.data[i];
+      const avg = sum / entry.data.length;
+      pill.classList.toggle('speaking', avg > 16);
+    });
+  }, 160);
+}
+
+function createVoicePeerConnection(peerSocketId, isInitiator) {
+  if (voicePCs.has(peerSocketId)) return voicePCs.get(peerSocketId);
+  const pc = new RTCPeerConnection({ iceServers: voiceIceServers });
+  voicePCs.set(peerSocketId, pc);
+
+  if (localVoiceStream) {
+    localVoiceStream.getTracks().forEach(track => pc.addTrack(track, localVoiceStream));
+  }
+
+  pc.onicecandidate = (e) => {
+    if (e.candidate) {
+      socket.emit('voice:signal', { to: peerSocketId, signal: { candidate: e.candidate } });
+    }
+  };
+
+  pc.ontrack = (e) => {
+    const remoteStream = e.streams[0];
+    if (!remoteStream) return;
+    let audioEl = voiceAudios.get(peerSocketId);
+    if (!audioEl) {
+      audioEl = document.createElement('audio');
+      audioEl.autoplay = true;
+      audioEl.playsInline = true;
+      $('voiceAudioPool').appendChild(audioEl);
+      voiceAudios.set(peerSocketId, audioEl);
+    }
+    audioEl.srcObject = remoteStream;
+    audioEl.muted = voiceDeafened;
+    audioEl.play().catch(() => {});
+    attachAnalyser(peerSocketId, remoteStream);
+  };
+
+  pc.onconnectionstatechange = () => {
+    if (['failed', 'closed'].includes(pc.connectionState)) {
+      closeVoicePeer(peerSocketId);
+    }
+  };
+
+  if (isInitiator) {
+    pc.createOffer()
+      .then(offer => pc.setLocalDescription(offer))
+      .then(() => {
+        socket.emit('voice:signal', { to: peerSocketId, signal: { sdp: pc.localDescription } });
+      })
+      .catch(() => {});
+  }
+  return pc;
+}
+
+function closeVoicePeer(peerSocketId) {
+  const pc = voicePCs.get(peerSocketId);
+  if (pc) {
+    try { pc.close(); } catch {}
+    voicePCs.delete(peerSocketId);
+  }
+  const audioEl = voiceAudios.get(peerSocketId);
+  if (audioEl) {
+    audioEl.srcObject = null;
+    audioEl.remove();
+    voiceAudios.delete(peerSocketId);
+  }
+  voiceAnalysers.delete(peerSocketId);
+}
+
+async function joinVoiceChat() {
+  if (voiceActive) return;
+  if (!navigator.mediaDevices?.getUserMedia) {
+    showToast('Voice chat requires HTTPS and a modern browser with microphone support.', 'err');
+    return;
+  }
+  try {
+    localVoiceStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false
+    });
+  } catch {
+    showToast('Microphone permission denied. Allow mic access in your browser settings to join voice.', 'err');
+    return;
+  }
+
+  voiceActive = true;
+  voiceMuted = false;
+  voiceDeafened = false;
+  attachAnalyser(socket.id, localVoiceStream);
+  startSpeakingMonitor();
+  updateVoiceButtons();
+
+  socket.emit('voice:join', {}, (res) => {
+    if (!res?.ok) {
+      leaveVoiceChat();
+      showToast(res?.error || 'Could not join voice channel', 'err');
+      return;
+    }
+    (res.peers || []).forEach(p => {
+      if (p.socketId !== socket.id) createVoicePeerConnection(p.socketId, true);
+    });
+    showToast('Connected to War Room Voice Chat', 'ok');
+  });
+}
+
+function leaveVoiceChat() {
+  if (!voiceActive) return;
+  voiceActive = false;
+  voiceMuted = false;
+  voiceDeafened = false;
+  socket.emit('voice:leave');
+
+  Array.from(voicePCs.keys()).forEach(closeVoicePeer);
+  if (localVoiceStream) {
+    localVoiceStream.getTracks().forEach(t => t.stop());
+    localVoiceStream = null;
+  }
+  voiceAnalysers.delete(socket.id);
+  if (voiceSpeakTimer) { clearInterval(voiceSpeakTimer); voiceSpeakTimer = null; }
+  updateVoiceButtons();
+  showToast('Left Voice Chat', 'info');
+}
+
+function toggleVoiceMute() {
+  if (!voiceActive || !localVoiceStream) return;
+  voiceMuted = !voiceMuted;
+  localVoiceStream.getAudioTracks().forEach(t => { t.enabled = !voiceMuted; });
+  socket.emit('voice:mute', { muted: voiceMuted });
+  updateVoiceButtons();
+}
+
+function toggleVoiceDeafen() {
+  if (!voiceActive) return;
+  voiceDeafened = !voiceDeafened;
+  voiceAudios.forEach(a => { a.muted = voiceDeafened; });
+  updateVoiceButtons();
+}
+
+function updateVoiceButtons() {
+  $('btnVoiceJoin').classList.toggle('hidden', voiceActive);
+  $('btnVoiceMute').classList.toggle('hidden', !voiceActive);
+  $('btnVoiceDeafen').classList.toggle('hidden', !voiceActive);
+  $('btnVoiceLeave').classList.toggle('hidden', !voiceActive);
+
+  $('btnVoiceMute').classList.toggle('is-muted', voiceMuted);
+  $('btnVoiceMute').innerHTML = `${voiceMuted ? SVG_MIC_OFF : SVG_MIC_ON}<span>${voiceMuted ? 'Muted' : 'Mic On'}</span>`;
+
+  $('btnVoiceDeafen').classList.toggle('is-deafened', voiceDeafened);
+  $('btnVoiceDeafen').innerHTML = `${SVG_HEAD_ON}<span>${voiceDeafened ? 'Deafened' : 'Audio On'}</span>`;
+}
+
+function renderVoiceRoster(peers) {
+  voiceRosterData = peers || [];
+  const box = $('voiceRoster');
+  if (!box) return;
+  if (voiceRosterData.length === 0) {
+    box.innerHTML = '<span class="muted tiny">Voice Channel idle — click Join Voice to talk live with managers</span>';
+    return;
+  }
+  box.innerHTML = voiceRosterData.map(vp => {
+    const isMe = vp.socketId === socket.id;
+    return `
+      <span class="voice-peer-pill ${vp.muted ? 'muted' : ''}" data-vsid="${escapeHtml(vp.socketId)}">
+        <span class="voice-peer-dot"></span>
+        <span class="voice-peer-team">${escapeHtml(vp.teamId || 'SPEC')}</span>
+        <span>${escapeHtml(vp.name)}${isMe ? ' (You)' : ''}</span>
+        ${vp.muted ? '<span class="tiny text-danger">Muted</span>' : ''}
+      </span>
+    `;
+  }).join('');
+}
+
+$('btnVoiceJoin').onclick = joinVoiceChat;
+$('btnVoiceLeave').onclick = leaveVoiceChat;
+$('btnVoiceMute').onclick = toggleVoiceMute;
+$('btnVoiceDeafen').onclick = toggleVoiceDeafen;
+
+socket.on('voice:roster', (peers) => renderVoiceRoster(peers));
+
+socket.on('voice:peer-left', ({ socketId }) => closeVoicePeer(socketId));
+
+socket.on('voice:signal', async ({ from, signal }) => {
+  if (!voiceActive || !from || !signal) return;
+  try {
+    const pc = createVoicePeerConnection(from, false);
+    if (signal.sdp) {
+      await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+      if (signal.sdp.type === 'offer') {
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        socket.emit('voice:signal', { to: from, signal: { sdp: pc.localDescription } });
+      }
+    } else if (signal.candidate) {
+      await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+    }
+  } catch {}
+});

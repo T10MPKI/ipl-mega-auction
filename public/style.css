@@ -793,3 +793,87 @@ kbd { background: var(--surface); border: 1px solid var(--border-strong); paddin
   .franchise-grid, .purse-list { grid-template-columns: 1fr; }
   .emoji-grid { grid-template-columns: repeat(4, 1fr); }
 }
+
+
+/* ============================================================================
+   v5.1 WEBRTC LIVE VOICE CHAT BAR
+   ============================================================================ */
+.voice-bar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 7px 24px;
+}
+.voice-bar-inner {
+  max-width: 1500px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.voice-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.voice-controls .btn.is-muted,
+.voice-controls .btn.is-deafened {
+  background: var(--crimson-bg);
+  color: var(--crimson);
+  border-color: rgba(220, 38, 38, 0.28);
+}
+.voice-roster {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  overflow-x: auto;
+  min-width: 0;
+  padding: 2px 0;
+  -webkit-overflow-scrolling: touch;
+}
+.voice-peer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--surface2);
+  border: 1.5px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+.voice-peer-pill.speaking {
+  border-color: var(--emerald-bright);
+  background: var(--emerald-bg);
+  box-shadow: 0 0 0 2px var(--emerald-bg);
+}
+.voice-peer-pill.muted {
+  opacity: 0.68;
+}
+.voice-peer-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--emerald-bright);
+}
+.voice-peer-pill.muted .voice-peer-dot {
+  background: var(--crimson);
+}
+.voice-peer-team {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--primary-bg);
+  color: var(--primary);
+}
+@media (max-width: 768px) {
+  .voice-bar { padding: 6px 12px; }
+  .voice-bar-inner { gap: 8px; }
+}
