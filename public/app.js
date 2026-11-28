@@ -148,6 +148,23 @@ $('btnSound').onclick = () => {
   $('btnSound').textContent = soundEnabled ? '🔊' : '🔇';
 };
 
+// Light Luxury (Default) / Dark Stadium Theme Switcher
+(function initTheme() {
+  const saved = localStorage.getItem('ipl_auction_theme') || 'light';
+  document.documentElement.setAttribute('data-theme', saved);
+  const btn = $('btnTheme');
+  if (btn) btn.textContent = saved === 'dark' ? '☀️' : '🌙';
+})();
+
+$('btnTheme').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('ipl_auction_theme', next);
+  $('btnTheme').textContent = next === 'dark' ? '☀️' : '🌙';
+  showToast(next === 'dark' ? 'Switched to Midnight Stadium theme' : 'Switched to Ivory Pavilion light theme', 'info');
+};
+
 // Host Controls
 $('btnStartAuction').onclick = () => {
   socket.emit('host:start', {}, (res) => {
@@ -322,7 +339,7 @@ function renderLobby() {
       <span class="team-badge" style="background:${t.color};color:${t.text}">${t.id}</span>
       <h4>${t.name}</h4>
       <p class="muted mono" style="margin-top:6px;">Purse: ${fmtLakhs(t.purseLakhs)}</p>
-      <p style="margin-top:10px;font-size:12px;font-weight:700;color:${isMine ? '#4ade80' : claimed ? '#f5d061' : '#94a3b8'}">
+      <p class="team-claim-status ${isMine ? 'is-mine' : claimed ? 'is-claimed' : 'is-open'}">
         ${isMine ? '✓ Your Franchise' : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Tap to Claim Franchise'}
       </p>
     `;
@@ -346,7 +363,7 @@ function renderArena() {
       <div class="purse-top">
         <div>
           <span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span>
-          <strong style="color:${t.accent || t.color}">${t.id}</strong>
+          <span class="purse-team-pill" style="background:${t.color};color:${t.text}">${t.id}</span>
           <span class="muted tiny">(${escapeHtml(t.ownerName || 'Open')})</span>
         </div>
         <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
@@ -587,8 +604,8 @@ function renderRatings() {
           </div>
         `).join('')}
       </div>
-      <p class="tiny" style="color:#4ade80"><strong>Strengths:</strong> ${t.strengths.map(escapeHtml).join(' • ')}</p>
-      <p class="tiny" style="color:#f87171;margin-top:4px;"><strong>Gaps:</strong> ${t.gaps.map(escapeHtml).join(' • ')}</p>
+      <p class="tiny text-success"><strong>Strengths:</strong> ${t.strengths.map(escapeHtml).join(' • ')}</p>
+      <p class="tiny text-danger" style="margin-top:4px;"><strong>Gaps:</strong> ${t.gaps.map(escapeHtml).join(' • ')}</p>
       <div style="margin-top:12px;"><strong class="tiny muted">AUTO-PICKED BEST PLAYING XI${t.impactSub ? ` (+ Impact Sub: ${escapeHtml(t.impactSub.name)})` : ''}:</strong></div>
       <div class="xi-grid">
         ${t.bestXI.map(p => `<span class="xi-chip">${escapeHtml(p.name)} (${p.role}${p.overseas ? ' ✈' : ''}) • <strong class="mono gold">${p.ovr}</strong></span>`).join('')}
