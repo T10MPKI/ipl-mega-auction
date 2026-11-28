@@ -7,8 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=4.0" />
+  <link rel="stylesheet" href="/style.css?v=4.2" />
   <script src="/socket.io/socket.io.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <div class="ambient-glow"></div>
@@ -34,15 +35,63 @@
       <button id="btnRegister" class="btn btn-ghost">📋 333 Register</button>
       <button id="btnTheme" class="btn btn-ghost" title="Switch Light / Dark Theme">🌙</button>
       <button id="btnSound" class="btn btn-ghost" title="Toggle Audio">🔊</button>
+      <div id="userPill" class="user-pill hidden">
+        <span id="userPillName">Manager</span>
+        <button id="btnSignOut" class="btn btn-ghost btn-xs" title="Sign out">Sign Out</button>
+      </div>
       <div id="roomPill" class="room-pill hidden">
         <span class="mono">ROOM <strong id="roomCodeText">------</strong></span>
         <button id="btnCopyLink" class="btn btn-gold btn-xs">Copy Invite</button>
+        <button id="btnLogout" class="btn btn-ghost btn-xs" title="Exit room (re-login anytime with your password)">🚪 Exit</button>
       </div>
     </div>
   </header>
 
+  <!-- VIEW 0: SIGN UP / SIGN IN GATE -->
+  <main id="viewAuth" class="container">
+    <section class="hero-banner" style="margin-bottom:24px;">
+      <div class="hero-kicker">OFFICIAL MULTIPLAYER FRANCHISE ROOM</div>
+      <h2 class="hero-headline">Sign In to Enter the War Room</h2>
+      <p class="hero-desc">Create an account with your email or Google to host rooms, bid live, and resume your exact franchise anytime from any device.</p>
+    </section>
+
+    <div class="auth-card glass-card luxury-border">
+      <div class="auth-tabs">
+        <button type="button" id="tabSignIn" class="auth-tab active">Sign In</button>
+        <button type="button" id="tabSignUp" class="auth-tab">Create Account</button>
+      </div>
+
+      <form id="authForm">
+        <div id="authNameGroup" class="form-group hidden">
+          <label>Manager Display Name</label>
+          <input id="authName" type="text" placeholder="e.g. Rishit Varma" maxlength="20" />
+        </div>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input id="authEmail" type="email" placeholder="you@example.com" required />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input id="authPassword" type="password" placeholder="At least 6 characters" minlength="6" required />
+        </div>
+        <button id="btnAuthSubmit" type="submit" class="btn btn-gold btn-full btn-lg">Sign In to Auction</button>
+        <p id="authError" class="error-text"></p>
+      </form>
+
+      <div class="auth-divider"><span>OR CONTINUE WITH</span></div>
+
+      <div id="googleBtnWrap" class="google-btn-wrap">
+        <div id="googleBtnOfficial"></div>
+        <button type="button" id="btnGoogleFallback" class="btn btn-ghost btn-full google-fallback-btn">
+          <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          <span>Continue with Google</span>
+        </button>
+      </div>
+    </div>
+  </main>
+
   <!-- VIEW 1: LUXURY LANDING / CREATE OR JOIN -->
-  <main id="viewLanding" class="container">
+  <main id="viewLanding" class="container hidden">
     <section class="hero-banner">
       <div class="hero-kicker">OFFICIAL MULTIPLAYER FRANCHISE ROOM</div>
       <h2 class="hero-headline">Command the War Room. Build a Dynasty.</h2>
@@ -69,7 +118,7 @@
         <p class="muted">Configure your rules and share a direct invite link on WhatsApp or Discord.</p>
 
         <div class="form-group">
-          <label>Your Manager Name</label>
+          <label>Host Display Name</label>
           <input id="createName" type="text" placeholder="e.g. Rishit" maxlength="20" />
         </div>
 
@@ -125,17 +174,14 @@
         </div>
         <p class="muted">Have a 6-character code or invite link? Enter below to claim your franchise.</p>
 
-        <div class="form-group">
-          <label>Your Manager Name</label>
-          <input id="joinName" type="text" placeholder="e.g. Sandeep" maxlength="20" />
-        </div>
+        <p class="muted tiny" style="margin-bottom:8px;">🔐 Signed in! Enter the 6-character code to join or resume your exact franchise mid-game.</p>
 
         <div class="form-group">
           <label>6-Character Room Code</label>
           <input id="joinCode" type="text" placeholder="X7K9P2" maxlength="6" class="code-input mono" />
         </div>
 
-        <button id="btnJoinRoom" class="btn btn-royal btn-full btn-lg">🎮 Join Auction Room</button>
+        <button id="btnJoinRoom" class="btn btn-royal btn-full btn-lg">🔐 Join / Resume Auction Room</button>
         <p id="landingError" class="error-text"></p>
 
         <div class="quick-rules-box">
@@ -353,6 +399,46 @@
     </section>
   </main>
 
+  <!-- VIEW 3.5: POST-AUCTION PLAYING XI BUILDER -->
+  <main id="viewSelectXI" class="container hidden">
+    <div class="glass-card luxury-border xi-header">
+      <div>
+        <span class="card-kicker">POST-AUCTION TEAM SELECTION</span>
+        <h2>🏏 Select Your Playing XI Before Rating</h2>
+        <p class="muted">Pick your strongest 11 players (Max 4 Overseas) and an optional Impact Sub. Once all managers lock in, the AI Rating Engine will grade every franchise!</p>
+      </div>
+      <div id="hostXICtrls" class="hidden">
+        <button id="btnForceRatings" class="btn btn-gold">🏆 Finalize &amp; Rate All Teams Now</button>
+      </div>
+    </div>
+
+    <div id="xiStatusBar" class="glass-card xi-status-bar"></div>
+
+    <div id="xiBuilderWrap" class="glass-card">
+      <div class="xi-builder-top">
+        <div>
+          <h3 id="xiTeamTitle">Your Squad</h3>
+          <p class="muted tiny" id="xiCounters">Selected: 0 / 11 • Overseas: 0 / 4</p>
+        </div>
+        <div class="xi-builder-actions">
+          <button type="button" id="btnAutoPickXI" class="btn btn-gold-outline btn-sm">✨ Auto-Pick Best XI</button>
+          <button type="button" id="btnClearXI" class="btn btn-ghost btn-sm">Clear</button>
+        </div>
+      </div>
+
+      <div id="xiSquadGrid" class="xi-squad-grid"></div>
+
+      <div class="xi-impact-row">
+        <label for="xiImpactSelect">Optional Impact Sub (from remaining bench):</label>
+        <select id="xiImpactSelect">
+          <option value="">None / Auto-pick bench</option>
+        </select>
+      </div>
+
+      <button type="button" id="btnLockXI" class="btn btn-bid" style="margin-top:14px;">🔒 Lock In Playing XI &amp; Submit for Rating</button>
+    </div>
+  </main>
+
   <!-- VIEW 4: POST-AUCTION AI RATING & ANALYTICS DASHBOARD -->
   <main id="viewRatings" class="container hidden">
     <div class="glass-card ratings-hero luxury-border">
@@ -362,6 +448,7 @@
         <p class="muted">Weighted evaluation across Batting (24%), Bowling (24%), All-Round (14%), Balance (14%), 2026 Form (14%), and Value (10%).</p>
       </div>
       <div class="rating-actions">
+        <button class="btn btn-gold-outline" onclick="openRulesModal()">📊 How Ratings Work</button>
         <button id="btnCopyReport" class="btn btn-gold">📋 Copy Standings</button>
         <button id="btnDownloadReport" class="btn btn-ghost">⬇ Export JSON</button>
       </div>
@@ -437,14 +524,24 @@
         </div>
 
         <div class="rule-card full-span">
-          <h4>5. Post-Auction 6-Pillar AI Franchise Rating Formula (0–100, Grade S to D)</h4>
-          <div class="pillar-row">
-            <div class="pillar-item"><strong class="mono gold">24%</strong><span>Batting Firepower</span></div>
-            <div class="pillar-item"><strong class="mono gold">24%</strong><span>Bowling Attack</span></div>
-            <div class="pillar-item"><strong class="mono gold">14%</strong><span>All-Round Core</span></div>
-            <div class="pillar-item"><strong class="mono gold">14%</strong><span>Balance &amp; Rules</span></div>
-            <div class="pillar-item"><strong class="mono gold">14%</strong><span>2026 Form &amp; Stars</span></div>
-            <div class="pillar-item"><strong class="mono gold">10%</strong><span>Purse Value Efficiency</span></div>
+          <h4>5. How Teams Are Rated at the End (0–100 Score &amp; Grade S to D)</h4>
+          <p class="muted tiny" style="margin-bottom:10px;">Every franchise is automatically scored out of 100 across 6 weighted pillars, and the engine auto-picks your strongest Playing XI (max 4 Overseas) + Impact Sub:</p>
+          <div class="pillar-row" style="margin-bottom:12px;">
+            <div class="pillar-item"><strong class="mono gold">24%</strong><span>Batting Firepower</span><small class="tiny muted">Top 6 BAT/WK/AR OVR + batting depth</small></div>
+            <div class="pillar-item"><strong class="mono gold">24%</strong><span>Bowling Attack</span><small class="tiny muted">Top 5 BOWL/AR OVR + bowling depth</small></div>
+            <div class="pillar-item"><strong class="mono gold">14%</strong><span>All-Round Core</span><small class="tiny muted">Top 4 AR OVR + multi-skill count</small></div>
+            <div class="pillar-item"><strong class="mono gold">14%</strong><span>Balance &amp; Rules</span><small class="tiny muted">1+ WK, 4+ BAT, 4+ BOWL &amp; min squad</small></div>
+            <div class="pillar-item"><strong class="mono gold">14%</strong><span>2026 Form &amp; Stars</span><small class="tiny muted">Best XI avg OVR + HOT 2026 players</small></div>
+            <div class="pillar-item"><strong class="mono gold">10%</strong><span>Value Efficiency</span><small class="tiny muted">Total squad OVR per ₹ Cr spent</small></div>
+          </div>
+          <div class="grade-scale-row">
+            <span class="tag"><strong>S:</strong> 90–100</span>
+            <span class="tag"><strong>A+:</strong> 84–89</span>
+            <span class="tag"><strong>A:</strong> 78–83</span>
+            <span class="tag"><strong>B+:</strong> 70–77</span>
+            <span class="tag"><strong>B:</strong> 60–69</span>
+            <span class="tag"><strong>C:</strong> 45–59</span>
+            <span class="tag"><strong>D:</strong> &lt;45</span>
           </div>
         </div>
       </div>
@@ -536,6 +633,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=4.0"></script>
+  <script src="/app.js?v=4.2"></script>
 </body>
 </html>

@@ -1,15 +1,10 @@
 const socket = io({ reconnection: true, reconnectionAttempts: 15, reconnectionDelay: 1000 });
 
-// Persistent sessionId so page refresh or mobile sleep NEVER loses your franchise
-function getSessionId() {
-  let id = localStorage.getItem('ipl_auction_sid');
-  if (!id) {
-    id = 'sid_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-    localStorage.setItem('ipl_auction_sid', id);
-  }
-  return id;
-}
-const SESSION_ID = getSessionId();
+let AUTH_TOKEN = localStorage.getItem('ipl_auth_token') || '';
+let CURRENT_USER = null;
+let SESSION_ID = '';
+let authMode = 'signin';
+let pickedXIIds = new Set();
 
 let state = null;
 let activeStatsTab = 'ipl';
@@ -57,20 +52,15 @@ function playTone(freq, dur = 0.11, type = 'sine') {
 }
 
 // Connection Indicator + Auto-Rejoin on Refresh / Reconnect
-socket.on('connect', () => {
-  $('connBadge').className = 'conn-pill online';
-  $('connText').textContent = 'Connected';
-
-  // Auto-rejoin if user refreshed inside an active /room/XXXXXX
+function tryAutoRejoin() {
+  if (!AUTH_TOKEN || !CURRENT_USER) return;
   const urlMatch = window.location.pathname.match(/\/room\/([A-Za-z0-9]{6})/i);
   const savedCode = localStorage.getItem('ipl_auction_room');
-  const savedName = localStorage.getItem('ipl_auction_name') || '';
-
   if (urlMatch) {
     const code = urlMatch[1].toUpperCase();
     $('joinCode').value = code;
     if (savedCode === code) {
-      socket.emit('room:join', { sessionId: SESSION_ID, code, name: savedName }, (res) => {
+      socket.emit('room:join', { token: AUTH_TOKEN, code }, (res) => {
         if (res?.ok) {
           state = res.room;
           renderAll();
@@ -79,6 +69,12 @@ socket.on('connect', () => {
       });
     }
   }
+}
+
+socket.on('connect', () => {
+  $('connBadge').className = 'conn-pill online';
+  $('connText').textContent = 'Connected';
+  tryAutoRejoin();
 });
 
 socket.on('disconnect', () => {
@@ -91,9 +87,120 @@ window.openRulesModal = () => $('rulesModal').classList.remove('hidden');
 $('btnRules').onclick = () => $('rulesModal').classList.remove('hidden');
 $('closeRulesModal').onclick = () => $('rulesModal').classList.add('hidden');
 
+// =========================================================
+// AUTHENTICATION FLOW (EMAIL + PASSWORD & GOOGLE SIGN-IN)
+// =========================================================
+function applyAuthUser(token, user) {
+  AUTH_TOKEN = token;
+  CURRENT_USER = user;
+  SESSION_ID = user.id;
+  localStorage.setItem('ipl_auth_token', token);
+  $('userPillName').textContent = user.name;
+  $('userPill').classList.remove('hidden');
+  if ($('createName') && !$('createName').value) $('createName').value = user.name;
+  $('viewAuth').classList.add('hidden');
+  if (!state) $('viewLanding').classList.remove('hidden');
+  tryAutoRejoin();
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  $('tabSignIn').classList.toggle('active', mode === 'signin');
+  $('tabSignUp').classList.toggle('active', mode === 'signup');
+  $('authNameGroup').classList.toggle('hidden', mode !== 'signup');
+  $('btnAuthSubmit').textContent = mode === 'signup' ? 'Create Account & Enter' : 'Sign In to Auction';
+  $('authError').textContent = '';
+}
+$('tabSignIn').onclick = () => setAuthMode('signin');
+$('tabSignUp').onclick = () => setAuthMode('signup');
+
+$('authForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('authError').textContent = '';
+  const email = $('authEmail').value.trim();
+  const password = $('authPassword').value.trim();
+  const name = $('authName').value.trim();
+  const endpoint = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
+  try {
+    const r = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password })
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      $('authError').textContent = d.error || 'Authentication failed';
+      return;
+    }
+    applyAuthUser(d.token, d.user);
+    showToast(`Welcome, ${d.user.name}!`, 'ok');
+  } catch {
+    $('authError').textContent = 'Network error. Please try again.';
+  }
+};
+
+$('btnSignOut').onclick = () => {
+  localStorage.removeItem('ipl_auth_token');
+  localStorage.removeItem('ipl_auction_room');
+  window.location.href = '/room';
+};
+
+// Bootstrap existing session & Google Identity Services
+(async function initAuth() {
+  if (AUTH_TOKEN) {
+    try {
+      const r = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${AUTH_TOKEN}` } });
+      const d = await r.json();
+      if (d.ok && d.user) {
+        applyAuthUser(AUTH_TOKEN, d.user);
+      } else {
+        localStorage.removeItem('ipl_auth_token');
+        AUTH_TOKEN = '';
+      }
+    } catch {}
+  }
+
+  try {
+    const cfgR = await fetch('/api/auth/config');
+    const cfg = await cfgR.json();
+    if (cfg.googleClientId) {
+      const initGSI = () => {
+        if (!window.google?.accounts?.id) return setTimeout(initGSI, 300);
+        window.google.accounts.id.initialize({
+          client_id: cfg.googleClientId,
+          callback: async (response) => {
+            try {
+              const r = await fetch('/api/auth/google', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ credential: response.credential })
+              });
+              const d = await r.json();
+              if (!d.ok) { $('authError').textContent = d.error || 'Google Sign-In failed'; return; }
+              applyAuthUser(d.token, d.user);
+              showToast(`Signed in with Google as ${d.user.name}`, 'ok');
+            } catch {
+              $('authError').textContent = 'Google Sign-In failed.';
+            }
+          }
+        });
+        $('btnGoogleFallback').classList.add('hidden');
+        window.google.accounts.id.renderButton($('googleBtnOfficial'), {
+          theme: 'outline', size: 'large', width: 320, text: 'continue_with'
+        });
+      };
+      initGSI();
+    } else {
+      $('btnGoogleFallback').onclick = () => {
+        showToast('To activate Google Sign-In, add GOOGLE_CLIENT_ID in Render Environment Variables. Email & Password works right now!', 'info');
+      };
+    }
+  } catch {}
+})();
+
 // Create Room
 $('btnCreateRoom').onclick = () => {
-  const name = $('createName').value.trim() || 'Host';
+  const name = $('createName').value.trim() || CURRENT_USER?.name || 'Host';
   const settings = {
     purseCr: Number($('createPurse').value) || 120,
     timerSec: Number($('createTimer').value) || 15,
@@ -101,29 +208,28 @@ $('btnCreateRoom').onclick = () => {
     poolMode: $('createPool').value,
     aiBots: $('createBots').checked
   };
-  localStorage.setItem('ipl_auction_name', name);
-  socket.emit('room:create', { sessionId: SESSION_ID, name, settings }, (res) => {
-    if (res?.ok) {
-      localStorage.setItem('ipl_auction_room', res.code);
-      window.history.replaceState({}, '', `/room/${res.code}`);
-      state = res.room;
-      renderAll();
-      showToast(`Room ${res.code} created! Share the invite link.`, 'ok');
+  socket.emit('room:create', { token: AUTH_TOKEN, name, settings }, (res) => {
+    if (!res?.ok) {
+      showToast(res?.error || 'Could not create room', 'err');
+      return;
     }
+    localStorage.setItem('ipl_auction_room', res.code);
+    window.history.replaceState({}, '', `/room/${res.code}`);
+    state = res.room;
+    renderAll();
+    showToast(`Room ${res.code} created! Share the invite link.`, 'ok');
   });
 };
 
 // Join Room
 $('btnJoinRoom').onclick = () => {
-  const name = $('joinName').value.trim() || 'Manager';
   const code = $('joinCode').value.trim().toUpperCase();
   $('landingError').textContent = '';
   if (code.length !== 6) {
     $('landingError').textContent = 'Please enter a valid 6-character room code.';
     return;
   }
-  localStorage.setItem('ipl_auction_name', name);
-  socket.emit('room:join', { sessionId: SESSION_ID, code, name }, (res) => {
+  socket.emit('room:join', { token: AUTH_TOKEN, code }, (res) => {
     if (!res?.ok) {
       $('landingError').textContent = res?.error || 'Could not join room';
       return;
@@ -132,8 +238,14 @@ $('btnJoinRoom').onclick = () => {
     window.history.replaceState({}, '', `/room/${res.code}`);
     state = res.room;
     renderAll();
-    showToast(`Joined Room ${res.code}! Claim your franchise.`, 'ok');
+    showToast(res.reconnected ? `Welcome back! Your franchise was restored.` : `Joined Room ${res.code}! Claim your franchise.`, 'ok');
   });
+};
+
+$('btnLogout').onclick = () => {
+  if (!confirm('Exit this room? You can rejoin anytime mid-game with the same Room Code.')) return;
+  localStorage.removeItem('ipl_auction_room');
+  window.location.href = '/room';
 };
 
 $('btnCopyLink').onclick = () => {
@@ -300,12 +412,14 @@ function renderAll() {
   $('roomCodeText').textContent = state.code;
 
   const isHost = state.hostSessionId === SESSION_ID;
+  $('viewAuth').classList.add('hidden');
   $('viewLanding').classList.add('hidden');
   $('viewLobby').classList.toggle('hidden', state.status !== 'LOBBY');
   const inArena = (state.status === 'LIVE' || state.status === 'PAUSED');
   $('viewArena').classList.toggle('hidden', !inArena);
   $('viewArena').setAttribute('data-mview', activeMobileView);
   $('mobileBottomNav')?.classList.toggle('hidden', !inArena);
+  $('viewSelectXI').classList.toggle('hidden', state.status !== 'SELECT_XI');
   $('viewRatings').classList.toggle('hidden', state.status !== 'ENDED');
 
   if (state.status === 'LOBBY') {
@@ -320,6 +434,9 @@ function renderAll() {
     $('pauseBadge').classList.toggle('hidden', state.status !== 'PAUSED');
     $('unsoldCount').textContent = state.unsoldCount;
     renderArena();
+  } else if (state.status === 'SELECT_XI') {
+    $('hostXICtrls').classList.toggle('hidden', !isHost);
+    renderSelectXI();
   } else if (state.status === 'ENDED') {
     renderRatings();
   }
@@ -867,3 +984,137 @@ function renderPlayerDossierHTML(name, local, bio, webStats, loading) {
     ${dbSection}
   `;
 }
+
+
+// =========================================================
+// POST-AUCTION PLAYING XI BUILDER (v4.2)
+// =========================================================
+$('btnForceRatings').onclick = () => {
+  if (confirm('Finalize ratings now? Any team that has not locked in will have their Best XI auto-picked.')) {
+    socket.emit('host:finalizeRatings');
+  }
+};
+
+function renderSelectXI() {
+  if (!state) return;
+  // Status bar of all active franchises
+  const activeTeams = Object.values(state.teams).filter(t => t.squad.length > 0);
+  $('xiStatusBar').innerHTML = activeTeams.map(t => `
+    <span class="xi-team-pill ${t.xiLocked ? 'locked' : ''}">
+      ${t.xiLocked ? '✅' : '⏳'} ${t.id} (${escapeHtml(t.ownerName || 'Bot')})
+    </span>
+  `).join('');
+
+  const myTeamId = state.participants[SESSION_ID]?.teamId;
+  const myTeam = myTeamId ? state.teams[myTeamId] : null;
+  if (!myTeam || myTeam.squad.length === 0) {
+    $('xiBuilderWrap').innerHTML = '<p class="muted">Waiting for franchise managers to lock in their Playing XIs...</p>';
+    return;
+  }
+
+  $('xiTeamTitle').textContent = `${myTeam.name} (${myTeam.id}) — Choose Your Playing XI`;
+  const reqCount = Math.min(11, myTeam.squad.length);
+
+  if (myTeam.xiLocked) {
+    $('xiCounters').textContent = `✓ Playing XI Locked In! Waiting for other managers...`;
+    $('btnLockXI').disabled = true;
+    $('btnLockXI').textContent = '✅ Playing XI Locked In';
+  } else {
+    const chosenPlayers = myTeam.squad.filter(p => pickedXIIds.has(p.id));
+    const ovCount = chosenPlayers.filter(p => p.overseas).length;
+    $('xiCounters').textContent = `Selected: ${chosenPlayers.length} / ${reqCount} • Overseas: ${ovCount} / 4`;
+    $('btnLockXI').disabled = chosenPlayers.length !== reqCount;
+    $('btnLockXI').textContent = `🔒 Lock In Playing XI (${chosenPlayers.length}/${reqCount})`;
+  }
+
+  // Render squad cards
+  $('xiSquadGrid').innerHTML = myTeam.squad.map(p => {
+    const isSel = myTeam.xiLocked
+      ? (myTeam.selectedXI || []).some(x => x.id === p.id)
+      : pickedXIIds.has(p.id);
+    return `
+      <div class="xi-pick-card ${isSel ? 'selected' : ''}" data-pid="${p.id}">
+        <div>
+          <strong>${escapeHtml(p.name)}</strong>
+          <div class="tiny muted">${p.role} • ${escapeHtml(p.country)}${p.overseas ? ' ✈' : ''}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="mono gold"><strong>OVR ${p.ovr}</strong></div>
+          <div class="tiny">${isSel ? '✅ XI' : '+ Add'}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (!myTeam.xiLocked) {
+    document.querySelectorAll('.xi-pick-card').forEach(card => {
+      card.onclick = () => {
+        const pid = Number(card.dataset.pid);
+        const player = myTeam.squad.find(x => x.id === pid);
+        if (!player) return;
+        if (pickedXIIds.has(pid)) {
+          pickedXIIds.delete(pid);
+        } else {
+          if (pickedXIIds.size >= reqCount) {
+            showToast(`You can only select ${reqCount} players for your Playing XI.`, 'err');
+            return;
+          }
+          const curOv = myTeam.squad.filter(x => pickedXIIds.has(x.id) && x.overseas).length;
+          const indAvail = myTeam.squad.filter(x => !x.overseas).length;
+          const maxOv = Math.max(4, reqCount - indAvail);
+          if (player.overseas && curOv >= maxOv) {
+            showToast('Maximum 4 Overseas players allowed in your Playing XI!', 'err');
+            return;
+          }
+          pickedXIIds.add(pid);
+        }
+        renderSelectXI();
+      };
+    });
+  }
+
+  // Populate Impact Sub dropdown from unselected bench
+  const bench = myTeam.squad.filter(p => !pickedXIIds.has(p.id));
+  const curImp = $('xiImpactSelect').value;
+  $('xiImpactSelect').innerHTML = '<option value="">None / Auto-pick bench</option>' +
+    bench.map(p => `<option value="${p.id}" ${String(p.id) === curImp ? 'selected' : ''}>${escapeHtml(p.name)} (${p.role} • OVR ${p.ovr})</option>`).join('');
+}
+
+$('btnAutoPickXI').onclick = () => {
+  const myTeamId = state?.participants[SESSION_ID]?.teamId;
+  const myTeam = myTeamId ? state.teams[myTeamId] : null;
+  if (!myTeam || myTeam.xiLocked) return;
+  pickedXIIds.clear();
+  const sorted = [...myTeam.squad].sort((a, b) => b.ovr - a.ovr);
+  let ov = 0;
+  const tryAdd = (p) => {
+    if (pickedXIIds.has(p.id) || pickedXIIds.size >= 11) return;
+    if (p.overseas && ov >= 4) return;
+    pickedXIIds.add(p.id);
+    if (p.overseas) ov++;
+  };
+  const wk = sorted.find(p => p.role === 'WK');
+  if (wk) tryAdd(wk);
+  sorted.filter(p => p.role === 'BAT').slice(0, 3).forEach(tryAdd);
+  sorted.filter(p => p.role === 'AR').slice(0, 2).forEach(tryAdd);
+  sorted.filter(p => p.role === 'BOWL').slice(0, 3).forEach(tryAdd);
+  sorted.forEach(tryAdd);
+  renderSelectXI();
+};
+
+$('btnClearXI').onclick = () => {
+  pickedXIIds.clear();
+  renderSelectXI();
+};
+
+$('btnLockXI').onclick = () => {
+  const xiIds = Array.from(pickedXIIds);
+  const impactSubId = $('xiImpactSelect').value ? Number($('xiImpactSelect').value) : null;
+  socket.emit('team:submitXI', { xiIds, impactSubId }, (res) => {
+    if (!res?.ok && res?.error) {
+      showToast(res.error, 'err');
+      return;
+    }
+    showToast('Playing XI locked in!', 'ok');
+  });
+};

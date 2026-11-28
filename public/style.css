@@ -823,3 +823,62 @@ kbd { background: var(--surface-solid); border: 1px solid var(--border-strong); 
   .purse-list { grid-template-columns: 1fr; }
   .emoji-grid { grid-template-columns: repeat(4, 1fr); }
 }
+
+.grade-scale-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+
+
+/* ============================================================================
+   v4.2 AUTH GATE & PLAYING XI BUILDER
+   ============================================================================ */
+.user-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--surface2); border: 1px solid var(--border);
+  padding: 4px 6px 4px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; color: var(--text);
+}
+.auth-card { max-width: 440px; margin: 0 auto; }
+.auth-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
+  background: var(--surface2); border-radius: 11px; margin-bottom: 16px; border: 1px solid var(--border);
+}
+.auth-tab {
+  background: transparent; border: none; padding: 9px; border-radius: 8px;
+  font-weight: 700; font-size: 13px; color: var(--muted); cursor: pointer;
+}
+.auth-tab.active {
+  background: var(--surface-solid); color: var(--text); box-shadow: var(--shadow-sm);
+}
+.auth-divider {
+  display: flex; align-items: center; gap: 10px; margin: 18px 0 14px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 1px; color: var(--muted);
+}
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.google-btn-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.google-fallback-btn { padding: 11px 16px; font-size: 14px; }
+
+/* Playing XI Builder */
+.xi-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 16px; }
+.xi-status-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 13px 16px; margin-bottom: 16px; }
+.xi-team-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+  border-radius: 99px; font-size: 12px; font-weight: 700;
+  background: var(--surface2); border: 1px solid var(--border); color: var(--text-soft);
+}
+.xi-team-pill.locked { background: var(--emerald-bg); border-color: rgba(22, 163, 74, 0.35); color: var(--emerald); }
+.xi-builder-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.xi-builder-actions { display: flex; gap: 8px; }
+.xi-squad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.xi-pick-card {
+  background: var(--surface-tint); border: 1.5px solid var(--border); border-radius: 12px;
+  padding: 11px 13px; cursor: pointer; transition: border-color .14s, background .14s, transform .1s;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+.xi-pick-card:hover { border-color: var(--gold-bright); transform: translateY(-1px); }
+.xi-pick-card.selected {
+  border-color: var(--emerald-bright); background: var(--emerald-bg);
+  box-shadow: 0 0 0 2px var(--emerald-bg);
+}
+.xi-impact-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+}
+.xi-impact-row select { min-width: 240px; }

@@ -1,6 +1,8 @@
 const express = require('express');
 const http = require('http');
 const path = require('path');
+const crypto = require('crypto');
+const fs = require('fs');
 const { Server } = require('socket.io');
 const { PLAYERS, SET_NAMES } = require('./data/players');
 
@@ -19,6 +21,149 @@ const TRANSITION_DELAY_MS = 2500;
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+
+// =========================================================
+// USER AUTHENTICATION (EMAIL + PASSWORD & GOOGLE SIGN-IN)
+// =========================================================
+const AUTH_SECRET = process.env.AUTH_SECRET || 'ipl-mega-auction-secret-2026';
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const USERS_FILE = path.join(__dirname, 'data', 'users.json');
+
+const usersByEmail = new Map();
+const usersById = new Map();
+
+function loadUsers() {
+  try {
+    if (fs.existsSync(USERS_FILE)) {
+      const arr = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
+      arr.forEach(u => {
+        usersByEmail.set(u.email, u);
+        usersById.set(u.id, u);
+      });
+    }
+  } catch {}
+}
+function saveUsers() {
+  try {
+    fs.writeFileSync(USERS_FILE, JSON.stringify(Array.from(usersById.values()), null, 2));
+  } catch {}
+}
+loadUsers();
+
+function signToken(payload) {
+  const data = Buffer.from(JSON.stringify({ ...payload, iat: Date.now() })).toString('base64url');
+  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(data).digest('base64url');
+  return `${data}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [data, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', AUTH_SECRET).update(data).digest('base64url');
+  try {
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+    const payload = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function publicUser(u) {
+  return { id: u.id, name: u.name, email: u.email, provider: u.provider, picture: u.picture || null };
+}
+
+app.get('/api/auth/config', (req, res) => {
+  res.json({ googleClientId: GOOGLE_CLIENT_ID });
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const hdr = String(req.headers.authorization || '');
+  const token = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
+  const payload = verifyToken(token);
+  if (!payload || !payload.id) return res.status(401).json({ ok: false, error: 'Not authenticated' });
+  const u = usersById.get(payload.id) || {
+    id: payload.id, name: payload.name, email: payload.email, provider: payload.provider || 'email', picture: payload.picture || null
+  };
+  res.json({ ok: true, user: publicUser(u) });
+});
+
+app.post('/api/auth/signup', (req, res) => {
+  const name = cleanName(req.body?.name, '');
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const password = String(req.body?.password || '').trim();
+
+  if (!name) return res.status(400).json({ ok: false, error: 'Please enter your name.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
+  if (password.length < 6) return res.status(400).json({ ok: false, error: 'Password must be at least 6 characters.' });
+  if (usersByEmail.has(email)) return res.status(409).json({ ok: false, error: 'An account with this email already exists. Please sign in.' });
+
+  const user = {
+    id: 'usr_' + crypto.randomBytes(8).toString('hex'),
+    name,
+    email,
+    provider: 'email',
+    passwordHash: hashPassword(password),
+    picture: null
+  };
+  usersByEmail.set(email, user);
+  usersById.set(user.id, user);
+  saveUsers();
+
+  const token = signToken(publicUser(user));
+  res.json({ ok: true, token, user: publicUser(user) });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const password = String(req.body?.password || '').trim();
+  const user = usersByEmail.get(email);
+  if (!user) return res.status(401).json({ ok: false, error: 'No account found with this email.' });
+  if (user.provider === 'google' && !user.passwordHash) {
+    return res.status(400).json({ ok: false, error: 'This email uses Google Sign-In. Please click Continue with Google.' });
+  }
+  if (!verifyPassword(password, user.passwordHash)) {
+    return res.status(401).json({ ok: false, error: 'Incorrect password. Please try again.' });
+  }
+  const token = signToken(publicUser(user));
+  res.json({ ok: true, token, user: publicUser(user) });
+});
+
+app.post('/api/auth/google', async (req, res) => {
+  const credential = String(req.body?.credential || '').trim();
+  if (!credential) return res.status(400).json({ ok: false, error: 'Missing Google credential.' });
+  if (!GOOGLE_CLIENT_ID) return res.status(503).json({ ok: false, error: 'Google Sign-In is not configured on this server yet.' });
+
+  try {
+    const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    if (!r.ok) return res.status(401).json({ ok: false, error: 'Invalid Google token.' });
+    const info = await r.json();
+    if (info.aud !== GOOGLE_CLIENT_ID) return res.status(401).json({ ok: false, error: 'Google token audience mismatch.' });
+
+    const email = String(info.email || '').toLowerCase();
+    let user = usersByEmail.get(email);
+    if (!user) {
+      user = {
+        id: 'g_' + info.sub,
+        name: cleanName(info.name || email.split('@')[0], 'Manager'),
+        email,
+        provider: 'google',
+        picture: info.picture || null
+      };
+      usersByEmail.set(email, user);
+      usersById.set(user.id, user);
+      saveUsers();
+    } else if (info.picture && !user.picture) {
+      user.picture = info.picture;
+      saveUsers();
+    }
+    const token = signToken(publicUser(user));
+    res.json({ ok: true, token, user: publicUser(user) });
+  } catch {
+    res.status(500).json({ ok: false, error: 'Failed to verify Google Sign-In.' });
+  }
+});
+
 
 // Health check for Render
 app.get('/health', (req, res) => {
@@ -341,6 +486,22 @@ function cleanName(raw, fallback = 'Manager') {
   return s || fallback;
 }
 
+function hashPassword(password, salt = crypto.randomBytes(8).toString('hex')) {
+  const derived = crypto.scryptSync(String(password), salt, 32).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  if (!storedHash || !storedHash.includes(':')) return false;
+  const [salt, key] = storedHash.split(':');
+  const derived = crypto.scryptSync(String(password), salt, 32).toString('hex');
+  try {
+    return crypto.timingSafeEqual(Buffer.from(key, 'hex'), Buffer.from(derived, 'hex'));
+  } catch {
+    return false;
+  }
+}
+
 function nextIncrement(currentBidLakhs) {
   if (currentBidLakhs < 100) return 5;   // < 1 Cr -> +5L
   if (currentBidLakhs < 200) return 10;  // 1-2 Cr -> +10L
@@ -384,7 +545,7 @@ function getMaxAllowedBid(room, team) {
   return Math.max(0, team.purseLakhs - reserveLakhs);
 }
 
-function createRoomState(hostSessionId, hostSocketId, hostName, settings) {
+function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, settings) {
   const code = genRoomCode();
   const purseCr = Math.min(200, Math.max(60, Number(settings?.purseCr) || 120));
   const timerSec = Math.min(30, Math.max(8, Number(settings?.timerSec) || 15));
@@ -404,7 +565,10 @@ function createRoomState(hostSessionId, hostSocketId, hostName, settings) {
       isBot: false,
       purseLakhs: purseCr * 100,
       startingPurseLakhs: purseCr * 100,
-      squad: []
+      squad: [],
+      selectedXI: [],
+      selectedImpactSub: null,
+      xiLocked: false
     };
   });
 
@@ -415,6 +579,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, settings) {
     phase: 'IDLE',         // IDLE | BIDDING | TRANSITION
     settings: { purseCr, timerSec, minSquad, maxSquad, maxOverseas, aiBots, poolMode },
     participants: {},      // sessionId -> { sessionId, socketId, name, teamId, online, disconnectTimer }
+    accounts: {},          // nameLower -> { sessionId, name, passwordHash }
     teams,
     queue: [],
     currentIndex: -1,
@@ -435,14 +600,22 @@ function createRoomState(hostSessionId, hostSocketId, hostName, settings) {
     bidLock: false
   };
 
+  const safeHostName = cleanName(hostName, 'Host');
   room.participants[hostSessionId] = {
     sessionId: hostSessionId,
     socketId: hostSocketId,
-    name: cleanName(hostName, 'Host'),
+    name: safeHostName,
     teamId: null,
     online: true,
     disconnectTimer: null
   };
+  if (hostPassword) {
+    room.accounts[safeHostName.toLowerCase()] = {
+      sessionId: hostSessionId,
+      name: safeHostName,
+      passwordHash: hashPassword(hostPassword)
+    };
+  }
 
   rooms.set(code, room);
   return room;
@@ -757,7 +930,9 @@ function calculateTeamRatings(room) {
 
   const scored = activeTeams.map(team => {
     const sq = team.squad;
-    const { xi, impactSub } = pickBestXI(sq);
+    const auto = pickBestXI(sq);
+    const xi = (team.selectedXI && team.selectedXI.length > 0) ? team.selectedXI : auto.xi;
+    const impactSub = team.selectedImpactSub !== undefined && team.selectedXI?.length > 0 ? team.selectedImpactSub : auto.impactSub;
     const batters = sq.filter(p => p.role === 'BAT' || p.role === 'WK');
     const bowlers = sq.filter(p => p.role === 'BOWL');
     const ars = sq.filter(p => p.role === 'AR');
@@ -888,14 +1063,58 @@ function calculateTeamRatings(room) {
   };
 }
 
-function finishAuction(room) {
+function finalizeRatings(room) {
   if (room.interval) clearInterval(room.interval);
   if (room.botTimeout) clearTimeout(room.botTimeout);
   if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
+  // Auto-pick XI for any team that hasn't locked in yet
+  Object.values(room.teams).forEach(t => {
+    if (!t.xiLocked && t.squad.length > 0) {
+      const { xi, impactSub } = pickBestXI(t.squad);
+      t.selectedXI = xi;
+      t.selectedImpactSub = impactSub;
+      t.xiLocked = true;
+    }
+  });
   room.status = 'ENDED';
   room.phase = 'IDLE';
   room.currentPlayer = null;
   room.ratings = calculateTeamRatings(room);
+  pushSystemMsg(room, '🏆 All Playing XIs locked! Final 6-Pillar Franchise Ratings are live.');
+  broadcastRoom(room);
+}
+
+function finishAuction(room) {
+  if (room.interval) clearInterval(room.interval);
+  if (room.botTimeout) clearTimeout(room.botTimeout);
+  if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
+  room.currentPlayer = null;
+  room.phase = 'IDLE';
+
+  let pendingHumans = 0;
+  Object.values(room.teams).forEach(t => {
+    if (t.squad.length === 0) {
+      t.xiLocked = true;
+      return;
+    }
+    if (t.isBot || !t.ownerSessionId) {
+      const { xi, impactSub } = pickBestXI(t.squad);
+      t.selectedXI = xi;
+      t.selectedImpactSub = impactSub;
+      t.xiLocked = true;
+    } else {
+      t.xiLocked = false;
+      pendingHumans++;
+    }
+  });
+
+  if (pendingHumans === 0) {
+    finalizeRatings(room);
+    return;
+  }
+
+  room.status = 'SELECT_XI';
+  pushSystemMsg(room, '📋 Auction complete! Managers: select and lock in your Playing XI to trigger final ratings.');
   broadcastRoom(room);
 }
 
@@ -908,64 +1127,116 @@ io.on('connection', (socket) => {
   let lastBidTs = 0;
   let lastChatTs = 0;
 
-  socket.on('room:create', ({ sessionId, name, settings }, cb) => {
-    const sid = String(sessionId || socket.id).slice(0, 64);
-    const room = createRoomState(sid, socket.id, name, settings);
+  socket.on('room:create', ({ token, sessionId, name, settings }, cb) => {
+    const authUser = verifyToken(token);
+    if (!authUser) return cb?.({ ok: false, error: 'Please sign in first.' });
+    const sid = authUser.id;
+    const displayName = cleanName(name || authUser.name, 'Host');
+    const room = createRoomState(sid, socket.id, displayName, null, settings);
     currentRoomCode = room.code;
     currentSessionId = sid;
     socket.join(room.code);
-    pushSystemMsg(room, `${cleanName(name, 'Host')} opened Auction Room ${room.code}`);
-    cb?.({ ok: true, code: room.code, room: serializeRoom(room) });
+    pushSystemMsg(room, `${displayName} opened Auction Room ${room.code}`);
+    cb?.({ ok: true, code: room.code, sessionId: sid, room: serializeRoom(room) });
   });
 
-  socket.on('room:join', ({ sessionId, code, name }, cb) => {
+  socket.on('room:join', ({ token, code }, cb) => {
+    const authUser = verifyToken(token);
+    if (!authUser) return cb?.({ ok: false, error: 'Please sign in first.' });
+
     const clean = String(code || '').trim().toUpperCase();
     const room = rooms.get(clean);
     if (!room) return cb?.({ ok: false, error: 'Room not found. Double-check the 6-character code.' });
-
-    const sid = String(sessionId || socket.id).slice(0, 64);
-    currentRoomCode = room.code;
-    currentSessionId = sid;
-    socket.join(room.code);
 
     if (room.cleanupTimeout) {
       clearTimeout(room.cleanupTimeout);
       room.cleanupTimeout = null;
     }
 
+    const sid = authUser.id;
+    const displayName = cleanName(authUser.name, 'Manager');
+    currentRoomCode = room.code;
+    currentSessionId = sid;
+    socket.join(room.code);
+
     const existing = room.participants[sid];
     if (existing) {
-      // Seamless Reconnect / Page Refresh Recovery!
-      if (existing.disconnectTimer) {
-        clearTimeout(existing.disconnectTimer);
-        existing.disconnectTimer = null;
-      }
+      if (existing.disconnectTimer) { clearTimeout(existing.disconnectTimer); existing.disconnectTimer = null; }
       existing.socketId = socket.id;
       existing.online = true;
-      if (name && name.trim()) existing.name = cleanName(name, existing.name);
+      existing.name = displayName;
       if (existing.teamId && room.teams[existing.teamId]) {
         const t = room.teams[existing.teamId];
         t.ownerSessionId = sid;
-        t.ownerName = existing.name;
+        t.ownerName = displayName;
         t.online = true;
         t.isBot = false;
       }
-      pushSystemMsg(room, `🔄 ${existing.name} reconnected${existing.teamId ? ` (${existing.teamId})` : ''}`);
-    } else {
-      const displayName = cleanName(name, 'Manager');
-      room.participants[sid] = {
-        sessionId: sid,
-        socketId: socket.id,
-        name: displayName,
-        teamId: null,
-        online: true,
-        disconnectTimer: null
-      };
-      pushSystemMsg(room, `👋 ${displayName} joined the room`);
+      pushSystemMsg(room, `🔄 ${displayName} rejoined${existing.teamId ? ` (${existing.teamId})` : ''}`);
+      broadcastRoom(room);
+      return cb?.({ ok: true, code: room.code, sessionId: sid, room: serializeRoom(room), reconnected: true });
     }
 
+    room.participants[sid] = {
+      sessionId: sid,
+      socketId: socket.id,
+      name: displayName,
+      teamId: null,
+      online: true,
+      disconnectTimer: null
+    };
+    pushSystemMsg(room, `👋 ${displayName} joined the room`);
     broadcastRoom(room);
-    cb?.({ ok: true, code: room.code, room: serializeRoom(room), reconnected: Boolean(existing) });
+    cb?.({ ok: true, code: room.code, sessionId: sid, room: serializeRoom(room), reconnected: false });
+  });
+
+  socket.on('team:submitXI', ({ xiIds, impactSubId }, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.status !== 'SELECT_XI' || !currentSessionId) {
+      return cb?.({ ok: false, error: 'Playing XI selection is not active.' });
+    }
+    const teamId = room.participants[currentSessionId]?.teamId;
+    const team = teamId ? room.teams[teamId] : null;
+    if (!team) return cb?.({ ok: false, error: 'No franchise assigned.' });
+
+    const requiredCount = Math.min(11, team.squad.length);
+    const uniqueIds = Array.from(new Set((xiIds || []).map(Number)));
+    const chosen = uniqueIds.map(id => team.squad.find(p => p.id === id)).filter(Boolean);
+
+    if (chosen.length !== requiredCount) {
+      return cb?.({ ok: false, error: `Please select exactly ${requiredCount} players for your Playing XI.` });
+    }
+    const ovInXI = chosen.filter(p => p.overseas).length;
+    const indianAvail = team.squad.filter(p => !p.overseas).length;
+    const minPossibleOv = Math.max(0, requiredCount - indianAvail);
+    if (ovInXI > Math.max(4, minPossibleOv)) {
+      return cb?.({ ok: false, error: 'Maximum 4 Overseas players allowed in your Playing XI.' });
+    }
+
+    let imp = null;
+    if (impactSubId) {
+      const found = team.squad.find(p => p.id === Number(impactSubId) && !uniqueIds.includes(p.id));
+      if (found) imp = found;
+    }
+
+    team.selectedXI = chosen;
+    team.selectedImpactSub = imp;
+    team.xiLocked = true;
+    pushSystemMsg(room, `✅ ${team.id} (${team.ownerName}) locked in their Playing XI!`);
+
+    const allLocked = Object.values(room.teams).every(t => t.xiLocked || t.squad.length === 0 || !t.ownerSessionId);
+    if (allLocked) {
+      finalizeRatings(room);
+    } else {
+      broadcastRoom(room);
+    }
+    cb?.({ ok: true });
+  });
+
+  socket.on('host:finalizeRatings', () => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId || room.status !== 'SELECT_XI') return;
+    finalizeRatings(room);
   });
 
   socket.on('team:claim', ({ teamId }, cb) => {
