@@ -194,9 +194,13 @@ document.addEventListener('keydown', (e) => {
     }
   }
   if (e.code === 'Escape') {
-    $('rulesModal').classList.add('hidden');
-    $('squadModal').classList.add('hidden');
-    $('registerModal').classList.add('hidden');
+    if (!$('playerDetailModal').classList.contains('hidden')) {
+      $('playerDetailModal').classList.add('hidden');
+    } else {
+      $('rulesModal').classList.add('hidden');
+      $('squadModal').classList.add('hidden');
+      $('registerModal').classList.add('hidden');
+    }
   }
 });
 
@@ -445,7 +449,7 @@ function renderArena() {
       const bg = team ? team.color : '#334155';
       const fg = team ? team.text : '#fff';
       return `
-        <div class="buy-chip">
+        <div class="buy-chip clickable" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(b.name)}'))">
           <div class="buy-chip-top">
             <span>${escapeHtml(b.name)}</span>
             <span class="buy-team-tag" style="background:${bg};color:${fg}">${escapeHtml(b.soldTo)}</span>
@@ -467,7 +471,7 @@ function renderArena() {
     upStrip.innerHTML = '<span class="muted tiny">Last player of this set is currently on the block!</span>';
   } else {
     upStrip.innerHTML = upcoming.map(u => `
-      <div class="upcoming-chip">
+      <div class="upcoming-chip clickable" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(u.name)}'))">
         <div class="upcoming-chip-top">
           <span>${escapeHtml(u.name)}</span>
           <span class="mono gold tiny">OVR ${u.ovr}</span>
@@ -628,8 +632,8 @@ function openSquadModal(team) {
   $('squadModalBody').innerHTML = team.squad.length === 0
     ? '<p class="muted">No players signed yet.</p>'
     : team.squad.map(p => `
-      <div class="reg-row">
-        <div><strong>${escapeHtml(p.name)}</strong> <span class="muted">(${p.role} • ${p.country} • OVR ${p.ovr})</span></div>
+      <div class="reg-row clickable" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
+        <div><strong>${escapeHtml(p.name)}</strong> <span class="muted">(${p.role} • ${p.country} • OVR ${p.ovr})</span> <span class="tiny gold">• Tap for full stats</span></div>
         <strong class="mono gold">${fmtLakhs(p.soldPrice)}</strong>
       </div>
     `).join('');
@@ -664,11 +668,11 @@ function renderRegisterList() {
   });
   $('registerBody').innerHTML = `<p class="muted tiny" style="margin-bottom:8px;">Showing ${filtered.length} of ${allPlayersCache.length} registered players</p>` +
     filtered.slice(0, 150).map(p => `
-      <div class="reg-row">
+      <div class="reg-row clickable" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
         <div>
           <strong>${escapeHtml(p.name)}</strong> <span class="muted">(${p.country} • ${p.role} • Set ${p.set})</span>
           ${p.retainedBy ? `<span class="tag gold">Ex-${p.retainedBy}</span>` : ''}
-          <div class="tiny muted">IPL 2026: ${escapeHtml(p.stats.ipl.season2026)}</div>
+          <div class="tiny muted">IPL 2026: ${escapeHtml(p.stats.ipl.season2026)} <span class="gold">• Tap for full web stats →</span></div>
         </div>
         <div style="text-align:right">
           <div class="mono gold"><strong>OVR ${p.ovr}</strong></div>
@@ -680,4 +684,169 @@ function renderRegisterList() {
 
 function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+
+// =========================================================
+// PLAYER FULL STATS & LIVE WEB DOSSIER (v3.5)
+// =========================================================
+const playerFullStatsClientCache = new Map();
+
+$('closePlayerDetailModal').onclick = () => $('playerDetailModal').classList.add('hidden');
+$('btnStageFullStats').onclick = () => {
+  if (state?.currentPlayer?.name) openPlayerDetail(state.currentPlayer.name);
+};
+
+window.openPlayerDetail = async function openPlayerDetail(playerName) {
+  const modal = $('playerDetailModal');
+  const body = $('pdModalBody');
+  $('pdModalTitle').textContent = playerName;
+  modal.classList.remove('hidden');
+
+  // Show immediate local preview + live web loading indicator
+  const cachedLocal = allPlayersCache.find(p => p.name.toLowerCase() === playerName.toLowerCase())
+    || (state?.currentPlayer?.name?.toLowerCase() === playerName.toLowerCase() ? state.currentPlayer : null);
+
+  body.innerHTML = renderPlayerDossierHTML(playerName, cachedLocal, null, null, true);
+
+  try {
+    let data = playerFullStatsClientCache.get(playerName);
+    if (!data) {
+      const r = await fetch(`/api/player-full-stats?name=${encodeURIComponent(playerName)}`);
+      data = await r.json();
+      playerFullStatsClientCache.set(playerName, data);
+    }
+    if ($('pdModalTitle').textContent !== playerName) return;
+    body.innerHTML = renderPlayerDossierHTML(playerName, data.local || cachedLocal, data.bio, data.webStats, false);
+  } catch {
+    body.innerHTML = renderPlayerDossierHTML(playerName, cachedLocal, null, null, false);
+  }
+};
+
+function renderPlayerDossierHTML(name, local, bio, webStats, loading) {
+  const initials = name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const thumb = bio?.thumbnail;
+  const ovr = local?.ovr ?? '—';
+  const form = local?.form || '';
+  const sub = local
+    ? `${local.country} ${local.overseas ? '(OS)' : '(IND)'} • ${local.role} • ${local.style} • Base ${fmtLakhs(local.basePrice)}`
+    : (webStats ? `${webStats.country || ''} • ${webStats.role || ''}` : 'IPL Mega Auction Player');
+
+  let webSection = '';
+  if (loading) {
+    webSection = `<div class="pd-loading">🌐 Pulling live career stats from web (Test / ODI / T20I / FC / List A / T20 / IPL)...</div>`;
+  } else if (webStats && webStats.columns && webStats.columns.length > 0) {
+    const cols = webStats.columns;
+    const rows = [
+      ['Matches', c => c.matches],
+      ['Runs Scored', c => c.runs],
+      ['Batting Avg', c => c.batAvg],
+      ['100s / 50s', c => c.hundredsFifties],
+      ['Top Score', c => c.topScore],
+      ['Balls Bowled', c => c.deliveries],
+      ['Wickets', c => c.wickets],
+      ['Bowling Avg', c => c.bowlAvg],
+      ['5 Wkts in Inn', c => c.fivefor],
+      ['Best Bowling', c => c.bestBowling],
+      ['Catches / St', c => c.catchesStumpings]
+    ];
+    webSection = `
+      <div>
+        <div class="pd-section-title">
+          <span>🌐 Live Career Statistics (Pulled from Web)</span>
+          <span class="pd-web-badge">VERIFIED WIKIPEDIA INFOBOX</span>
+        </div>
+        ${webStats.batting || webStats.bowling ? `<p class="muted tiny" style="margin-bottom:8px;">${webStats.batting ? `<strong>Bat:</strong> ${escapeHtml(webStats.batting)}` : ''}${webStats.batting && webStats.bowling ? ' &nbsp;•&nbsp; ' : ''}${webStats.bowling ? `<strong>Bowl:</strong> ${escapeHtml(webStats.bowling)}` : ''}</p>` : ''}
+        <div class="pd-table-wrap">
+          <table class="pd-web-table mono">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                ${cols.map(c => `<th>${escapeHtml(c.format)}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(([label, fn]) => `
+                <tr>
+                  <td>${label}</td>
+                  ${cols.map(c => `<td>${escapeHtml(fn(c))}</td>`).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } else {
+    webSection = `
+      <div class="pd-db-card">
+        <h5>🌐 Live Web Career Table</h5>
+        <p class="muted tiny">No structured Wikipedia career table found for this emerging player yet. Full auction database stats are shown below, or open ESPNcricinfo / IPLT20 links above.</p>
+      </div>
+    `;
+  }
+
+  let dbSection = '';
+  if (local && local.stats) {
+    const ipl = local.stats.ipl;
+    const intl = local.stats.intl;
+    const dom = local.stats.domestic;
+    dbSection = `
+      <div>
+        <div class="pd-section-title"><span>📊 IPL Mega Auction Database Breakdown</span></div>
+        <div class="pd-db-grid">
+          <div class="pd-db-card">
+            <h5>IPL (2026 &amp; Career)</h5>
+            <div class="pd-kv"><span>IPL 2026</span><strong class="gold">${escapeHtml(ipl.season2026)}</strong></div>
+            <div class="pd-kv"><span>Matches</span><strong class="mono">${ipl.matches}</strong></div>
+            <div class="pd-kv"><span>Runs</span><strong class="mono">${ipl.runs}</strong></div>
+            <div class="pd-kv"><span>Avg / SR</span><strong class="mono">${ipl.avg} / ${ipl.sr}</strong></div>
+            <div class="pd-kv"><span>Wickets / Econ</span><strong class="mono">${ipl.wkts} / ${ipl.econ || '—'}</strong></div>
+          </div>
+          <div class="pd-db-card">
+            <h5>International (T20I)</h5>
+            <div class="pd-kv"><span>Matches</span><strong class="mono">${intl.matches}</strong></div>
+            <div class="pd-kv"><span>Runs</span><strong class="mono">${intl.runs}</strong></div>
+            <div class="pd-kv"><span>Avg / SR</span><strong class="mono">${intl.avg} / ${intl.sr}</strong></div>
+            <div class="pd-kv"><span>Wickets</span><strong class="mono">${intl.wkts}</strong></div>
+            <div class="pd-kv"><span>Economy</span><strong class="mono">${intl.econ || '—'}</strong></div>
+          </div>
+          <div class="pd-db-card">
+            <h5>Domestic / Global T20</h5>
+            <div class="pd-kv"><span>League</span><strong>${escapeHtml(dom.league)}</strong></div>
+            <div class="pd-kv"><span>Matches</span><strong class="mono">${dom.matches}</strong></div>
+            <div class="pd-kv"><span>Runs</span><strong class="mono">${dom.runs}</strong></div>
+            <div class="pd-kv"><span>Avg / SR</span><strong class="mono">${dom.avg} / ${dom.sr}</strong></div>
+            <div class="pd-kv"><span>Wickets / Econ</span><strong class="mono">${dom.wkts} / ${dom.econ || '—'}</strong></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="pd-hero">
+      <div class="pd-avatar">
+        ${thumb ? `<img src="${thumb}" alt="${escapeHtml(name)}" />` : `<div class="initials">${initials}</div>`}
+        <div class="ovr-shield"><span class="ovr-lbl">OVR</span><span class="ovr-val mono">${ovr}</span></div>
+      </div>
+      <div class="player-info">
+        <div class="name-row">
+          <h2 style="font-size:21px;">${escapeHtml(name)}</h2>
+          ${form ? `<span class="form-badge ${form}">${form}</span>` : ''}
+        </div>
+        <div class="player-sub">${escapeHtml(sub)}</div>
+        ${local?.retainedBy ? `<div class="retained-tag">🔓 Ex-${local.retainedBy} Retained (Nov 2026) • Available to Buy</div>` : ''}
+        ${local?.tags ? `<div class="tag-row">${local.tags.map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+        <p class="bio-text">${escapeHtml(bio?.extract || (loading ? 'Fetching live web bio...' : 'Registered IPL Mega Auction cricketer.'))}</p>
+        <div class="web-links">
+          <a href="${bio?.wikiUrl || `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(name + ' cricketer')}`}" target="_blank" rel="noopener">Wikipedia ↗</a>
+          <a href="${bio?.cricinfoUrl || `https://www.google.com/search?q=${encodeURIComponent(name + ' ESPNcricinfo IPL stats')}`}" target="_blank" rel="noopener">ESPNcricinfo ↗</a>
+          <a href="${bio?.iplUrl || `https://www.iplt20.com/search?q=${encodeURIComponent(name)}`}" target="_blank" rel="noopener">IPLT20 ↗</a>
+        </div>
+      </div>
+    </div>
+    ${webSection}
+    ${dbSection}
+  `;
 }

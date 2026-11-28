@@ -90,6 +90,219 @@ app.get('/api/player-bio', async (req, res) => {
   }
 });
 
+
+// REST API: Live Web Full Career Stats (Wikipedia Infobox Cricketer parser + Summary)
+const fullStatsCache = new Map();
+
+function cleanWikiVal(raw) {
+  if (!raw) return '';
+  let s = String(raw);
+  // Remove HTML comments and <ref>...</ref> tags
+  s = s.replace(/<!--[\s\S]*?-->/g, '');
+  s = s.replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '');
+  s = s.replace(/<ref[^>]*\/>/gi, '');
+  // Replace <br> with space
+  s = s.replace(/<br\s*\/?>/gi, ' ');
+  // Unwrap simple templates like {{nowrap|...}} or {{sort|...|...}} or {{nb|...}}
+  s = s.replace(/\{\{(?:nowrap|small|big|cricinfo|nb)\|([^{}]+)\}\}/gi, '$1');
+  // Unwrap [[Link|Label]] -> Label and [[Link]] -> Link
+  s = s.replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g, '$1');
+  s = s.replace(/\[\[([^\]]+)\]\]/g, '$1');
+  // Strip remaining simple templates
+  s = s.replace(/\{\{[^{}]*\}\}/g, '');
+  // Strip bold/italic quotes & stray HTML tags
+  s = s.replace(/'''?/g, '');
+  s = s.replace(/<[^>]+>/g, '');
+  s = s.replace(/&nbsp;/gi, ' ').replace(/&ndash;/gi, '–').replace(/&mdash;/gi, '—');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+function parseCricketerInfobox(wikitext) {
+  if (!wikitext) return null;
+  const startMatch = wikitext.match(/\{\{\s*Infobox\s+cricketer/i);
+  if (!startMatch) return null;
+
+  // Extract balanced {{ ... }} block for Infobox cricketer
+  let idx = startMatch.index;
+  let depth = 0;
+  let endIdx = wikitext.length;
+  for (let i = idx; i < wikitext.length - 1; i++) {
+    if (wikitext[i] === '{' && wikitext[i + 1] === '{') {
+      depth++;
+      i++;
+    } else if (wikitext[i] === '}' && wikitext[i + 1] === '}') {
+      depth--;
+      i++;
+      if (depth === 0) {
+        endIdx = i + 1;
+        break;
+      }
+    }
+  }
+  const box = wikitext.slice(idx, endIdx);
+
+  // Split top-level | key = value lines inside the infobox
+  const fields = {};
+  let curKey = null;
+  let curVal = '';
+  let dBrace = 0;
+  let dBrack = 0;
+  const body = box.replace(/^\{\{\s*Infobox\s+cricketer/i, '').replace(/\}\}$/, '');
+
+  const flush = () => {
+    if (curKey) {
+      fields[curKey.toLowerCase().trim()] = curVal.trim();
+    }
+  };
+
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    const nxt = body[i + 1];
+    if (ch === '{' && nxt === '{') { dBrace++; curVal += '{{'; i++; continue; }
+    if (ch === '}' && nxt === '}') { dBrace = Math.max(0, dBrace - 1); curVal += '}}'; i++; continue; }
+    if (ch === '[' && nxt === '[') { dBrack++; curVal += '[['; i++; continue; }
+    if (ch === ']' && nxt === ']') { dBrack = Math.max(0, dBrack - 1); curVal += ']]'; i++; continue; }
+
+    if (ch === '|' && dBrace === 0 && dBrack === 0) {
+      flush();
+      // Read key up to '='
+      const eq = body.indexOf('=', i + 1);
+      const nextPipe = body.indexOf('|', i + 1);
+      if (eq !== -1 && (nextPipe === -1 || eq < nextPipe)) {
+        curKey = body.slice(i + 1, eq);
+        curVal = '';
+        i = eq;
+      } else {
+        curKey = null;
+        curVal = '';
+      }
+      continue;
+    }
+    if (curKey !== null) curVal += ch;
+  }
+  flush();
+
+  const columns = [];
+  for (let c = 1; c <= 4; c++) {
+    const fmt = cleanWikiVal(fields[`column${c}`]);
+    if (!fmt) continue;
+    columns.push({
+      format: fmt,
+      matches: cleanWikiVal(fields[`matches${c}`]) || '—',
+      runs: cleanWikiVal(fields[`runs${c}`]) || '—',
+      batAvg: cleanWikiVal(fields[`bat avg${c}`]) || '—',
+      hundredsFifties: cleanWikiVal(fields[`100s/50s${c}`]) || '—',
+      topScore: cleanWikiVal(fields[`top score${c}`]) || '—',
+      deliveries: cleanWikiVal(fields[`deliveries${c}`]) || '—',
+      wickets: cleanWikiVal(fields[`wickets${c}`]) || '—',
+      bowlAvg: cleanWikiVal(fields[`bowl avg${c}`]) || '—',
+      fivefor: cleanWikiVal(fields[`fivefor${c}`]) || '—',
+      bestBowling: cleanWikiVal(fields[`best bowling${c}`]) || '—',
+      catchesStumpings: cleanWikiVal(fields[`catches/stumpings${c}`]) || '—'
+    });
+  }
+
+  return {
+    fullName: cleanWikiVal(fields['fullname'] || fields['name']),
+    batting: cleanWikiVal(fields['batting']),
+    bowling: cleanWikiVal(fields['bowling']),
+    role: cleanWikiVal(fields['role']),
+    country: cleanWikiVal(fields['country']),
+    intlSpan: cleanWikiVal(fields['internationalspan']),
+    sourceDate: cleanWikiVal(fields['date'] || fields['year']),
+    columns
+  };
+}
+
+app.get('/api/player-full-stats', async (req, res) => {
+  const name = String(req.query.name || '').trim().slice(0, 80);
+  if (!name) return res.status(400).json({ error: 'Missing name' });
+  if (fullStatsCache.has(name)) return res.json(fullStatsCache.get(name));
+
+  const localPlayer = PLAYERS.find(p => p.name.toLowerCase() === name.toLowerCase()) || null;
+
+  try {
+    const fetchSummary = async (title) => {
+      const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 4500);
+      try {
+        const r = await fetch(url, {
+          headers: { 'User-Agent': 'IPLMegaAuctionPro/3.5' },
+          signal: ctrl.signal
+        });
+        if (!r.ok) return null;
+        const d = await r.json();
+        if (d.type === 'disambiguation') return null;
+        return d;
+      } finally {
+        clearTimeout(t);
+      }
+    };
+
+    let summary = await fetchSummary(`${name} (cricketer)`);
+    if (!summary) summary = await fetchSummary(name);
+    if (!summary) {
+      const sUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(name + ' cricketer')}&limit=1&format=json`;
+      const sr = await fetch(sUrl, { headers: { 'User-Agent': 'IPLMegaAuctionPro/3.5' } });
+      if (sr.ok) {
+        const sd = await sr.json();
+        if (sd[1] && sd[1][0]) summary = await fetchSummary(sd[1][0]);
+      }
+    }
+
+    let webStats = null;
+    const resolvedTitle = summary?.title;
+    if (resolvedTitle) {
+      const wUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvsection=0&rvslots=main&format=json&formatversion=2&titles=${encodeURIComponent(resolvedTitle)}`;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      try {
+        const wr = await fetch(wUrl, {
+          headers: { 'User-Agent': 'IPLMegaAuctionPro/3.5' },
+          signal: ctrl.signal
+        });
+        if (wr.ok) {
+          const wd = await wr.json();
+          const wikitext = wd?.query?.pages?.[0]?.revisions?.[0]?.slots?.main?.content || '';
+          webStats = parseCricketerInfobox(wikitext);
+        }
+      } finally {
+        clearTimeout(t);
+      }
+    }
+
+    const result = {
+      name,
+      local: localPlayer,
+      bio: {
+        extract: summary?.extract || 'Registered IPL Mega Auction cricketer.',
+        thumbnail: summary?.thumbnail?.source || null,
+        wikiUrl: summary?.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(name + ' cricketer')}`,
+        cricinfoUrl: `https://www.google.com/search?q=${encodeURIComponent(name + ' ESPNcricinfo IPL stats')}`,
+        iplUrl: `https://www.iplt20.com/search?q=${encodeURIComponent(name)}`
+      },
+      webStats
+    };
+    if (fullStatsCache.size > 500) fullStatsCache.clear();
+    fullStatsCache.set(name, result);
+    res.json(result);
+  } catch {
+    res.json({
+      name,
+      local: localPlayer,
+      bio: {
+        extract: 'Live web profile temporarily unavailable. Showing verified auction database stats below.',
+        thumbnail: null,
+        wikiUrl: `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(name + ' cricketer')}`,
+        cricinfoUrl: `https://www.google.com/search?q=${encodeURIComponent(name + ' ESPNcricinfo IPL stats')}`,
+        iplUrl: `https://www.iplt20.com/search?q=${encodeURIComponent(name)}`
+      },
+      webStats: null
+    });
+  }
+});
+
 // JSON 404 for unknown API paths
 app.use('/api', (req, res) => res.status(404).json({ error: 'API route not found' }));
 

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/style.css?v=3.5" />
   <script src="/socket.io/socket.io.js"></script>
 </head>
 <body>
@@ -241,7 +241,10 @@
             <div id="retainedTag" class="retained-tag hidden">🔓 Ex-RCB Retained • Available to Buy</div>
             <div id="playerTags" class="tag-row"></div>
             <p id="playerBio" class="bio-text">Fetching live verified profile...</p>
-            <div id="playerLinks" class="web-links"></div>
+            <div class="web-links-wrap">
+              <div id="playerLinks" class="web-links"></div>
+              <button type="button" id="btnStageFullStats" class="btn btn-gold-outline btn-xs">📊 Full Career Stats</button>
+            </div>
           </div>
         </div>
 
@@ -494,6 +497,20 @@
     </div>
   </div>
 
+  <!-- PLAYER FULL STATS & WEB DOSSIER MODAL -->
+  <div id="playerDetailModal" class="modal modal-top hidden">
+    <div class="modal-card modal-wide luxury-border">
+      <div class="modal-head">
+        <div>
+          <span class="card-kicker">LIVE WEB &amp; AUCTION SCOUTING DOSSIER</span>
+          <h3 id="pdModalTitle">Player Full Statistics</h3>
+        </div>
+        <button id="closePlayerDetailModal" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div id="pdModalBody" class="modal-body pd-body"></div>
+    </div>
+  </div>
+
   <!-- NATIVE MOBILE BOTTOM TAB BAR (Hidden on Desktop, Active in Live Arena on Mobile) -->
   <nav id="mobileBottomNav" class="mobile-bottom-nav hidden" aria-label="Mobile Arena Navigation">
     <button type="button" class="mnav-btn active" data-mview="stage">
@@ -518,6 +535,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=3.5"></script>
 </body>
 </html>

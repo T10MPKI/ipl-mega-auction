@@ -798,3 +798,134 @@ button, .btn, .team-card, .purse-item, .tab-btn, .emoji-send-btn, .react-btn {
     bottom: calc(74px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+
+/* =========================================================
+   v3.4 STRICT MOBILE VIEWPORT & CSS GRID OVERFLOW LOCK
+   Prevents horizontal tickers from stretching mobile viewport
+   ========================================================= */
+html, body {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+.arena-layout,
+.stage-center,
+.player-stage,
+.sidebar-left,
+.sidebar-right,
+.lower-broadcast-deck,
+.ticker-card,
+.bid-panel,
+.stats-panel,
+.player-info {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.h-scroll-strip,
+.bid-tape,
+.top-actions {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 768px) {
+  .arena-layout,
+  .container,
+  .glass-card {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  .ticker-card {
+    overflow: hidden;
+  }
+}
+
+
+/* =========================================================
+   v3.5 PLAYER FULL STATS & LIVE WEB DOSSIER MODAL
+   ========================================================= */
+.modal-top { z-index: 150; }
+.web-links-wrap {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px; margin-top: 7px;
+}
+.web-links-wrap .web-links { margin-top: 0; }
+
+/* Make register rows, squad rows, and ticker chips visibly clickable */
+.reg-row.clickable {
+  cursor: pointer; padding: 10px 10px; border-radius: 10px;
+  transition: background .14s, border-color .14s;
+}
+.reg-row.clickable:hover {
+  background: rgba(212, 175, 55, 0.1);
+}
+.buy-chip.clickable, .upcoming-chip.clickable {
+  cursor: pointer; transition: transform .12s, border-color .15s;
+}
+.buy-chip.clickable:hover, .upcoming-chip.clickable:hover {
+  transform: translateY(-2px); border-color: var(--gold);
+}
+
+.pd-body { display: flex; flex-direction: column; gap: 16px; }
+.pd-hero {
+  display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap;
+  background: rgba(8, 13, 26, 0.72); border: 1px solid var(--border-gold);
+  border-radius: 14px; padding: 15px;
+}
+.pd-avatar {
+  width: 96px; height: 96px; border-radius: 14px; background: #0a1020;
+  border: 2px solid var(--gold-deep); overflow: hidden; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; position: relative;
+}
+.pd-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pd-section-title {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+  font-size: 12px; font-weight: 800; letter-spacing: 1px; color: var(--gold);
+  text-transform: uppercase; margin-bottom: 10px;
+}
+.pd-web-badge {
+  font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 99px;
+  background: rgba(34, 197, 94, 0.14); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35);
+}
+.pd-table-wrap {
+  width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border); border-radius: 12px; background: rgba(8, 13, 26, 0.75);
+}
+.pd-web-table {
+  width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 460px;
+}
+.pd-web-table th, .pd-web-table td {
+  padding: 9px 11px; border-bottom: 1px solid var(--border); text-align: right;
+}
+.pd-web-table th:first-child, .pd-web-table td:first-child {
+  text-align: left; font-weight: 700; color: #cbd5e1;
+}
+.pd-web-table th {
+  background: rgba(212, 175, 55, 0.1); color: var(--gold);
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px;
+}
+.pd-web-table tr:last-child td { border-bottom: none; }
+.pd-db-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;
+}
+.pd-db-card {
+  background: rgba(8, 13, 26, 0.75); border: 1px solid var(--border);
+  border-radius: 12px; padding: 13px;
+}
+.pd-db-card h5 {
+  font-size: 11.5px; font-weight: 800; color: var(--gold);
+  letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 8px;
+}
+.pd-kv {
+  display: flex; justify-content: space-between; font-size: 12.5px;
+  padding: 4px 0; border-bottom: 1px dashed rgba(148, 163, 184, 0.14);
+}
+.pd-kv:last-child { border-bottom: none; }
+.pd-loading {
+  padding: 18px; text-align: center; font-size: 13px; color: var(--gold);
+  background: rgba(212, 175, 55, 0.06); border: 1px dashed var(--border-gold); border-radius: 12px;
+}
