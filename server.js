@@ -77,21 +77,6 @@ app.get('/api/auth/config', (req, res) => {
   res.json({ googleClientId: GOOGLE_CLIENT_ID });
 });
 
-app.get('/api/voice/config', (req, res) => {
-  const iceServers = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' }
-  ];
-  if (process.env.TURN_URL) {
-    const turn = { urls: process.env.TURN_URL };
-    if (process.env.TURN_USERNAME) turn.username = process.env.TURN_USERNAME;
-    if (process.env.TURN_CREDENTIAL) turn.credential = process.env.TURN_CREDENTIAL;
-    iceServers.push(turn);
-  }
-  res.json({ iceServers });
-});
-
 app.get('/api/auth/me', (req, res) => {
   const hdr = String(req.headers.authorization || '');
   const token = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
@@ -608,7 +593,10 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
     isAccelerated: false,
     chat: [],
     trades: [],            // [{ id, fromTeam, toTeam, offerPlayerId, requestPlayerId, cashLakhs, status, createdAt }]
-    voicePeers: {},        // socketId -> { socketId, sessionId, name, teamId, muted }
+    withdrawnTeams: [],    // [teamId] permanently withdrawn from current player
+    tempWithdrawnTeams: [],// [teamId] temporarily withdrawn from current player
+    accelNominations: {},  // teamId -> [playerId] (max 10 per team)
+    accelSubmitted: {},    // teamId -> boolean
     ratings: null,
     interval: null,
     botTimeout: null,
@@ -716,7 +704,14 @@ function serializeRoom(room) {
     setNames: SET_NAMES,
     chat: room.chat.slice(-60),
     trades: room.trades.slice(-30),
-    voicePeers: Object.values(room.voicePeers || {}),
+    withdrawnTeams: room.withdrawnTeams || [],
+    tempWithdrawnTeams: room.tempWithdrawnTeams || [],
+    accelNominations: room.accelNominations || {},
+    accelSubmitted: room.accelSubmitted || {},
+    unsoldPlayers: room.status === 'ACCEL_NOMINATE' ? room.unsold.map(p => ({
+      id: p.id, name: p.name, role: p.role, ovr: p.ovr, basePrice: p.basePrice,
+      country: p.country, overseas: p.overseas, set: p.set, form: p.form
+    })) : [],
     ratings: room.ratings
   };
 }
@@ -741,6 +736,7 @@ function canTeamBid(room, teamId, amountLakhs) {
   if (!team || !player) return { ok: false, reason: 'No active player on the block' };
   if (room.status !== 'LIVE' || room.phase !== 'BIDDING') return { ok: false, reason: 'Bidding is currently paused or transitioning' };
   if (room.highestBidder === teamId) return { ok: false, reason: 'You already hold the highest bid' };
+  if (room.withdrawnTeams && room.withdrawnTeams.includes(teamId)) return { ok: false, reason: 'You withdrew from bidding on this player' };
   if (team.squad.length >= room.settings.maxSquad) return { ok: false, reason: `Squad full (${room.settings.maxSquad} max)` };
 
   const overseasCount = team.squad.filter(p => p.overseas).length;
@@ -788,6 +784,9 @@ function placeBid(room, teamId, expectedBid = null, isBot = false) {
     room.currentBid = amount;
     room.highestBidder = teamId;
     room.timeLeft = room.settings.timerSec;
+    if (room.tempWithdrawnTeams) {
+      room.tempWithdrawnTeams = room.tempWithdrawnTeams.filter(id => id !== teamId);
+    }
     room.bidHistory.push({
       teamId,
       teamName: room.teams[teamId].name,
@@ -810,14 +809,11 @@ function placeBid(room, teamId, expectedBid = null, isBot = false) {
   }
 }
 
-function scheduleBotBid(room) {
-  if (room.botTimeout) clearTimeout(room.botTimeout);
-  if (room.status !== 'LIVE' || room.phase !== 'BIDDING' || !room.currentPlayer || !room.settings.aiBots) return;
-
+function getEligibleBots(room) {
+  if (!room.currentPlayer || !room.settings.aiBots) return [];
   const player = room.currentPlayer;
   const nextAmount = room.highestBidder ? room.currentBid + nextIncrement(room.currentBid) : player.basePrice;
 
-  // Research-calibrated valuation model (in Lakhs)
   let fairValue = player.basePrice;
   if (player.ovr >= 94) fairValue = 1650 + (player.id % 5) * 150;
   else if (player.ovr >= 91) fairValue = 1150 + (player.id % 5) * 120;
@@ -828,7 +824,7 @@ function scheduleBotBid(room) {
 
   if (player.form === 'HOT') fairValue = Math.round(fairValue * 1.15);
 
-  const eligibleBots = Object.values(room.teams).filter(t => {
+  return Object.values(room.teams).filter(t => {
     if (!t.isBot) return false;
     if (!canTeamBid(room, t.id, nextAmount).ok) return false;
     const roleCount = t.squad.filter(p => p.role === player.role).length;
@@ -838,7 +834,43 @@ function scheduleBotBid(room) {
     else if (roleCount >= 6) roleMult = 0.65;
     return nextAmount <= Math.min(fairValue * roleMult, getMaxAllowedBid(room, t));
   });
+}
 
+function checkAllManagersWithdrawn(room) {
+  if (room.status !== 'LIVE' || room.phase !== 'BIDDING' || !room.currentPlayer) return false;
+  const humanTeams = Object.values(room.teams).filter(t => t.ownerSessionId && !t.isBot);
+  if (humanTeams.length === 0) return false;
+
+  const withdrawnSet = new Set([...(room.withdrawnTeams || []), ...(room.tempWithdrawnTeams || [])]);
+  const botsWantBid = getEligibleBots(room).length > 0;
+  if (botsWantBid) return false;
+
+  if (!room.highestBidder) {
+    // If every human manager has withdrawn (temp or permanent), immediately mark player UNSOLD
+    const allOut = humanTeams.every(t => withdrawnSet.has(t.id));
+    if (allOut) {
+      pushSystemMsg(room, `All managers withdrew — ${room.currentPlayer.name} marked UNSOLD.`);
+      finalizeCurrentPlayer(room);
+      return true;
+    }
+  } else {
+    // If every OTHER human manager has withdrawn, immediately hammer SOLD to the highest bidder
+    const others = humanTeams.filter(t => t.id !== room.highestBidder);
+    if (others.length > 0 && others.every(t => withdrawnSet.has(t.id))) {
+      pushSystemMsg(room, `All other managers withdrew — ${room.currentPlayer.name} SOLD to ${room.highestBidder}!`);
+      finalizeCurrentPlayer(room);
+      return true;
+    }
+  }
+  return false;
+}
+
+function scheduleBotBid(room) {
+  if (room.botTimeout) clearTimeout(room.botTimeout);
+  if (room.status !== 'LIVE' || room.phase !== 'BIDDING' || !room.currentPlayer || !room.settings.aiBots) return;
+
+  const player = room.currentPlayer;
+  const eligibleBots = getEligibleBots(room);
   if (eligibleBots.length === 0) return;
 
   const delay = 1300 + Math.floor(Math.random() * 1900);
@@ -884,6 +916,8 @@ function finalizeCurrentPlayer(room) {
   room.highestBidder = null;
   room.currentBid = 0;
   room.bidHistory = [];
+  room.withdrawnTeams = [];
+  room.tempWithdrawnTeams = [];
   broadcastRoom(room);
 
   room.transitionTimeout = setTimeout(() => {
@@ -896,16 +930,39 @@ function getShortTeams(room) {
   return Object.values(room.teams).filter(t => (t.ownerSessionId || t.isBot) && t.squad.length < minReq);
 }
 
+function openAcceleratedNominations(room) {
+  if (room.interval) clearInterval(room.interval);
+  if (room.botTimeout) clearTimeout(room.botTimeout);
+  if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
+  room.currentPlayer = null;
+  room.highestBidder = null;
+  room.currentBid = 0;
+  room.bidHistory = [];
+  room.withdrawnTeams = [];
+  room.tempWithdrawnTeams = [];
+  room.phase = 'IDLE';
+  room.status = 'ACCEL_NOMINATE';
+  room.accelNominations = {};
+  room.accelSubmitted = {};
+  pushSystemMsg(room, `Accelerated Round Nominations OPEN! Each franchise may nominate up to 10 unsold players (${room.unsold.length} available).`);
+  broadcastRoom(room);
+}
+
 function loadNextPlayer(room) {
   room.currentIndex += 1;
   if (room.currentIndex >= room.queue.length) {
     const shortTeams = getShortTeams(room);
+    const humanTeams = Object.values(room.teams).filter(t => t.ownerSessionId && !t.isBot);
     if (shortTeams.length > 0 && room.unsold.length > 0) {
+      if (humanTeams.length > 0) {
+        openAcceleratedNominations(room);
+        return;
+      }
       room.queue = shuffleArray(room.unsold);
       room.unsold = [];
       room.currentIndex = 0;
       room.isAccelerated = true;
-      pushSystemMsg(room, `⚡ Auto-Accelerated Round! ${shortTeams.length} team(s) still below the mandatory 18-player minimum.`);
+      pushSystemMsg(room, `Auto-Accelerated Round started with ${room.queue.length} unsold players.`);
     } else {
       finishAuction(room);
       return;
@@ -915,6 +972,8 @@ function loadNextPlayer(room) {
   room.currentBid = 0;
   room.highestBidder = null;
   room.bidHistory = [];
+  room.withdrawnTeams = [];
+  room.tempWithdrawnTeams = [];
   room.timeLeft = room.settings.timerSec;
   room.phase = 'BIDDING';
   broadcastRoom(room);
@@ -1526,10 +1585,6 @@ io.on('connection', (socket) => {
     team.online = true;
     team.isBot = false;
     if (part) part.teamId = teamId;
-    if (room.voicePeers?.[socket.id]) {
-      room.voicePeers[socket.id].teamId = teamId;
-      io.to(room.code).emit('voice:roster', Object.values(room.voicePeers));
-    }
 
     broadcastRoom(room);
     cb?.({ ok: true });
@@ -1573,6 +1628,59 @@ io.on('connection', (socket) => {
     if (!teamId) return cb?.({ ok: false, reason: 'Claim a franchise to place bids' });
     const res = placeBid(room, teamId, expectedBid, false);
     cb?.(res);
+  });
+
+  socket.on('auction:withdraw', ({ mode } = {}, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || !currentSessionId || room.status !== 'LIVE' || room.phase !== 'BIDDING' || !room.currentPlayer) {
+      return cb?.({ ok: false, error: 'Cannot withdraw right now.' });
+    }
+    const teamId = room.participants[currentSessionId]?.teamId;
+    if (!teamId) return cb?.({ ok: false, error: 'Only franchise managers can withdraw.' });
+    if (room.highestBidder === teamId) {
+      return cb?.({ ok: false, error: 'You hold the highest bid — you cannot withdraw while leading.' });
+    }
+
+    if (mode === 'temp') {
+      if (room.withdrawnTeams.includes(teamId)) {
+        return cb?.({ ok: false, error: 'Already permanently withdrawn from this player.' });
+      }
+      if (!room.tempWithdrawnTeams.includes(teamId)) {
+        room.tempWithdrawnTeams.push(teamId);
+        pushSystemMsg(room, `${teamId} temporarily withdrew on ${room.currentPlayer.name}`);
+      }
+      if (!checkAllManagersWithdrawn(room)) {
+        broadcastRoom(room);
+      }
+      return cb?.({ ok: true, mode: 'temp' });
+    }
+
+    // Permanent withdrawal for this player
+    room.tempWithdrawnTeams = room.tempWithdrawnTeams.filter(id => id !== teamId);
+    if (!room.withdrawnTeams.includes(teamId)) {
+      room.withdrawnTeams.push(teamId);
+      pushSystemMsg(room, `${teamId} permanently withdrew from ${room.currentPlayer.name}`);
+    }
+    if (!checkAllManagersWithdrawn(room)) {
+      broadcastRoom(room);
+    }
+    cb?.({ ok: true, mode: 'permanent' });
+  });
+
+  socket.on('auction:rejoinBid', (_, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || !currentSessionId || room.status !== 'LIVE' || room.phase !== 'BIDDING') {
+      return cb?.({ ok: false, error: 'Bidding is not active.' });
+    }
+    const teamId = room.participants[currentSessionId]?.teamId;
+    if (!teamId) return cb?.({ ok: false, error: 'No franchise assigned.' });
+    if (room.withdrawnTeams.includes(teamId)) {
+      return cb?.({ ok: false, error: 'You permanently withdrew from this player.' });
+    }
+    room.tempWithdrawnTeams = room.tempWithdrawnTeams.filter(id => id !== teamId);
+    pushSystemMsg(room, `${teamId} rejoined bidding on ${room.currentPlayer?.name || 'current player'}`);
+    broadcastRoom(room);
+    cb?.({ ok: true });
   });
 
   socket.on('host:undoBid', (_, cb) => {
@@ -1628,19 +1736,65 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('host:accelerated', () => {
+  socket.on('host:accelerated', (_, cb) => {
     const room = rooms.get(currentRoomCode);
-    if (!room || room.hostSessionId !== currentSessionId || room.unsold.length === 0) return;
-    if (room.botTimeout) clearTimeout(room.botTimeout);
-    if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
-    room.queue = shuffleArray(room.unsold);
-    room.unsold = [];
+    if (!room || room.hostSessionId !== currentSessionId) return cb?.({ ok: false, error: 'Host only' });
+    if (room.unsold.length === 0) return cb?.({ ok: false, error: 'No unsold players available for Accelerated Round yet.' });
+    openAcceleratedNominations(room);
+    cb?.({ ok: true });
+  });
+
+  socket.on('accel:nominate', ({ playerIds }, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.status !== 'ACCEL_NOMINATE' || !currentSessionId) {
+      return cb?.({ ok: false, error: 'Accelerated nominations are not open.' });
+    }
+    const teamId = room.participants[currentSessionId]?.teamId;
+    if (!teamId) return cb?.({ ok: false, error: 'Claim a franchise to nominate players.' });
+
+    const unsoldIds = new Set(room.unsold.map(p => p.id));
+    const uniqueIds = Array.from(new Set((playerIds || []).map(Number))).filter(id => unsoldIds.has(id));
+    if (uniqueIds.length > 10) {
+      return cb?.({ ok: false, error: 'Maximum 10 nominations allowed per franchise.' });
+    }
+    room.accelNominations[teamId] = uniqueIds;
+    room.accelSubmitted[teamId] = true;
+    pushSystemMsg(room, `${teamId} nominated ${uniqueIds.length} player(s) for the Accelerated Round.`);
+    broadcastRoom(room);
+    cb?.({ ok: true, count: uniqueIds.length });
+  });
+
+  socket.on('host:startAccelerated', ({ includeAllIfEmpty } = {}, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId || room.status !== 'ACCEL_NOMINATE') {
+      return cb?.({ ok: false, error: 'Not in Accelerated Nomination phase.' });
+    }
+    const nominatedIdSet = new Set();
+    Object.values(room.accelNominations || {}).forEach(arr => {
+      (arr || []).forEach(id => nominatedIdSet.add(Number(id)));
+    });
+
+    let selectedList = room.unsold.filter(p => nominatedIdSet.has(p.id));
+    if (selectedList.length === 0) {
+      if (includeAllIfEmpty) {
+        selectedList = room.unsold.slice();
+      } else {
+        return cb?.({ ok: false, error: 'No players nominated yet! Have managers nominate up to 10 players each.' });
+      }
+    }
+
+    const selectedIds = new Set(selectedList.map(p => p.id));
+    room.unsold = room.unsold.filter(p => !selectedIds.has(p.id));
+    room.queue = shuffleArray(selectedList);
     room.currentIndex = -1;
     room.isAccelerated = true;
     room.status = 'LIVE';
-    pushSystemMsg(room, `⚡ Accelerated Round started with ${room.queue.length} unsold players!`);
+    room.accelNominations = {};
+    room.accelSubmitted = {};
+    pushSystemMsg(room, `Accelerated Round LIVE with ${room.queue.length} nominated player(s)!`);
     startTimer(room);
     loadNextPlayer(room);
+    cb?.({ ok: true, count: room.queue.length });
   });
 
   socket.on('host:finish', (_, cb) => {
@@ -1681,60 +1835,8 @@ io.on('connection', (socket) => {
   });
 
 
-  // ========================
-  // WEBRTC VOICE CHAT SIGNALING
-  // ========================
-  const removeVoicePeer = (room) => {
-    if (!room || !room.voicePeers || !room.voicePeers[socket.id]) return;
-    delete room.voicePeers[socket.id];
-    socket.to(room.code).emit('voice:peer-left', { socketId: socket.id });
-    io.to(room.code).emit('voice:roster', Object.values(room.voicePeers));
-  };
-
-  socket.on('voice:join', (_, cb) => {
-    const room = rooms.get(currentRoomCode);
-    if (!room || !currentSessionId) return cb?.({ ok: false, error: 'Join an auction room first.' });
-    const p = room.participants[currentSessionId];
-    const existingPeers = Object.values(room.voicePeers).filter(vp => vp.socketId !== socket.id);
-
-    room.voicePeers[socket.id] = {
-      socketId: socket.id,
-      sessionId: currentSessionId,
-      name: p?.name || 'Manager',
-      teamId: p?.teamId || 'SPEC',
-      muted: false
-    };
-
-    socket.to(room.code).emit('voice:peer-joined', room.voicePeers[socket.id]);
-    io.to(room.code).emit('voice:roster', Object.values(room.voicePeers));
-    cb?.({ ok: true, peers: existingPeers, self: room.voicePeers[socket.id] });
-  });
-
-  socket.on('voice:leave', () => {
-    const room = rooms.get(currentRoomCode);
-    removeVoicePeer(room);
-  });
-
-  socket.on('voice:mute', ({ muted }) => {
-    const room = rooms.get(currentRoomCode);
-    if (!room || !room.voicePeers?.[socket.id]) return;
-    room.voicePeers[socket.id].muted = Boolean(muted);
-    io.to(room.code).emit('voice:roster', Object.values(room.voicePeers));
-  });
-
-  socket.on('voice:signal', ({ to, signal }) => {
-    const room = rooms.get(currentRoomCode);
-    if (!room || !to || !signal || !room.voicePeers?.[to]) return;
-    io.to(to).emit('voice:signal', {
-      from: socket.id,
-      signal,
-      peer: room.voicePeers[socket.id] || null
-    });
-  });
-
   socket.on('disconnect', () => {
     const room = rooms.get(currentRoomCode);
-    if (room) removeVoicePeer(room);
     if (!room || !currentSessionId) return;
     const part = room.participants[currentSessionId];
     if (!part || part.socketId !== socket.id) return;

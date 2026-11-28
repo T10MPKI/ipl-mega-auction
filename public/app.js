@@ -6,6 +6,7 @@ let SESSION_ID = '';
 let authMode = 'signin';
 let pickedXIIds = new Set();
 let pickedImpactIds = new Set();
+let pickedAccelIds = new Set();
 let xiPickMode = 'xi';
 
 let state = null;
@@ -300,7 +301,11 @@ $('btnUndoBid').onclick = () => {
   });
 };
 $('btnSkip').onclick = () => socket.emit('host:skip');
-$('btnAccel').onclick = () => socket.emit('host:accelerated');
+$('btnAccel').onclick = () => {
+  socket.emit('host:accelerated', {}, (res) => {
+    if (!res?.ok && res?.error) showToast(res.error, 'err');
+  });
+};
 $('btnFinish').onclick = () => {
   if (confirm('Finish the auction and move to Playing XII selection? (All teams must have at least 18 players.)')) {
     socket.emit('host:finish', {}, (res) => {
@@ -334,12 +339,6 @@ document.addEventListener('keydown', (e) => {
     if (state && state.status === 'LIVE' && !$('btnBid').disabled) {
       e.preventDefault();
       triggerBid();
-    }
-  }
-  if (e.code === 'KeyM' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
-    if (voiceActive) {
-      e.preventDefault();
-      toggleVoiceMute();
     }
   }
   if (e.code === 'Escape') {
@@ -439,7 +438,7 @@ socket.on('auction:result', (res) => {
 function renderAll() {
   if (!state) return;
   $('roomPill').classList.remove('hidden');
-  $('voiceBar')?.classList.remove('hidden');
+  $('roomStatusBar')?.classList.remove('hidden');
   $('roomCodeText').textContent = state.code;
 
   const isHost = state.hostSessionId === SESSION_ID;
@@ -450,6 +449,7 @@ function renderAll() {
   $('viewArena').classList.toggle('hidden', !inArena);
   $('viewArena').setAttribute('data-mview', activeMobileView);
   $('mobileBottomNav')?.classList.toggle('hidden', !inArena);
+  $('viewAccelNominate').classList.toggle('hidden', state.status !== 'ACCEL_NOMINATE');
   $('viewTrades').classList.toggle('hidden', state.status !== 'TRADE_WINDOW');
   $('viewSelectXI').classList.toggle('hidden', state.status !== 'SELECT_XI');
   $('viewRatings').classList.toggle('hidden', state.status !== 'ENDED');
@@ -466,6 +466,9 @@ function renderAll() {
     $('pauseBadge').classList.toggle('hidden', state.status !== 'PAUSED');
     $('unsoldCount').textContent = state.unsoldCount;
     renderArena();
+  } else if (state.status === 'ACCEL_NOMINATE') {
+    $('hostAccelCtrls').classList.toggle('hidden', !isHost);
+    renderAccelNominate();
   } else if (state.status === 'TRADE_WINDOW') {
     $('hostTradeCtrls').classList.toggle('hidden', !isHost);
     renderTradeWindow();
@@ -475,7 +478,7 @@ function renderAll() {
   } else if (state.status === 'ENDED') {
     renderRatings();
   }
-  if (state.voicePeers) renderVoiceRoster(state.voicePeers);
+  renderOnlineManagers();
 }
 
 function renderLobby() {
@@ -535,6 +538,8 @@ function renderArena() {
   if (p) {
     $('setBadge').textContent = state.isAccelerated ? '⚡ Accelerated Round' : (state.setNames[p.set] || `Set ${p.set}`);
     $('queueProgress').textContent = `PLAYER ${state.currentIndex + 1} / ${state.totalInQueue}`;
+    if ($('arenaSoldCount')) $('arenaSoldCount').textContent = String(state.soldCount || 0);
+    if ($('arenaUnsoldCount')) $('arenaUnsoldCount').textContent = String(state.unsoldCount || 0);
     $('playerName').textContent = p.name;
     $('playerOvr').textContent = p.ovr;
     $('playerForm').textContent = p.form;
@@ -577,20 +582,52 @@ function renderArena() {
     const myTeamId = state.participants[SESSION_ID]?.teamId;
     const myTeam = myTeamId ? state.teams[myTeamId] : null;
     const btn = $('btnBid');
+    const btnW = $('btnWithdraw');
+    const permList = state.withdrawnTeams || [];
+    const tempList = state.tempWithdrawnTeams || [];
+    const isPermOut = Boolean(myTeamId && permList.includes(myTeamId));
+    const isTempOut = Boolean(myTeamId && tempList.includes(myTeamId));
     const exceedsSafeMax = myTeam && state.nextBid > myTeam.maxAllowedBid;
     const overLimit = myTeam && p.overseas && myTeam.overseasCount >= state.settings.maxOverseas;
     const squadFull = myTeam && myTeam.squad.length >= state.settings.maxSquad;
 
-    btn.innerHTML = exceedsSafeMax
+    btn.innerHTML = isPermOut
+      ? 'WITHDRAWN FROM THIS PLAYER'
+      : exceedsSafeMax
       ? `RESERVE GUARD LOCKED (Safe Max ${fmtLakhs(myTeam.maxAllowedBid)})`
+      : isTempOut
+      ? `REJOIN & BID — ${fmtLakhs(state.nextBid)} <span class="kbd">SPACE</span>`
       : `PLACE BID — ${fmtLakhs(state.nextBid)} <span class="kbd">SPACE</span>`;
-    btn.disabled = !myTeam || state.status !== 'LIVE' || state.phase !== 'BIDDING' || state.highestBidder === myTeamId || exceedsSafeMax || overLimit || squadFull;
+    btn.disabled = !myTeam || state.status !== 'LIVE' || state.phase !== 'BIDDING' || state.highestBidder === myTeamId || isPermOut || exceedsSafeMax || overLimit || squadFull;
+
+    if (btnW) {
+      btnW.innerHTML = isPermOut ? 'Out' : isTempOut ? 'Passed &#9662;' : 'Withdraw &#9662;';
+      btnW.classList.toggle('withdrawn', isPermOut);
+      btnW.classList.toggle('temp-withdrawn', isTempOut && !isPermOut);
+      btnW.disabled = !myTeam || state.status !== 'LIVE' || state.phase !== 'BIDDING' || state.highestBidder === myTeamId || isPermOut;
+      if (btnW.disabled) $('withdrawMenu')?.classList.add('hidden');
+    }
+
+    // Show active withdrawn status pills for this player
+    const wBar = $('withdrawnListBar');
+    if (wBar) {
+      const pills = [
+        ...permList.map(id => `<span class="w-pill perm">${escapeHtml(id)} Out</span>`),
+        ...tempList.map(id => `<span class="w-pill temp">${escapeHtml(id)} Temp Pass</span>`)
+      ];
+      wBar.innerHTML = pills.join('');
+      wBar.classList.toggle('hidden', pills.length === 0);
+    }
 
     if (!myTeam) {
       $('bidStatusMsg').textContent = 'Spectator mode — claim an open AI team to bid.';
       $('maxAllowedMsg').textContent = '';
     } else {
-      $('bidStatusMsg').textContent = state.highestBidder === myTeamId
+      $('bidStatusMsg').textContent = isPermOut
+        ? `Permanently withdrawn from ${p.name}. Bidding unlocks on the next player.`
+        : isTempOut
+        ? `Temporarily passed on ${p.name}. Tap Rejoin & Bid to jump back in.`
+        : state.highestBidder === myTeamId
         ? `✓ ${myTeamId} holds the highest bid!`
         : exceedsSafeMax
         ? `Reserve Guard active: ₹${(myTeam.reservedLakhs/100).toFixed(2)} Cr locked for ${Math.max(0, myTeam.slotsToMin - 1)} remaining min-18 slots`
@@ -1415,252 +1452,176 @@ window.respondTrade = (tradeId, accept) => {
 
 
 // ============================================================================
-// WEBRTC PEER-TO-PEER VOICE CHAT ENGINE (v5.1)
+// ONLINE MANAGERS LIST & WITHDRAW HANDLER (v5.2)
 // ============================================================================
-let voiceActive = false;
-let voiceMuted = false;
-let voiceDeafened = false;
-let localVoiceStream = null;
-let voiceIceServers = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' }
-];
-const voicePCs = new Map();        // peerSocketId -> RTCPeerConnection
-const voiceAudios = new Map();     // peerSocketId -> HTMLAudioElement
-const voiceAnalysers = new Map();  // socketId -> { analyser, data }
-let voiceRosterData = [];
-let voiceSpeakTimer = null;
-let voiceAudioCtx = null;
-
-const SVG_MIC_ON = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
-const SVG_MIC_OFF = '<svg class="ico" viewBox="0 0 24 24"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
-const SVG_HEAD_ON = '<svg class="ico" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>';
-
-// Load ICE / STUN / TURN config from server
-fetch('/api/voice/config').then(r => r.json()).then(cfg => {
-  if (cfg?.iceServers?.length) voiceIceServers = cfg.iceServers;
-}).catch(() => {});
-
-function attachAnalyser(id, stream) {
-  try {
-    if (!voiceAudioCtx) voiceAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (voiceAudioCtx.state === 'suspended') voiceAudioCtx.resume();
-    const src = voiceAudioCtx.createMediaStreamSource(stream);
-    const analyser = voiceAudioCtx.createAnalyser();
-    analyser.fftSize = 256;
-    src.connect(analyser);
-    voiceAnalysers.set(id, { analyser, data: new Uint8Array(analyser.frequencyBinCount) });
-  } catch {}
-}
-
-function startSpeakingMonitor() {
-  if (voiceSpeakTimer) clearInterval(voiceSpeakTimer);
-  voiceSpeakTimer = setInterval(() => {
-    voiceAnalysers.forEach((entry, id) => {
-      const pill = document.querySelector(`.voice-peer-pill[data-vsid="${id}"]`);
-      if (!pill) return;
-      if (id === socket.id && voiceMuted) {
-        pill.classList.remove('speaking');
-        return;
-      }
-      entry.analyser.getByteFrequencyData(entry.data);
-      let sum = 0;
-      for (let i = 0; i < entry.data.length; i++) sum += entry.data[i];
-      const avg = sum / entry.data.length;
-      pill.classList.toggle('speaking', avg > 16);
-    });
-  }, 160);
-}
-
-function createVoicePeerConnection(peerSocketId, isInitiator) {
-  if (voicePCs.has(peerSocketId)) return voicePCs.get(peerSocketId);
-  const pc = new RTCPeerConnection({ iceServers: voiceIceServers });
-  voicePCs.set(peerSocketId, pc);
-
-  if (localVoiceStream) {
-    localVoiceStream.getTracks().forEach(track => pc.addTrack(track, localVoiceStream));
-  }
-
-  pc.onicecandidate = (e) => {
-    if (e.candidate) {
-      socket.emit('voice:signal', { to: peerSocketId, signal: { candidate: e.candidate } });
-    }
-  };
-
-  pc.ontrack = (e) => {
-    const remoteStream = e.streams[0];
-    if (!remoteStream) return;
-    let audioEl = voiceAudios.get(peerSocketId);
-    if (!audioEl) {
-      audioEl = document.createElement('audio');
-      audioEl.autoplay = true;
-      audioEl.playsInline = true;
-      $('voiceAudioPool').appendChild(audioEl);
-      voiceAudios.set(peerSocketId, audioEl);
-    }
-    audioEl.srcObject = remoteStream;
-    audioEl.muted = voiceDeafened;
-    audioEl.play().catch(() => {});
-    attachAnalyser(peerSocketId, remoteStream);
-  };
-
-  pc.onconnectionstatechange = () => {
-    if (['failed', 'closed'].includes(pc.connectionState)) {
-      closeVoicePeer(peerSocketId);
-    }
-  };
-
-  if (isInitiator) {
-    pc.createOffer()
-      .then(offer => pc.setLocalDescription(offer))
-      .then(() => {
-        socket.emit('voice:signal', { to: peerSocketId, signal: { sdp: pc.localDescription } });
-      })
-      .catch(() => {});
-  }
-  return pc;
-}
-
-function closeVoicePeer(peerSocketId) {
-  const pc = voicePCs.get(peerSocketId);
-  if (pc) {
-    try { pc.close(); } catch {}
-    voicePCs.delete(peerSocketId);
-  }
-  const audioEl = voiceAudios.get(peerSocketId);
-  if (audioEl) {
-    audioEl.srcObject = null;
-    audioEl.remove();
-    voiceAudios.delete(peerSocketId);
-  }
-  voiceAnalysers.delete(peerSocketId);
-}
-
-async function joinVoiceChat() {
-  if (voiceActive) return;
-  if (!navigator.mediaDevices?.getUserMedia) {
-    showToast('Voice chat requires HTTPS and a modern browser with microphone support.', 'err');
+function renderOnlineManagers() {
+  if (!state || !state.participants) return;
+  const online = Object.entries(state.participants)
+    .filter(([, p]) => p.online)
+    .map(([sid, p]) => ({ sid, ...p }));
+  const countEl = $('onlineCount');
+  const listEl = $('onlineManagersList');
+  if (countEl) countEl.textContent = String(online.length);
+  if (!listEl) return;
+  if (online.length === 0) {
+    listEl.innerHTML = '<span class="muted tiny">No managers online</span>';
     return;
   }
-  try {
-    localVoiceStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      video: false
-    });
-  } catch {
-    showToast('Microphone permission denied. Allow mic access in your browser settings to join voice.', 'err');
-    return;
-  }
-
-  voiceActive = true;
-  voiceMuted = false;
-  voiceDeafened = false;
-  attachAnalyser(socket.id, localVoiceStream);
-  startSpeakingMonitor();
-  updateVoiceButtons();
-
-  socket.emit('voice:join', {}, (res) => {
-    if (!res?.ok) {
-      leaveVoiceChat();
-      showToast(res?.error || 'Could not join voice channel', 'err');
-      return;
-    }
-    (res.peers || []).forEach(p => {
-      if (p.socketId !== socket.id) createVoicePeerConnection(p.socketId, true);
-    });
-    showToast('Connected to War Room Voice Chat', 'ok');
-  });
-}
-
-function leaveVoiceChat() {
-  if (!voiceActive) return;
-  voiceActive = false;
-  voiceMuted = false;
-  voiceDeafened = false;
-  socket.emit('voice:leave');
-
-  Array.from(voicePCs.keys()).forEach(closeVoicePeer);
-  if (localVoiceStream) {
-    localVoiceStream.getTracks().forEach(t => t.stop());
-    localVoiceStream = null;
-  }
-  voiceAnalysers.delete(socket.id);
-  if (voiceSpeakTimer) { clearInterval(voiceSpeakTimer); voiceSpeakTimer = null; }
-  updateVoiceButtons();
-  showToast('Left Voice Chat', 'info');
-}
-
-function toggleVoiceMute() {
-  if (!voiceActive || !localVoiceStream) return;
-  voiceMuted = !voiceMuted;
-  localVoiceStream.getAudioTracks().forEach(t => { t.enabled = !voiceMuted; });
-  socket.emit('voice:mute', { muted: voiceMuted });
-  updateVoiceButtons();
-}
-
-function toggleVoiceDeafen() {
-  if (!voiceActive) return;
-  voiceDeafened = !voiceDeafened;
-  voiceAudios.forEach(a => { a.muted = voiceDeafened; });
-  updateVoiceButtons();
-}
-
-function updateVoiceButtons() {
-  $('btnVoiceJoin').classList.toggle('hidden', voiceActive);
-  $('btnVoiceMute').classList.toggle('hidden', !voiceActive);
-  $('btnVoiceDeafen').classList.toggle('hidden', !voiceActive);
-  $('btnVoiceLeave').classList.toggle('hidden', !voiceActive);
-
-  $('btnVoiceMute').classList.toggle('is-muted', voiceMuted);
-  $('btnVoiceMute').innerHTML = `${voiceMuted ? SVG_MIC_OFF : SVG_MIC_ON}<span>${voiceMuted ? 'Muted' : 'Mic On'}</span>`;
-
-  $('btnVoiceDeafen').classList.toggle('is-deafened', voiceDeafened);
-  $('btnVoiceDeafen').innerHTML = `${SVG_HEAD_ON}<span>${voiceDeafened ? 'Deafened' : 'Audio On'}</span>`;
-}
-
-function renderVoiceRoster(peers) {
-  voiceRosterData = peers || [];
-  const box = $('voiceRoster');
-  if (!box) return;
-  if (voiceRosterData.length === 0) {
-    box.innerHTML = '<span class="muted tiny">Voice Channel idle — click Join Voice to talk live with managers</span>';
-    return;
-  }
-  box.innerHTML = voiceRosterData.map(vp => {
-    const isMe = vp.socketId === socket.id;
+  listEl.innerHTML = online.map(m => {
+    const isMe = m.sid === SESSION_ID;
+    const team = m.teamId && state.teams[m.teamId];
+    const badgeStyle = team ? `background:${team.color};color:${team.text};` : '';
     return `
-      <span class="voice-peer-pill ${vp.muted ? 'muted' : ''}" data-vsid="${escapeHtml(vp.socketId)}">
-        <span class="voice-peer-dot"></span>
-        <span class="voice-peer-team">${escapeHtml(vp.teamId || 'SPEC')}</span>
-        <span>${escapeHtml(vp.name)}${isMe ? ' (You)' : ''}</span>
-        ${vp.muted ? '<span class="tiny text-danger">Muted</span>' : ''}
+      <span class="online-mgr-pill">
+        <span class="online-mgr-team" style="${badgeStyle}">${escapeHtml(m.teamId || 'SPEC')}</span>
+        <span>${escapeHtml(m.name)}${isMe ? ' (You)' : ''}</span>
       </span>
     `;
   }).join('');
 }
 
-$('btnVoiceJoin').onclick = joinVoiceChat;
-$('btnVoiceLeave').onclick = leaveVoiceChat;
-$('btnVoiceMute').onclick = toggleVoiceMute;
-$('btnVoiceDeafen').onclick = toggleVoiceDeafen;
+// Two-Option Withdraw Menu (Temporary vs. Permanent)
+$('btnWithdraw').onclick = (e) => {
+  e.stopPropagation();
+  if ($('btnWithdraw').disabled) return;
+  $('withdrawMenu')?.classList.toggle('hidden');
+};
 
-socket.on('voice:roster', (peers) => renderVoiceRoster(peers));
-
-socket.on('voice:peer-left', ({ socketId }) => closeVoicePeer(socketId));
-
-socket.on('voice:signal', async ({ from, signal }) => {
-  if (!voiceActive || !from || !signal) return;
-  try {
-    const pc = createVoicePeerConnection(from, false);
-    if (signal.sdp) {
-      await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
-      if (signal.sdp.type === 'offer') {
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        socket.emit('voice:signal', { to: from, signal: { sdp: pc.localDescription } });
-      }
-    } else if (signal.candidate) {
-      await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
-    }
-  } catch {}
+document.addEventListener('click', (e) => {
+  const menu = $('withdrawMenu');
+  if (menu && !menu.classList.contains('hidden')) {
+    if (!e.target.closest('.withdraw-wrap')) menu.classList.add('hidden');
+  }
 });
+
+$('btnWithdrawTemp').onclick = () => {
+  $('withdrawMenu')?.classList.add('hidden');
+  socket.emit('auction:withdraw', { mode: 'temp' }, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast('Temporarily withdrawn — you can rejoin bidding unless all managers withdraw.', 'info');
+  });
+};
+
+$('btnWithdrawPerm').onclick = () => {
+  $('withdrawMenu')?.classList.add('hidden');
+  socket.emit('auction:withdraw', { mode: 'permanent' }, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast('Permanently withdrawn from bidding on this player.', 'info');
+  });
+};
+
+// ============================================================================
+// ACCELERATED ROUND NOMINATION UI (UP TO 10 PLAYERS PER MANAGER, v5.3)
+// ============================================================================
+function renderAccelNominate() {
+  if (!state) return;
+  const unsold = state.unsoldPlayers || [];
+  const noms = state.accelNominations || {};
+  const submitted = state.accelSubmitted || {};
+
+  // Compute unique nominated player IDs across all franchises
+  const allNomSet = new Set();
+  Object.values(noms).forEach(arr => (arr || []).forEach(id => allNomSet.add(Number(id))));
+  if ($('accelUniqueTotal')) $('accelUniqueTotal').textContent = String(allNomSet.size);
+
+  // Franchise submission status pills
+  const humanTeams = Object.values(state.teams).filter(t => t.ownerSessionId && !t.isBot);
+  $('accelStatusBar').innerHTML = humanTeams.length === 0
+    ? '<span class="muted tiny">No human managers to nominate.</span>'
+    : humanTeams.map(t => {
+        const cnt = (noms[t.id] || []).length;
+        const done = Boolean(submitted[t.id]);
+        return `<span class="xi-team-pill ${done ? 'locked' : ''}">${done ? '✓' : '…'} ${t.id} (${cnt}/10)</span>`;
+      }).join('');
+
+  const myTeamId = state.participants[SESSION_ID]?.teamId;
+  const myTeam = myTeamId ? state.teams[myTeamId] : null;
+  if (!myTeam) {
+    $('accelPickerWrap').innerHTML = '<p class="muted">Waiting for franchise managers to submit Accelerated Round nominations...</p>';
+    return;
+  }
+
+  // Prune any picked IDs that are no longer in unsold
+  const unsoldIdSet = new Set(unsold.map(p => p.id));
+  pickedAccelIds.forEach(id => { if (!unsoldIdSet.has(id)) pickedAccelIds.delete(id); });
+
+  $('accelTeamTitle').textContent = `${myTeam.name} (${myTeam.id}) — Nominate Unsold Players`;
+  $('accelCounters').textContent = `Nominated: ${pickedAccelIds.size} / 10 · Total Unique Shortlist: ${allNomSet.size} · Unsold Pool: ${unsold.length}`;
+  $('btnSubmitAccel').textContent = submitted[myTeam.id]
+    ? `Update Nominations (${pickedAccelIds.size}/10)`
+    : `Submit Nominations (${pickedAccelIds.size}/10)`;
+
+  const q = ($('accelSearch')?.value || '').trim().toLowerCase();
+  const roleF = $('accelRoleFilter')?.value || '';
+  const filtered = unsold.filter(p => {
+    if (roleF && p.role !== roleF) return false;
+    if (q && !p.name.toLowerCase().includes(q) && !p.country.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    $('accelUnsoldGrid').innerHTML = '<p class="muted tiny">No unsold players match your filter.</p>';
+    return;
+  }
+
+  $('accelUnsoldGrid').innerHTML = filtered.map(p => {
+    const isSel = pickedAccelIds.has(p.id);
+    const nomByOthers = allNomSet.has(p.id) && !isSel;
+    return `
+      <div class="xi-pick-card ${isSel ? 'selected' : ''}" data-apid="${p.id}">
+        <div>
+          <strong>${escapeHtml(p.name)}</strong>
+          <div class="tiny muted">${p.role} · ${escapeHtml(p.country)}${p.overseas ? ' (OS)' : ''} · Base ${fmtLakhs(p.basePrice)}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="mono gold"><strong>OVR ${p.ovr}</strong></div>
+          <div class="tiny">${isSel ? 'Nominated' : nomByOthers ? 'Shortlisted' : '+ Nominate'}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.querySelectorAll('#accelUnsoldGrid .xi-pick-card').forEach(card => {
+    card.onclick = () => {
+      const pid = Number(card.dataset.apid);
+      if (pickedAccelIds.has(pid)) {
+        pickedAccelIds.delete(pid);
+      } else {
+        if (pickedAccelIds.size >= 10) {
+          showToast('You can nominate at most 10 players for the Accelerated Round.', 'err');
+          return;
+        }
+        pickedAccelIds.add(pid);
+      }
+      renderAccelNominate();
+    };
+  });
+}
+
+$('accelSearch')?.addEventListener('input', renderAccelNominate);
+$('accelRoleFilter')?.addEventListener('change', renderAccelNominate);
+
+$('btnClearAccel').onclick = () => {
+  pickedAccelIds.clear();
+  renderAccelNominate();
+};
+
+$('btnSubmitAccel').onclick = () => {
+  socket.emit('accel:nominate', { playerIds: Array.from(pickedAccelIds) }, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast(`Submitted ${res.count} nomination(s) for the Accelerated Round!`, 'ok');
+  });
+};
+
+$('btnStartAccelNominated').onclick = () => {
+  socket.emit('host:startAccelerated', { includeAllIfEmpty: false }, (res) => {
+    if (!res?.ok && res?.error) showToast(res.error, 'err');
+  });
+};
+
+$('btnStartAccelAll').onclick = () => {
+  if (!confirm('Start the Accelerated Round with ALL unsold players?')) return;
+  socket.emit('host:startAccelerated', { includeAllIfEmpty: true }, (res) => {
+    if (!res?.ok && res?.error) showToast(res.error, 'err');
+  });
+};

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=5.1" />
+  <link rel="stylesheet" href="/style.css?v=5.3" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -61,29 +61,21 @@
     </div>
   </header>
 
-  <!-- PERSISTENT VOICE ROOM BAR (Active whenever inside a room) -->
-  <section id="voiceBar" class="voice-bar hidden" aria-label="War Room Voice Chat">
-    <div class="voice-bar-inner">
-      <div class="voice-controls">
-        <button type="button" id="btnVoiceJoin" class="btn btn-primary btn-xs">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-          <span>Join Voice</span>
-        </button>
-        <button type="button" id="btnVoiceMute" class="btn btn-ghost btn-xs hidden" title="Mute / Unmute Mic (Shortcut: M)">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-          <span>Mic On</span>
-        </button>
-        <button type="button" id="btnVoiceDeafen" class="btn btn-ghost btn-xs hidden" title="Mute incoming voice audio">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
-          <span>Audio On</span>
-        </button>
-        <button type="button" id="btnVoiceLeave" class="btn btn-danger btn-xs hidden">Leave Voice</button>
+  <!-- DISCORD VOICE CHANNEL + LIVE ONLINE MANAGERS BAR -->
+  <section id="roomStatusBar" class="room-status-bar hidden" aria-label="Discord Voice & Online Managers">
+    <div class="room-status-inner">
+      <div class="discord-prompt">
+        <a href="https://discord.gg/aaE8KhtkS" target="_blank" rel="noopener noreferrer" class="btn btn-discord btn-xs">
+          <svg class="ico" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028ZM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z"/></svg>
+          <span>Join Discord Voice Chat</span>
+        </a>
+        <span class="discord-note">All managers are requested to join our Discord Voice Channel for live auction discussion.</span>
       </div>
-      <div id="voiceRoster" class="voice-roster">
-        <span class="muted tiny">Voice Channel idle — click Join Voice to talk live with managers</span>
+      <div class="online-managers-wrap">
+        <span class="online-lbl"><span class="conn-dot"></span>ONLINE (<span id="onlineCount">0</span>)</span>
+        <div id="onlineManagersList" class="online-managers-list"></div>
       </div>
     </div>
-    <div id="voiceAudioPool" class="hidden" aria-hidden="true"></div>
   </section>
 
   <!-- VIEW 0: SIGN UP / SIGN IN GATE -->
@@ -304,6 +296,8 @@
         <div class="stage-meta">
           <span id="setBadge" class="pill-set">Set 1: Marquee Superstars</span>
           <div class="stage-meta-right">
+            <span class="su-pill sold mono">SOLD <strong id="arenaSoldCount">0</strong></span>
+            <span class="su-pill unsold mono">UNSOLD <strong id="arenaUnsoldCount">0</strong></span>
             <span id="queueProgress" class="mono muted tiny">PLAYER 1 / 333</span>
             <span id="pauseBadge" class="pause-pill hidden">PAUSED</span>
           </div>
@@ -375,7 +369,23 @@
 
           <div id="bidTape" class="bid-tape"></div>
 
-          <button id="btnBid" class="btn btn-bid">PLACE BID — ₹2.00 Cr <span class="kbd">SPACE</span></button>
+          <div class="bid-action-row">
+            <button id="btnBid" class="btn btn-bid">PLACE BID — ₹2.00 Cr <span class="kbd">SPACE</span></button>
+            <div class="withdraw-wrap">
+              <button type="button" id="btnWithdraw" class="btn btn-withdraw" title="Withdraw options for this player">Withdraw &#9662;</button>
+              <div id="withdrawMenu" class="withdraw-menu hidden">
+                <button type="button" id="btnWithdrawTemp" class="wmenu-item">
+                  <strong>Withdraw Temporarily</strong>
+                  <span>Pass for now (can bid again unless all withdraw)</span>
+                </button>
+                <button type="button" id="btnWithdrawPerm" class="wmenu-item danger">
+                  <strong>Withdraw from This Player</strong>
+                  <span>Permanently out until the next player</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div id="withdrawnListBar" class="withdrawn-bar hidden"></div>
           <div class="bid-footer-row">
             <p id="bidStatusMsg" class="muted tiny"></p>
             <p id="maxAllowedMsg" class="accent-num tiny mono"></p>
@@ -445,6 +455,49 @@
         </div>
       </div>
     </section>
+  </main>
+
+  <!-- VIEW 3.1: ACCELERATED ROUND NOMINATIONS (UP TO 10 PER MANAGER) -->
+  <main id="viewAccelNominate" class="container hidden">
+    <div class="surface-card xi-header">
+      <div>
+        <span class="card-kicker">ACCELERATED AUCTION SHORTLIST</span>
+        <h2>Nominate Up to 10 Unsold Players</h2>
+        <p class="muted">Every franchise manager may nominate up to <strong>10 unsold players</strong>. The Accelerated Round will be conducted exclusively from the combined nominated shortlist.</p>
+      </div>
+      <div id="hostAccelCtrls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="btnStartAccelNominated" class="btn btn-primary btn-lg">Start Accelerated Round (<span id="accelUniqueTotal">0</span>)</button>
+        <button type="button" id="btnStartAccelAll" class="btn btn-ghost btn-sm">Start with All Unsold</button>
+      </div>
+    </div>
+
+    <div id="accelStatusBar" class="surface-card xi-status-bar"></div>
+
+    <div id="accelPickerWrap" class="surface-card">
+      <div class="xi-builder-top">
+        <div>
+          <h3 id="accelTeamTitle">Select Your Nominations</h3>
+          <p class="muted tiny" id="accelCounters">Nominated: 0 / 10 &middot; Unsold Pool: 0 players</p>
+        </div>
+        <div class="xi-builder-actions">
+          <button type="button" id="btnClearAccel" class="btn btn-ghost btn-sm">Clear</button>
+          <button type="button" id="btnSubmitAccel" class="btn btn-primary btn-sm">Submit Nominations (0/10)</button>
+        </div>
+      </div>
+
+      <div class="accel-filter-row">
+        <input id="accelSearch" type="text" placeholder="Search unsold player or country..." />
+        <select id="accelRoleFilter">
+          <option value="">All Roles</option>
+          <option value="BAT">BAT</option>
+          <option value="WK">WK</option>
+          <option value="AR">AR</option>
+          <option value="BOWL">BOWL</option>
+        </select>
+      </div>
+
+      <div id="accelUnsoldGrid" class="xi-squad-grid"></div>
+    </div>
   </main>
 
   <!-- VIEW 3.2: POST-AUCTION TRADE WINDOW -->
@@ -629,7 +682,9 @@
             <ul>
               <li><strong>333-Player Pool (8 Sets):</strong> All Nov 2026 retentions are unlocked and available. Players inside each set are shuffled randomly every auction.</li>
               <li><strong>Scout Brief &amp; Live Web Stats:</strong> Every player on the block displays a live tier &amp; fair-value Scout Brief. Tap any player anywhere (Register, Latest Buys, Upcoming Set, Squad) to pull their full career stats from the web.</li>
-              <li><strong>Anti-Snipe &amp; Race Protection:</strong> Every valid bid resets the countdown. Simultaneous clicks are validated server-side so you never overpay above the price you saw. Press <kbd>Space</kbd> on desktop to bid.</li>
+              <li><strong>Two-Option Withdraw &amp; Instant Unsold:</strong> Managers can <strong>Withdraw Temporarily</strong> (pass for now, able to jump back in) or <strong>Withdraw Permanently</strong> for the current player. If all managers withdraw (temporarily or permanently) with no bids placed, the player is immediately marked <strong>Unsold</strong>.</li>
+              <li><strong>Accelerated Round Nominations:</strong> Before the Accelerated Round begins, every franchise nominates up to <strong>10 unsold players</strong>; the Accelerated Auction runs from that combined shortlist.</li>
+              <li><strong>Anti-Snipe &amp; Race Protection:</strong> Every valid bid resets the countdown. Press <kbd>Space</kbd> on desktop to bid.</li>
               <li><strong>Account Continuity:</strong> Signed in via Email or Google—rejoin your exact franchise from any device if you exit or refresh.</li>
             </ul>
           </div>
@@ -769,6 +824,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=5.1"></script>
+  <script src="/app.js?v=5.3"></script>
 </body>
 </html>

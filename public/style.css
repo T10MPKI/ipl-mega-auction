@@ -796,76 +796,83 @@ kbd { background: var(--surface); border: 1px solid var(--border-strong); paddin
 
 
 /* ============================================================================
-   v5.1 WEBRTC LIVE VOICE CHAT BAR
+   v5.2 DISCORD VOICE BAR, ONLINE MANAGERS & WITHDRAW BUTTON
    ============================================================================ */
-.voice-bar {
+.room-status-bar {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 7px 24px;
+  padding: 8px 24px;
 }
-.voice-bar-inner {
+.room-status-inner {
   max-width: 1500px;
   margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   flex-wrap: wrap;
 }
-.voice-controls {
+.discord-prompt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.btn-discord {
+  background: #5865F2;
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.btn-discord:hover {
+  background: #4752C4;
+}
+.discord-note {
+  font-size: 12px;
+  color: var(--text-soft);
+  font-weight: 500;
+}
+.online-managers-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.online-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  color: var(--emerald);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.online-managers-list {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
-}
-.voice-controls .btn.is-muted,
-.voice-controls .btn.is-deafened {
-  background: var(--crimson-bg);
-  color: var(--crimson);
-  border-color: rgba(220, 38, 38, 0.28);
-}
-.voice-roster {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex: 1;
   overflow-x: auto;
-  min-width: 0;
   padding: 2px 0;
   -webkit-overflow-scrolling: touch;
 }
-.voice-peer-pill {
+.online-mgr-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 3px 9px;
   border-radius: 99px;
   background: var(--surface2);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   font-size: 11.5px;
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
-  transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
-.voice-peer-pill.speaking {
-  border-color: var(--emerald-bright);
-  background: var(--emerald-bg);
-  box-shadow: 0 0 0 2px var(--emerald-bg);
-}
-.voice-peer-pill.muted {
-  opacity: 0.68;
-}
-.voice-peer-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--emerald-bright);
-}
-.voice-peer-pill.muted .voice-peer-dot {
-  background: var(--crimson);
-}
-.voice-peer-team {
+.online-mgr-team {
   font-size: 9.5px;
   font-weight: 800;
   padding: 1px 5px;
@@ -873,7 +880,150 @@ kbd { background: var(--surface); border: 1px solid var(--border-strong); paddin
   background: var(--primary-bg);
   color: var(--primary);
 }
+
+/* Bid + Withdraw Action Row */
+.bid-action-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: stretch;
+}
+.btn-withdraw {
+  padding: 0 18px;
+  font-size: 13.5px;
+  font-weight: 700;
+  border-radius: 10px;
+  background: var(--surface2);
+  color: var(--crimson);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+}
+.btn-withdraw:hover:not(:disabled) {
+  background: var(--crimson-bg);
+  border-color: var(--crimson);
+}
+.btn-withdraw.withdrawn {
+  background: var(--crimson-bg);
+  color: var(--crimson);
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
 @media (max-width: 768px) {
-  .voice-bar { padding: 6px 12px; }
-  .voice-bar-inner { gap: 8px; }
+  .room-status-bar { padding: 7px 12px; }
+  .discord-note { display: none; }
+  .bid-action-row { grid-template-columns: 1fr 104px; gap: 8px; }
+  .btn-withdraw { padding: 0 10px; font-size: 12.5px; }
+}
+
+
+/* ============================================================================
+   v5.3 SOLD/UNSOLD COUNTER, TWO-OPTION WITHDRAW MENU & ACCELERATED NOMINATIONS
+   ============================================================================ */
+.su-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text-soft);
+}
+.su-pill.sold {
+  background: var(--emerald-bg);
+  border-color: rgba(5, 150, 105, 0.24);
+  color: var(--emerald);
+}
+.su-pill.unsold {
+  background: var(--crimson-bg);
+  border-color: rgba(220, 38, 38, 0.22);
+  color: var(--crimson);
+}
+
+.withdraw-wrap {
+  position: relative;
+  display: flex;
+}
+.withdraw-wrap .btn-withdraw {
+  height: 100%;
+  width: 100%;
+}
+.withdraw-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 248px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: var(--shadow-lg);
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wmenu-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text);
+  font-family: inherit;
+}
+.wmenu-item strong { font-size: 12.5px; font-weight: 700; }
+.wmenu-item span { font-size: 11px; color: var(--muted); }
+.wmenu-item:hover { background: var(--surface2); border-color: var(--border); }
+.wmenu-item.danger strong { color: var(--crimson); }
+.wmenu-item.danger:hover { background: var(--crimson-bg); border-color: rgba(220, 38, 38, 0.25); }
+
+.btn-withdraw.temp-withdrawn {
+  background: var(--gold-bg);
+  color: var(--gold);
+  border-color: rgba(217, 119, 6, 0.35);
+}
+
+.withdrawn-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.w-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text-soft);
+}
+.w-pill.perm {
+  background: var(--crimson-bg);
+  border-color: rgba(220, 38, 38, 0.25);
+  color: var(--crimson);
+}
+.w-pill.temp {
+  background: var(--gold-bg);
+  border-color: rgba(217, 119, 6, 0.28);
+  color: var(--gold);
+}
+
+.accel-filter-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.accel-filter-row input { flex: 1; min-width: 180px; }
+
+@media (max-width: 768px) {
+  .withdraw-menu { right: 0; width: 225px; }
 }
