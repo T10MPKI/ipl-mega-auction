@@ -341,6 +341,15 @@ $('jumpSetSelect').onchange = (e) => {
   }
 };
 
+$('hostTimerSelect')?.addEventListener('change', (e) => {
+  const sec = Number(e.target.value);
+  if (!sec) return;
+  socket.emit('host:setTimer', { timerSec: sec }, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast(`Bid timer updated to ${res.timerSec}s`, 'ok');
+  });
+});
+
 // Place Bid (with Race-Condition ExpectedBid Guard)
 function triggerBid() {
   if (!state || state.status !== 'LIVE' || state.phase !== 'BIDDING') return;
@@ -477,6 +486,8 @@ function renderAll() {
     $('btnPause').textContent = state.status === 'PAUSED' ? 'Resume' : 'Pause';
     $('pauseBadge').classList.toggle('hidden', state.status !== 'PAUSED');
     $('unsoldCount').textContent = state.unsoldCount;
+    const hts = $('hostTimerSelect');
+    if (hts && state.settings?.timerSec) hts.value = String(state.settings.timerSec);
     $('btnUndoAccelLive')?.classList.toggle('hidden', !(isHost && state.hasPreAccelSnapshot));
     renderArena();
   } else if (state.status === 'ACCEL_NOMINATE') {

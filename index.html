@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=5.10" />
+  <link rel="stylesheet" href="/style.css?v=5.11" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -293,6 +293,16 @@
         <button id="btnPause" class="btn btn-ghost btn-xs">Pause</button>
         <button id="btnUndoBid" class="btn btn-ghost btn-xs" title="Undo last bid">Undo Bid</button>
         <button id="btnSkip" class="btn btn-ghost btn-xs">Hammer / Next</button>
+        <select id="hostTimerSelect" class="select-sm" title="Change Bid Timer Mid-Game">
+          <option value="5">5s Timer</option>
+          <option value="8">8s Timer</option>
+          <option value="10">10s Timer</option>
+          <option value="12">12s Timer</option>
+          <option value="15" selected>15s Timer</option>
+          <option value="20">20s Timer</option>
+          <option value="25">25s Timer</option>
+          <option value="30">30s Timer</option>
+        </select>
         <select id="jumpSetSelect" class="select-sm">
           <option value="">Jump to Set...</option>
           <option value="1">Set 1: Marquee</option>
@@ -835,6 +845,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=5.10"></script>
+  <script src="/app.js?v=5.11"></script>
 </body>
 </html>

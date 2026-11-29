@@ -597,6 +597,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
     tempWithdrawnTeams: [],// [teamId] temporarily withdrawn from current player
     accelNominations: {},  // teamId -> [playerId] (max 10 per team)
     accelSubmitted: {},    // teamId -> boolean
+    preAccelSnapshot: null,// saved state before entering Accelerated Round
     ratings: null,
     interval: null,
     botTimeout: null,
@@ -708,6 +709,7 @@ function serializeRoom(room) {
     tempWithdrawnTeams: room.tempWithdrawnTeams || [],
     accelNominations: room.accelNominations || {},
     accelSubmitted: room.accelSubmitted || {},
+    hasPreAccelSnapshot: Boolean(room.preAccelSnapshot),
     unsoldPlayers: room.status === 'ACCEL_NOMINATE' ? room.unsold.map(p => ({
       id: p.id, name: p.name, role: p.role, ovr: p.ovr, basePrice: p.basePrice,
       country: p.country, overseas: p.overseas, set: p.set, form: p.form
@@ -931,6 +933,23 @@ function getShortTeams(room) {
 }
 
 function openAcceleratedNominations(room) {
+  if (!room.preAccelSnapshot && (room.status === 'LIVE' || room.status === 'PAUSED')) {
+    room.preAccelSnapshot = {
+      status: room.status,
+      phase: room.currentPlayer ? 'BIDDING' : 'IDLE',
+      queue: room.queue.slice(),
+      currentIndex: room.currentIndex,
+      currentPlayer: room.currentPlayer,
+      currentBid: room.currentBid,
+      highestBidder: room.highestBidder,
+      bidHistory: room.bidHistory.slice(),
+      timeLeft: room.timeLeft || room.settings.timerSec,
+      unsold: room.unsold.slice(),
+      isAccelerated: room.isAccelerated,
+      withdrawnTeams: (room.withdrawnTeams || []).slice(),
+      tempWithdrawnTeams: (room.tempWithdrawnTeams || []).slice()
+    };
+  }
   if (room.interval) clearInterval(room.interval);
   if (room.botTimeout) clearTimeout(room.botTimeout);
   if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
@@ -1027,6 +1046,78 @@ function pickBestXI(squad) {
     impactSubs.push(p);
   }
   return { xi, impactSubs };
+}
+
+function scoreToGradeGlobal(s) {
+  return s >= 90 ? 'S' :
+    s >= 84 ? 'A+' :
+    s >= 78 ? 'A' :
+    s >= 70 ? 'B+' :
+    s >= 60 ? 'B' :
+    s >= 45 ? 'C' : 'D';
+}
+
+function buildAIExplanation(t, rank, totalTeams, neighborAbove, neighborBelow) {
+  const parts = [];
+  const strongestUnit = [
+    ['batting lineup', t.metrics.batting],
+    ['bowling attack', t.metrics.bowling],
+    ['all-round core', t.metrics.allRound],
+    ['tactical balance', t.metrics.balance]
+  ].sort((a, b) => b[1] - a[1])[0];
+
+  const topStar = t.bestXI && t.bestXI.length ? t.bestXI[0] : null;
+  const starNote = topStar ? ` led by ${topStar.name} (OVR ${topStar.ovr})` : '';
+  const impactNote = t.impactSub ? ` and tactical Impact Player ${t.impactSub.name} (${t.impactSub.role}, OVR ${t.impactSub.ovr})` : '';
+
+  if (rank === 1) {
+    parts.push(`AI crowned ${t.teamId} #1 Overall (${t.overall}/100, Grade ${t.grade}), citing the strongest championship-ready combination of match-day firepower and strategic versatility.`);
+    parts.push(`Their ${strongestUnit[0]} (${strongestUnit[1]}/100)${starNote}${impactNote} gives them a decisive matchup edge${neighborBelow ? ` over #2 ${neighborBelow.teamId}` : ''}.`);
+  } else if (rank <= 3) {
+    parts.push(`AI placed ${t.teamId} in the Top 3 at #${rank} (${t.overall}/100, Grade ${t.grade}) as a prime playoff and title contender.`);
+    parts.push(`Driven by a high-impact ${strongestUnit[0]} (${strongestUnit[1]}/100)${starNote}${impactNote}, they carry strong 2026 form (${t.metrics.formStars}/100)${neighborAbove ? ` and sit just behind #${rank - 1} ${neighborAbove.teamId} on overall matchup balance` : ''}.`);
+  } else if (rank <= Math.max(4, totalTeams - 2)) {
+    parts.push(`AI ranked ${t.teamId} #${rank} overall (${t.overall}/100, Grade ${t.grade}) in the competitive mid-table pack.`);
+    parts.push(`Their biggest asset is their ${strongestUnit[0]} (${strongestUnit[1]}/100)${starNote}${impactNote}, paired with a Playing XII score of ${t.playing12Rating}/100 and Full Squad Depth of ${t.squadDepthRating}/100.`);
+  } else {
+    parts.push(`AI placed ${t.teamId} at #${rank} overall (${t.overall}/100, Grade ${t.grade}), reflecting tighter squad margins compared to the top contenders.`);
+    parts.push(`While their ${strongestUnit[0]} (${strongestUnit[1]}/100)${starNote} offers bright spots, overall matchup depth and balance trailed the teams above them.`);
+  }
+
+  if (!t.meetsMinSquad) {
+    parts.push(`A -12 squad penalty was applied for finishing below the mandatory ${t.minSquadRequired}-player minimum (${t.squadCount}/${t.minSquadRequired} signed).`);
+  } else if (t.metrics.backupCoverage >= 80) {
+    parts.push(`They satisfied the ${t.minSquadRequired}-player minimum (${t.squadCount}/25) with reliable bench and injury cover (${t.metrics.backupCoverage}/100 backup coverage).`);
+  } else {
+    parts.push(`They met the ${t.minSquadRequired}-player rule (${t.squadCount}/25), with bench backup coverage rated at ${t.metrics.backupCoverage}/100.`);
+  }
+
+  if (rank > 1 && t.gaps && t.gaps.length && !t.gaps[0].startsWith('Zero')) {
+    parts.push(`Primary factor keeping them from climbing higher: ${t.gaps[0]}.`);
+  } else if (rank === 1) {
+    parts.push(`Across Playing XII strength (${t.playing12Rating}/100) and squad value efficiency (${t.metrics.value}/100), AI projects ${t.teamId} as the benchmark roster of this auction.`);
+  } else {
+    parts.push(`Zero major structural weaknesses were flagged in their final match sheet.`);
+  }
+
+  return parts.join(' ');
+}
+
+function recalculateReorderedScores(list) {
+  // Start from original AI overall scores and ensure strict/monotonic consistency with the current order
+  const baseScores = list.map(t => t.origOverall ?? t.overall);
+  const sortedDesc = [...baseScores].sort((a, b) => b - a);
+  list.forEach((t, i) => {
+    t.rank = i + 1;
+    t.aiRank = i + 1;
+    // Blend the slot's natural score tier with the team's own score so numbers stay realistic & strictly ordered
+    const slotScore = sortedDesc[i];
+    t.overall = slotScore;
+    t.grade = scoreToGradeGlobal(t.overall);
+  });
+  list.forEach((t, i) => {
+    t.aiExplanation = buildAIExplanation(t, i + 1, list.length, list[i - 1] || null, list[i + 1] || null);
+  });
 }
 
 function calculateTeamRatings(room) {
@@ -1222,7 +1313,16 @@ function calculateTeamRatings(room) {
   [...scored].sort((a, b) => b.playing12Rating - a.playing12Rating).forEach((t, i) => { t.playing12Rank = i + 1; });
   [...scored].sort((a, b) => b.squadDepthRating - a.squadDepthRating).forEach((t, i) => { t.squadRank = i + 1; });
   scored.sort((a, b) => b.overall - a.overall);
-  scored.forEach((t, i) => { t.rank = i + 1; });
+  scored.forEach((t, i) => {
+    t.rank = i + 1;
+    t.aiRank = i + 1;
+    t.origAiRank = i + 1;
+    t.origOverall = t.overall;
+    t.origGrade = t.grade;
+  });
+  scored.forEach((t, i) => {
+    t.aiExplanation = buildAIExplanation(t, i + 1, scored.length, scored[i - 1] || null, scored[i + 1] || null);
+  });
 
   const allSold = room.soldHistory;
   const mostExpensive = allSold.length ? [...allSold].sort((a, b) => b.soldPrice - a.soldPrice)[0] : null;
@@ -1233,6 +1333,7 @@ function calculateTeamRatings(room) {
   const bestBenchTeam = scored.length ? [...scored].sort((a, b) => b.squadDepthRating - a.squadDepthRating)[0] : null;
 
   return {
+    hostReordered: false,
     rankings: scored,
     awards: {
       champion: scored[0] || null,
@@ -1717,6 +1818,22 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
+  socket.on('host:setTimer', ({ timerSec } = {}, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId) {
+      return cb?.({ ok: false, error: 'Host only' });
+    }
+    const sec = Math.min(60, Math.max(5, Math.round(Number(timerSec) || 15)));
+    room.settings.timerSec = sec;
+    if (room.phase === 'BIDDING' && room.timeLeft > sec) {
+      room.timeLeft = sec;
+      io.to(room.code).emit('auction:tick', { timeLeft: room.timeLeft });
+    }
+    pushSystemMsg(room, `Host updated bid timer to ${sec}s.`);
+    broadcastRoom(room);
+    cb?.({ ok: true, timerSec: sec });
+  });
+
   socket.on('host:skip', () => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.hostSessionId !== currentSessionId || !room.currentPlayer || room.phase !== 'BIDDING') return;
@@ -1795,6 +1912,86 @@ io.on('connection', (socket) => {
     startTimer(room);
     loadNextPlayer(room);
     cb?.({ ok: true, count: room.queue.length });
+  });
+
+  socket.on('host:undoAccelerated', (_, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId) {
+      return cb?.({ ok: false, error: 'Host only' });
+    }
+    const snap = room.preAccelSnapshot;
+    if (!snap) {
+      return cb?.({ ok: false, error: 'No previous auction state available to restore.' });
+    }
+    if (room.interval) clearInterval(room.interval);
+    if (room.botTimeout) clearTimeout(room.botTimeout);
+    if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
+
+    room.status = snap.status === 'PAUSED' ? 'PAUSED' : 'LIVE';
+    room.phase = snap.currentPlayer ? 'BIDDING' : 'IDLE';
+    room.queue = snap.queue.slice();
+    room.currentIndex = snap.currentIndex;
+    room.currentPlayer = snap.currentPlayer;
+    room.currentBid = snap.currentBid;
+    room.highestBidder = snap.highestBidder;
+    room.bidHistory = snap.bidHistory.slice();
+    room.timeLeft = snap.timeLeft || room.settings.timerSec;
+    room.unsold = snap.unsold.slice();
+    room.isAccelerated = snap.isAccelerated;
+    room.withdrawnTeams = snap.withdrawnTeams.slice();
+    room.tempWithdrawnTeams = snap.tempWithdrawnTeams.slice();
+    room.accelNominations = {};
+    room.accelSubmitted = {};
+    room.preAccelSnapshot = null;
+
+    pushSystemMsg(room, `Host cancelled Accelerated Round and restored the auction to ${room.currentPlayer ? room.currentPlayer.name : 'the previous state'}.`);
+    startTimer(room);
+    if (!room.currentPlayer && room.status === 'LIVE') {
+      loadNextPlayer(room);
+    } else {
+      broadcastRoom(room);
+      if (room.status === 'LIVE') scheduleBotBid(room);
+    }
+    cb?.({ ok: true });
+  });
+
+  socket.on('host:reorderRankings', ({ teamId, direction, reset } = {}, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId || room.status !== 'ENDED' || !room.ratings) {
+      return cb?.({ ok: false, error: 'Only the Host can adjust final rankings after the auction ends.' });
+    }
+    const list = room.ratings.rankings;
+    if (reset) {
+      list.sort((a, b) => (a.origAiRank || a.rank) - (b.origAiRank || b.rank));
+      list.forEach((t, i) => {
+        t.rank = i + 1;
+        t.aiRank = i + 1;
+        t.overall = t.origOverall ?? t.overall;
+        t.grade = t.origGrade ?? t.grade;
+      });
+      list.forEach((t, i) => {
+        t.aiExplanation = buildAIExplanation(t, i + 1, list.length, list[i - 1] || null, list[i + 1] || null);
+      });
+      room.ratings.hostReordered = false;
+      if (room.ratings.awards) room.ratings.awards.champion = list[0] || null;
+      broadcastRoom(room);
+      return cb?.({ ok: true });
+    }
+
+    const idx = list.findIndex(t => t.teamId === teamId);
+    if (idx === -1) return cb?.({ ok: false, error: 'Team not found.' });
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= list.length) {
+      return cb?.({ ok: false, error: 'Cannot move team further in that direction.' });
+    }
+
+    const [moved] = list.splice(idx, 1);
+    list.splice(targetIdx, 0, moved);
+    recalculateReorderedScores(list);
+    room.ratings.hostReordered = list.some((t, i) => (t.origAiRank || i + 1) !== i + 1);
+    if (room.ratings.awards) room.ratings.awards.champion = list[0] || null;
+    broadcastRoom(room);
+    cb?.({ ok: true });
   });
 
   socket.on('host:finish', (_, cb) => {
