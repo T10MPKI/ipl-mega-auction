@@ -598,6 +598,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
     accelNominations: {},  // teamId -> [playerId] (max 10 per team)
     accelSubmitted: {},    // teamId -> boolean
     preAccelSnapshot: null,// saved state before entering Accelerated Round
+    isDemoMode: false,
     ratings: null,
     interval: null,
     botTimeout: null,
@@ -710,6 +711,7 @@ function serializeRoom(room) {
     accelNominations: room.accelNominations || {},
     accelSubmitted: room.accelSubmitted || {},
     hasPreAccelSnapshot: Boolean(room.preAccelSnapshot),
+    isDemoMode: Boolean(room.isDemoMode),
     unsoldPlayers: room.status === 'ACCEL_NOMINATE' ? room.unsold.map(p => ({
       id: p.id, name: p.name, role: p.role, ovr: p.ovr, basePrice: p.basePrice,
       country: p.country, overseas: p.overseas, set: p.set, form: p.form
@@ -1715,6 +1717,133 @@ io.on('connection', (socket) => {
     pushSystemMsg(room, `🚀 IPL Mega Auction LIVE! (${room.queue.length} players in pool)`);
     startTimer(room);
     loadNextPlayer(room);
+    cb?.({ ok: true });
+  });
+
+  socket.on('host:previewPostAuction', (_, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId) return cb?.({ ok: false, error: 'Host only' });
+    if (room.status !== 'LOBBY') return cb?.({ ok: false, error: 'Preview mode can only be launched from the Lobby.' });
+
+    const part = room.participants[currentSessionId];
+    // Auto-assign a franchise to the Host if they haven't claimed one yet
+    if (part && !part.teamId) {
+      const openTeam = Object.values(room.teams).find(t => !t.ownerSessionId);
+      if (openTeam) {
+        openTeam.ownerSessionId = currentSessionId;
+        openTeam.ownerName = part.name || 'Host';
+        openTeam.online = true;
+        openTeam.isBot = false;
+        part.teamId = openTeam.id;
+      }
+    }
+
+    const teamList = Object.values(room.teams);
+    teamList.forEach(t => {
+      if (!t.ownerSessionId) {
+        t.isBot = true;
+        t.ownerName = 'AI Bot';
+        t.online = true;
+      }
+      t.squad = [];
+      t.purseLakhs = t.startingPurseLakhs;
+      t.selectedXI = [];
+      t.selectedImpactSubs = [];
+      t.xiLocked = false;
+    });
+
+    // Build balanced 18-player demo squads from the 333-player pool
+    const pool = shuffleArray(PLAYERS);
+    const usedIds = new Set();
+    const minReq = Math.max(18, room.settings.minSquad || 18);
+    room.soldHistory = [];
+
+    const draftPlayer = (team, predicate) => {
+      const ovCount = team.squad.filter(p => p.overseas).length;
+      const idx = pool.findIndex(p => {
+        if (usedIds.has(p.id)) return false;
+        if (p.overseas && ovCount >= room.settings.maxOverseas) return false;
+        return predicate(p);
+      });
+      if (idx === -1) return false;
+      const p = pool[idx];
+      usedIds.add(p.id);
+      const slotsLeft = Math.max(0, minReq - team.squad.length - 1);
+      const maxSafe = Math.max(30, team.purseLakhs - slotsLeft * MIN_BASE_PRICE_LAKHS - 500);
+      let price = p.basePrice || 30;
+      if (p.ovr >= 92) price = Math.min(maxSafe, 1100 + (p.id % 5) * 100);
+      else if (p.ovr >= 88) price = Math.min(maxSafe, 600 + (p.id % 5) * 80);
+      else if (p.ovr >= 84) price = Math.min(maxSafe, 300 + (p.id % 4) * 50);
+      else price = Math.min(maxSafe, Math.max(30, 80 + (p.id % 4) * 25));
+      price = Math.max(30, Math.min(price, team.purseLakhs - slotsLeft * MIN_BASE_PRICE_LAKHS));
+      team.purseLakhs -= price;
+      const bought = { ...p, soldPrice: price, soldTo: team.id };
+      team.squad.push(bought);
+      room.soldHistory.push(bought);
+      return true;
+    };
+
+    // Draft core roles in snake rounds so every franchise gets a balanced 18-player roster
+    const roleRounds = [
+      'WK', 'BAT', 'BOWL', 'AR', 'BAT', 'BOWL',
+      'WK', 'AR', 'BOWL', 'BAT', 'BOWL', 'AR',
+      'BAT', 'BOWL', 'AR', 'BAT', 'BOWL', 'ANY'
+    ];
+    roleRounds.forEach((role, rIdx) => {
+      const order = rIdx % 2 === 0 ? teamList : [...teamList].reverse();
+      order.forEach(t => {
+        if (t.squad.length >= minReq) return;
+        const ok = role === 'ANY'
+          ? draftPlayer(t, () => true)
+          : draftPlayer(t, p => p.role === role);
+        if (!ok) draftPlayer(t, () => true);
+      });
+    });
+
+    room.isDemoMode = true;
+    room.trades = [];
+    room.ratings = null;
+    room.status = 'TRADE_WINDOW';
+    room.phase = 'IDLE';
+    pushSystemMsg(room, 'Demo Preview launched! All 10 franchises have sample 18-player squads — test the Trade Window, Match Sheet (11 + 4 Impact), and AI Rankings.');
+    broadcastRoom(room);
+    cb?.({ ok: true });
+  });
+
+  socket.on('host:exitDemoToLobby', (_, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId) return cb?.({ ok: false, error: 'Host only' });
+    if (!room.isDemoMode) return cb?.({ ok: false, error: 'Not in Demo Preview mode.' });
+
+    if (room.interval) clearInterval(room.interval);
+    if (room.botTimeout) clearTimeout(room.botTimeout);
+    if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
+
+    Object.values(room.teams).forEach(t => {
+      if (t.isBot) {
+        t.isBot = false;
+        t.ownerName = null;
+        t.online = false;
+      }
+      t.squad = [];
+      t.purseLakhs = t.startingPurseLakhs;
+      t.selectedXI = [];
+      t.selectedImpactSubs = [];
+      t.xiLocked = false;
+    });
+
+    room.isDemoMode = false;
+    room.status = 'LOBBY';
+    room.phase = 'IDLE';
+    room.queue = [];
+    room.currentIndex = -1;
+    room.currentPlayer = null;
+    room.soldHistory = [];
+    room.unsold = [];
+    room.trades = [];
+    room.ratings = null;
+    pushSystemMsg(room, 'Exited Demo Preview — room reset to a fresh Lobby.');
+    broadcastRoom(room);
     cb?.({ ok: true });
   });
 

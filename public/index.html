@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=5.7" />
+  <link rel="stylesheet" href="/style.css?v=5.12" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -242,7 +242,8 @@
       </div>
       <div class="lobby-actions">
         <button class="btn btn-outline" onclick="openRulesModal()">Review Rules</button>
-        <div id="hostLobbyControls" class="hidden">
+        <div id="hostLobbyControls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btnPreviewDemo" class="btn btn-outline btn-lg" title="Simulate a completed auction to preview Trade Window, Match Sheet &amp; AI Rankings">Preview Trade &amp; Ratings</button>
           <button id="btnStartAuction" class="btn btn-primary btn-lg">Start Live Auction</button>
         </div>
       </div>
@@ -293,6 +294,16 @@
         <button id="btnPause" class="btn btn-ghost btn-xs">Pause</button>
         <button id="btnUndoBid" class="btn btn-ghost btn-xs" title="Undo last bid">Undo Bid</button>
         <button id="btnSkip" class="btn btn-ghost btn-xs">Hammer / Next</button>
+        <select id="hostTimerSelect" class="select-sm" title="Change Bid Timer Mid-Game">
+          <option value="5">5s Timer</option>
+          <option value="8">8s Timer</option>
+          <option value="10">10s Timer</option>
+          <option value="12">12s Timer</option>
+          <option value="15" selected>15s Timer</option>
+          <option value="20">20s Timer</option>
+          <option value="25">25s Timer</option>
+          <option value="30">30s Timer</option>
+        </select>
         <select id="jumpSetSelect" class="select-sm">
           <option value="">Jump to Set...</option>
           <option value="1">Set 1: Marquee</option>
@@ -305,6 +316,7 @@
           <option value="8">Set 8: Uncapped/Assoc</option>
         </select>
         <button id="btnAccel" class="btn btn-ghost btn-xs">Accelerated (<span id="unsoldCount">0</span>)</button>
+        <button id="btnUndoAccelLive" class="btn btn-outline btn-xs hidden" title="Return to the exact player before Accelerated Round">Return Before Accel</button>
         <button id="btnFinish" class="btn btn-danger btn-xs">Finish &amp; Trade</button>
         </div>
       </div>
@@ -479,7 +491,8 @@
         <h2>Nominate Up to 10 Unsold Players</h2>
         <p class="muted">Every franchise manager may nominate up to <strong>10 unsold players</strong>. The Accelerated Round will be conducted exclusively from the combined nominated shortlist.</p>
       </div>
-      <div id="hostAccelCtrls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div id="hostAccelCtrls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" id="btnUndoAccel" class="btn btn-outline btn-sm">Return to Previous Auction</button>
         <button type="button" id="btnStartAccelNominated" class="btn btn-primary btn-lg">Start Accelerated Round (<span id="accelUniqueTotal">0</span>)</button>
         <button type="button" id="btnStartAccelAll" class="btn btn-ghost btn-sm">Start with All Unsold</button>
       </div>
@@ -522,7 +535,8 @@
         <h2>Post-Auction Trade Window</h2>
         <p class="muted">Swap players (Player-for-Player), buy players with remaining purse (All-Cash), or combine Player + Cash before Match Sheet selection. All trades enforce Min 18 / Max 25 squad &amp; Max 8 Overseas.</p>
       </div>
-      <div id="hostTradeCtrls" class="hidden">
+      <div id="hostTradeCtrls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="btn btn-outline btn-sm btn-exit-demo hidden">Exit Demo &rarr; Lobby</button>
         <button id="btnCloseTrades" class="btn btn-primary btn-lg">Close Trade Window &rarr; Match Sheet</button>
       </div>
     </div>
@@ -584,7 +598,8 @@
         <h2>Select Starting XI (11) + 4 Impact Players</h2>
         <p class="muted">Pick your <strong>11 Starters</strong> (Max 4 Overseas) and name <strong>4 Impact Players</strong> from your bench. If 4 Overseas start in your XI, all 4 Impact Players must be Indian.</p>
       </div>
-      <div id="hostXICtrls" class="hidden">
+      <div id="hostXICtrls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="btn btn-outline btn-sm btn-exit-demo hidden">Exit Demo &rarr; Lobby</button>
         <button id="btnForceRatings" class="btn btn-primary">Finalize &amp; Rate All Teams</button>
       </div>
     </div>
@@ -614,25 +629,21 @@
     </div>
   </main>
 
-  <!-- VIEW 4: POST-AUCTION DUAL RATINGS DASHBOARD -->
+  <!-- VIEW 4: POST-AUCTION AI RANKINGS DASHBOARD -->
   <main id="viewRatings" class="container hidden">
     <div class="surface-card ratings-hero">
       <div>
-        <span class="card-kicker">POST-AUCTION ANALYTICS REPORT</span>
-        <h2>Dual Franchise Ratings — Playing XII &amp; Full Squad</h2>
-        <p class="muted">Two independent evaluations per franchise: <strong>Rating 1: Playing XII (11 + Impact)</strong> and <strong>Rating 2: Full Squad (Min 18 Players &amp; Backups)</strong>.</p>
+        <span class="card-kicker">OFFICIAL AI POST-AUCTION REPORT</span>
+        <h2>AI Franchise Power Rankings</h2>
+        <p class="muted">Final AI-evaluated standings combining Playing XII strength, 2026 form, tactical Impact balance, and full 18–25 squad depth.</p>
       </div>
       <div class="rating-actions">
+        <button type="button" class="btn btn-outline btn-exit-demo hidden">Exit Demo &rarr; Lobby</button>
+        <button type="button" id="btnResetAIRankings" class="btn btn-outline hidden">Reset to AI Order</button>
         <button class="btn btn-outline" onclick="openRulesModal()">Scoring Formula</button>
         <button id="btnCopyReport" class="btn btn-primary">Copy Standings</button>
         <button id="btnDownloadReport" class="btn btn-ghost">Export JSON</button>
       </div>
-    </div>
-
-    <div class="rating-sort-bar">
-      <button type="button" class="rsort-btn active" data-rsort="playing12">Rating 1: Playing XII</button>
-      <button type="button" class="rsort-btn" data-rsort="squad">Rating 2: Full Squad</button>
-      <button type="button" class="rsort-btn" data-rsort="combined">Combined Power Ranking</button>
     </div>
 
     <div id="awardsGrid" class="awards-grid"></div>
@@ -838,6 +849,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=5.7"></script>
+  <script src="/app.js?v=5.12"></script>
 </body>
 </html>

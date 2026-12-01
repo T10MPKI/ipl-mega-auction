@@ -11,7 +11,7 @@ let xiPickMode = 'xi';
 
 let state = null;
 let activeStatsTab = 'ipl';
-let activeRatingSort = 'playing12';
+let activeRatingSort = 'combined';
 let activeMobileView = 'stage';
 let lastSeenChatCount = 0;
 let soundEnabled = true;
@@ -302,6 +302,26 @@ $('btnStartAuction').onclick = () => {
     if (!res?.ok && res?.error) showToast(res.error, 'err');
   });
 };
+
+$('btnPreviewDemo')?.addEventListener('click', () => {
+  if (!confirm('Launch Post-Auction Preview Mode? This creates sample 18-player squads so you can test the Trade Window, Match Sheet (11 + 4), and AI Rankings, then return to a fresh Lobby.')) return;
+  socket.emit('host:previewPostAuction', {}, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast('Demo Preview active! Test Trades, Match Sheet & AI Rankings.', 'ok');
+  });
+});
+
+document.querySelectorAll('.btn-exit-demo').forEach(btn => {
+  btn.onclick = () => {
+    if (!confirm('Exit Demo Preview and reset the room back to a clean Lobby?')) return;
+    socket.emit('host:exitDemoToLobby', {}, (res) => {
+      if (!res?.ok && res?.error) return showToast(res.error, 'err');
+      pickedXIIds.clear();
+      pickedImpactIds.clear();
+      showToast('Returned to fresh Lobby!', 'ok');
+    });
+  };
+});
 $('btnPause').onclick = () => socket.emit('host:togglePause');
 $('btnUndoBid').onclick = () => {
   socket.emit('host:undoBid', {}, (res) => {
@@ -310,10 +330,21 @@ $('btnUndoBid').onclick = () => {
 };
 $('btnSkip').onclick = () => socket.emit('host:skip');
 $('btnAccel').onclick = () => {
+  if (!confirm('Move to the Accelerated Round nomination screen? (You can return to this exact moment anytime using "Return to Previous Auction".)')) return;
   socket.emit('host:accelerated', {}, (res) => {
     if (!res?.ok && res?.error) showToast(res.error, 'err');
   });
 };
+
+function triggerUndoAccelerated() {
+  if (!confirm('Return to the exact auction state before Accelerated Round was clicked?')) return;
+  socket.emit('host:undoAccelerated', {}, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast('Returned to the previous auction state!', 'ok');
+  });
+}
+$('btnUndoAccel')?.addEventListener('click', triggerUndoAccelerated);
+$('btnUndoAccelLive')?.addEventListener('click', triggerUndoAccelerated);
 $('btnFinish').onclick = () => {
   if (confirm('Finish the auction and move to Playing XII selection? (All teams must have at least 18 players.)')) {
     socket.emit('host:finish', {}, (res) => {
@@ -329,6 +360,15 @@ $('jumpSetSelect').onchange = (e) => {
     e.target.value = '';
   }
 };
+
+$('hostTimerSelect')?.addEventListener('change', (e) => {
+  const sec = Number(e.target.value);
+  if (!sec) return;
+  socket.emit('host:setTimer', { timerSec: sec }, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast(`Bid timer updated to ${res.timerSec}s`, 'ok');
+  });
+});
 
 // Place Bid (with Race-Condition ExpectedBid Guard)
 function triggerBid() {
@@ -397,15 +437,7 @@ document.querySelectorAll('.mnav-btn').forEach(btn => {
   btn.onclick = () => setMobileView(btn.dataset.mview);
 });
 
-// Rating Leaderboard Switcher (Playing XII vs Full Squad vs Combined)
-document.querySelectorAll('.rsort-btn').forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll('.rsort-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    activeRatingSort = btn.dataset.rsort;
-    renderRatings();
-  };
-});
+
 
 // Stats Tabs
 document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -474,9 +506,13 @@ function renderAll() {
     $('btnPause').textContent = state.status === 'PAUSED' ? 'Resume' : 'Pause';
     $('pauseBadge').classList.toggle('hidden', state.status !== 'PAUSED');
     $('unsoldCount').textContent = state.unsoldCount;
+    const hts = $('hostTimerSelect');
+    if (hts && state.settings?.timerSec) hts.value = String(state.settings.timerSec);
+    $('btnUndoAccelLive')?.classList.toggle('hidden', !(isHost && state.hasPreAccelSnapshot));
     renderArena();
   } else if (state.status === 'ACCEL_NOMINATE') {
     $('hostAccelCtrls').classList.toggle('hidden', !isHost);
+    $('btnUndoAccel')?.classList.toggle('hidden', !state.hasPreAccelSnapshot);
     renderAccelNominate();
   } else if (state.status === 'TRADE_WINDOW') {
     $('hostTradeCtrls').classList.toggle('hidden', !isHost);
@@ -487,6 +523,9 @@ function renderAll() {
   } else if (state.status === 'ENDED') {
     renderRatings();
   }
+  document.querySelectorAll('.btn-exit-demo').forEach(btn => {
+    btn.classList.toggle('hidden', !(isHost && state.isDemoMode));
+  });
   renderOnlineManagers();
 }
 
@@ -806,32 +845,42 @@ function renderRatings() {
     <div class="award-card"><div class="muted tiny">MOST EXPENSIVE BUY</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} — ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
   `;
 
+  const isHost = state.hostSessionId === SESSION_ID;
+  $('btnResetAIRankings')?.classList.toggle('hidden', !(isHost && r.hostReordered));
+
+  // Single unified AI Power Rankings view
   const list = [...r.rankings];
-  if (activeRatingSort === 'playing12') list.sort((a, b) => b.playing12Rating - a.playing12Rating);
-  else if (activeRatingSort === 'squad') list.sort((a, b) => b.squadDepthRating - a.squadDepthRating);
-  else list.sort((a, b) => b.overall - a.overall);
 
   $('rankingsList').innerHTML = list.map((t, idx) => {
     const bc = t.backupChecklist || {};
     const displayRank = idx + 1;
     const minReq = t.minSquadRequired || 18;
+    const reorderBtns = isHost ? `
+      <span class="host-reorder-ctrls">
+        <button type="button" class="btn btn-ghost btn-xs" onclick="hostMoveRank('${t.teamId}', 'up')" ${idx === 0 ? 'disabled' : ''} title="Move team up">&uarr;</button>
+        <button type="button" class="btn btn-ghost btn-xs" onclick="hostMoveRank('${t.teamId}', 'down')" ${idx === list.length - 1 ? 'disabled' : ''} title="Move team down">&darr;</button>
+      </span>
+    ` : '';
     return `
     <div class="rank-card ${displayRank === 1 ? 'champ' : ''}">
       <div class="rank-head">
         <div>
-          <h3>#${displayRank} ${escapeHtml(t.teamName)} (${t.teamId})</h3>
+          <div class="rank-title-row">
+            <h3>#${displayRank} ${escapeHtml(t.teamName)} (${t.teamId})</h3>
+            ${reorderBtns}
+          </div>
           <p class="muted">${escapeHtml(t.ownerName)} • ${t.squadCount}/25 Players (BAT ${t.roleSplit.BAT} | WK ${t.roleSplit.WK} | AR ${t.roleSplit.AR} | BOWL ${t.roleSplit.BOWL}) • OS ${t.overseasCount}/8 • Spent ${fmtLakhs(t.spentLakhs)}</p>
         </div>
         <div class="dual-rating-boxes">
-          <div class="rating-box ${activeRatingSort === 'playing12' ? 'primary' : ''}">
-            <span class="rbox-lbl">PLAYING XII RATING</span>
-            <div class="rbox-val"><strong class="mono">${t.playing12Rating}/100</strong> <span class="rbox-grade">${t.playing12Grade}</span></div>
-            <small class="tiny muted">Rank #${t.playing12Rank}</small>
+          <div class="rating-box primary">
+            <span class="rbox-lbl">AI POWER RATING</span>
+            <div class="rbox-val"><strong class="mono">${t.overall}/100</strong> <span class="rbox-grade">${t.grade}</span></div>
+            <small class="tiny muted">AI Rank #${displayRank}</small>
           </div>
-          <div class="rating-box ${activeRatingSort === 'squad' ? 'primary' : ''}">
-            <span class="rbox-lbl">FULL SQUAD RATING</span>
-            <div class="rbox-val"><strong class="mono">${t.squadDepthRating}/100</strong> <span class="rbox-grade">${t.squadGrade}</span></div>
-            <small class="tiny muted">Rank #${t.squadRank}</small>
+          <div class="rating-box">
+            <span class="rbox-lbl">XII &middot; SQUAD DEPTH</span>
+            <div class="rbox-val"><strong class="mono" style="font-size:13.5px;">${t.playing12Rating} &middot; ${t.squadDepthRating}</strong></div>
+            <small class="tiny muted">XII ${t.playing12Grade} &middot; Squad ${t.squadGrade}</small>
           </div>
         </div>
       </div>
@@ -865,6 +914,15 @@ function renderRatings() {
 
       <p class="tiny text-success" style="margin-top:8px;"><strong>Strengths:</strong> ${t.strengths.map(escapeHtml).join(' • ')}</p>
       <p class="tiny text-danger" style="margin-top:4px;"><strong>Gaps:</strong> ${t.gaps.map(escapeHtml).join(' • ')}</p>
+
+      ${t.aiExplanation ? `
+        <div class="ai-verdict-box">
+          <div class="ai-verdict-head">
+            <span class="ai-verdict-title">AI Official Verdict &middot; Ranked #${displayRank} (${t.overall}/100 &middot; Grade ${t.grade})</span>
+          </div>
+          <p class="ai-verdict-text">${escapeHtml(t.aiExplanation)}</p>
+        </div>
+      ` : ''}
 
       <div style="margin-top:12px;"><strong class="tiny muted">STARTING XI (${t.bestXI.length}) + ⚡ IMPACT PLAYERS (${(t.impactSubs || []).length}):</strong></div>
       <div class="xi-grid">
@@ -1657,4 +1715,19 @@ $('btnMobileStatsToggle')?.addEventListener('click', () => {
   if (!panel) return;
   const open = panel.classList.toggle('mobile-open');
   if ($('mobileStatsChevron')) $('mobileStatsChevron').innerHTML = open ? '&#9652;' : '&#9662;';
+});
+
+
+// Host Final Rankings Reorder & Reset (v5.8)
+window.hostMoveRank = (teamId, direction) => {
+  socket.emit('host:reorderRankings', { teamId, direction }, (res) => {
+    if (!res?.ok && res?.error) showToast(res.error, 'err');
+  });
+};
+
+$('btnResetAIRankings')?.addEventListener('click', () => {
+  socket.emit('host:reorderRankings', { reset: true }, (res) => {
+    if (!res?.ok && res?.error) showToast(res.error, 'err');
+    else showToast('Leaderboard reset to official AI rankings.', 'ok');
+  });
 });
