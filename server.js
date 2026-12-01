@@ -1382,7 +1382,7 @@ function finalizeRatings(room) {
   room.currentPlayer = null;
   room.ratingsPublished = false;
   room.ratings = calculateTeamRatings(room);
-  pushSystemMsg(room, 'All Playing XIs locked! AI has generated the final standings — awaiting Host to publish the official leaderboard.');
+  pushSystemMsg(room, 'All Playing XIs locked! AI is evaluating squads, batting orders, and bowling phases to decide the final rankings...');
   broadcastRoom(room);
 }
 

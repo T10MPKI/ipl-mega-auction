@@ -488,7 +488,15 @@ function renderAll() {
   $('viewLanding').classList.add('hidden');
   $('viewLobby').classList.toggle('hidden', state.status !== 'LOBBY');
   const inArena = (state.status === 'LIVE' || state.status === 'PAUSED');
+  const wasInArena = document.body.classList.contains('in-live-arena');
   document.body.classList.toggle('in-live-arena', inArena);
+  if (inArena && !wasInArena) {
+    activeMobileView = 'stage';
+    document.querySelectorAll('.mnav-btn').forEach(b => b.classList.toggle('active', b.dataset.mview === 'stage'));
+  }
+  if (!inArena) {
+    $('withdrawMenu')?.classList.add('hidden');
+  }
   $('viewArena').classList.toggle('hidden', !inArena);
   $('viewArena').setAttribute('data-mview', activeMobileView);
   $('mobileBottomNav')?.classList.toggle('hidden', !inArena);

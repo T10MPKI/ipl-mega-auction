@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=5.13" />
+  <link rel="stylesheet" href="/style.css?v=5.14" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -647,11 +647,12 @@
 
   <!-- VIEW 4: POST-AUCTION AI RANKINGS DASHBOARD -->
   <main id="viewRatings" class="container hidden">
-    <!-- Non-Host Waiting Screen until Host Publishes -->
+    <!-- Non-Host Waiting Screen while AI evaluates -->
     <div id="ratingsWaitCard" class="surface-card ratings-wait-card hidden">
+      <div class="ai-thinking-spinner" aria-hidden="true"></div>
       <span class="card-kicker">AI EVALUATION IN PROGRESS</span>
-      <h2>Finalizing Official AI Standings</h2>
-      <p class="muted" style="max-width:520px;margin:8px auto 0;">All Playing XIs and tactical orders are locked in. The final AI Franchise Power Rankings will appear here as soon as the Host publishes the leaderboard.</p>
+      <h2>AI is Deciding the Final Rankings...</h2>
+      <p class="muted" style="max-width:520px;margin:8px auto 0;">Please wait while the AI analyzes every franchise's Playing XII, batting order, Powerplay/Middle/Death bowling phases, 2026 form, and bench depth. Standings will appear automatically.</p>
     </div>
 
     <!-- Host-Only Private Review Banner before Publishing -->
@@ -883,6 +884,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=5.13"></script>
+  <script src="/app.js?v=5.14"></script>
 </body>
 </html>
