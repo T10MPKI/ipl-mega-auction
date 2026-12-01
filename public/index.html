@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=5.12" />
+  <link rel="stylesheet" href="/style.css?v=5.13" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -618,12 +618,28 @@
         </div>
       </div>
 
-      <div class="xi-mode-bar">
+      <div class="xi-mode-bar xi-mode-bar-3">
         <button type="button" id="modePickXI" class="xi-mode-btn active">1. Starting XI (11)</button>
         <button type="button" id="modePickImpact" class="xi-mode-btn">2. Impact Players (4)</button>
+        <button type="button" id="modeOrderPlan" class="xi-mode-btn">3. Batting &amp; Bowling Order</button>
       </div>
 
       <div id="xiSquadGrid" class="xi-squad-grid"></div>
+
+      <div id="xiOrderPanel" class="xi-order-panel hidden">
+        <div class="xi-order-grid">
+          <div class="xi-order-col">
+            <h4 class="xi-order-title">Batting Order (#1 Openers &rarr; #11)</h4>
+            <p class="muted tiny" style="margin-bottom:8px;">Use &uarr; / &darr; to set Openers (#1–#2), One-Down (#3), Middle (#4–#5), Finishers (#6–#7), and Lower Order (#8–#11).</p>
+            <div id="xiBattingOrderList" class="xi-order-list"></div>
+          </div>
+          <div class="xi-order-col">
+            <h4 class="xi-order-title">Bowling Order (Powerplay &middot; Middle &middot; Death)</h4>
+            <p class="muted tiny" style="margin-bottom:8px;">Toggle which phases each bowler/all-rounder will bowl: <strong>PP</strong> (1–6), <strong>MID</strong> (7–15), <strong>DEATH</strong> (16–20).</p>
+            <div id="xiBowlingOrderList" class="xi-order-list"></div>
+          </div>
+        </div>
+      </div>
 
       <button type="button" id="btnLockXI" class="btn btn-bid" style="margin-top:16px;">Lock In 11 Starters + 4 Impact Players</button>
     </div>
@@ -631,23 +647,41 @@
 
   <!-- VIEW 4: POST-AUCTION AI RANKINGS DASHBOARD -->
   <main id="viewRatings" class="container hidden">
-    <div class="surface-card ratings-hero">
-      <div>
-        <span class="card-kicker">OFFICIAL AI POST-AUCTION REPORT</span>
-        <h2>AI Franchise Power Rankings</h2>
-        <p class="muted">Final AI-evaluated standings combining Playing XII strength, 2026 form, tactical Impact balance, and full 18–25 squad depth.</p>
-      </div>
-      <div class="rating-actions">
-        <button type="button" class="btn btn-outline btn-exit-demo hidden">Exit Demo &rarr; Lobby</button>
-        <button type="button" id="btnResetAIRankings" class="btn btn-outline hidden">Reset to AI Order</button>
-        <button class="btn btn-outline" onclick="openRulesModal()">Scoring Formula</button>
-        <button id="btnCopyReport" class="btn btn-primary">Copy Standings</button>
-        <button id="btnDownloadReport" class="btn btn-ghost">Export JSON</button>
-      </div>
+    <!-- Non-Host Waiting Screen until Host Publishes -->
+    <div id="ratingsWaitCard" class="surface-card ratings-wait-card hidden">
+      <span class="card-kicker">AI EVALUATION IN PROGRESS</span>
+      <h2>Finalizing Official AI Standings</h2>
+      <p class="muted" style="max-width:520px;margin:8px auto 0;">All Playing XIs and tactical orders are locked in. The final AI Franchise Power Rankings will appear here as soon as the Host publishes the leaderboard.</p>
     </div>
 
-    <div id="awardsGrid" class="awards-grid"></div>
-    <div id="rankingsList" class="rankings-list"></div>
+    <!-- Host-Only Private Review Banner before Publishing -->
+    <div id="hostPublishBanner" class="surface-card host-publish-banner hidden">
+      <div>
+        <span class="card-kicker">HOST REVIEW MODE &middot; HIDDEN FROM MANAGERS</span>
+        <p class="muted" style="margin-top:2px;">Review or adjust the standings below. Other managers cannot see the leaderboard until you click <strong>Publish Final Leaderboard</strong>.</p>
+      </div>
+      <button type="button" id="btnPublishRatings" class="btn btn-primary btn-lg">Publish Final Leaderboard</button>
+    </div>
+
+    <div id="ratingsMainContent">
+      <div class="surface-card ratings-hero">
+        <div>
+          <span class="card-kicker">OFFICIAL AI POST-AUCTION REPORT</span>
+          <h2>AI Franchise Power Rankings</h2>
+          <p class="muted">Final AI-evaluated standings combining Playing XII strength, 2026 form, tactical Impact balance, and full 18–25 squad depth.</p>
+        </div>
+        <div class="rating-actions">
+          <button type="button" class="btn btn-outline btn-exit-demo hidden">Exit Demo &rarr; Lobby</button>
+          <button type="button" id="btnResetAIRankings" class="btn btn-outline hidden">Reset to AI Order</button>
+          <button class="btn btn-outline" onclick="openRulesModal()">Scoring Formula</button>
+          <button id="btnCopyReport" class="btn btn-primary">Copy Standings</button>
+          <button id="btnDownloadReport" class="btn btn-ghost">Export JSON</button>
+        </div>
+      </div>
+
+      <div id="awardsGrid" class="awards-grid"></div>
+      <div id="rankingsList" class="rankings-list"></div>
+    </div>
   </main>
 
   <!-- SITE FOOTER WITH CREATOR ATTRIBUTION -->
@@ -849,6 +883,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=5.12"></script>
+  <script src="/app.js?v=5.13"></script>
 </body>
 </html>

@@ -4,8 +4,9 @@ let AUTH_TOKEN = localStorage.getItem('ipl_auth_token') || '';
 let CURRENT_USER = null;
 let SESSION_ID = '';
 let authMode = 'signin';
-let pickedXIIds = new Set();
+let pickedXIOrder = [];
 let pickedImpactIds = new Set();
+let pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
 let pickedAccelIds = new Set();
 let xiPickMode = 'xi';
 
@@ -316,8 +317,9 @@ document.querySelectorAll('.btn-exit-demo').forEach(btn => {
     if (!confirm('Exit Demo Preview and reset the room back to a clean Lobby?')) return;
     socket.emit('host:exitDemoToLobby', {}, (res) => {
       if (!res?.ok && res?.error) return showToast(res.error, 'err');
-      pickedXIIds.clear();
+      pickedXIOrder = [];
       pickedImpactIds.clear();
+      pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
       showToast('Returned to fresh Lobby!', 'ok');
     });
   };
@@ -837,6 +839,14 @@ async function loadLiveBio(name) {
 function renderRatings() {
   const r = state.ratings;
   if (!r) return;
+  const isHost = state.hostSessionId === SESSION_ID;
+  const published = Boolean(state.ratingsPublished);
+
+  $('ratingsWaitCard')?.classList.toggle('hidden', published || isHost);
+  $('hostPublishBanner')?.classList.toggle('hidden', published || !isHost);
+  $('ratingsMainContent')?.classList.toggle('hidden', !published && !isHost);
+  if (!published && !isHost) return;
+
   const aw = r.awards;
   $('awardsGrid').innerHTML = `
     <div class="award-card"><div class="muted tiny">#1 PLAYING XII RATING</div><h3>${aw.bestPlaying12Team ? `${aw.bestPlaying12Team.teamId} (${aw.bestPlaying12Team.score}/100)` : '—'}</h3></div>
@@ -845,7 +855,6 @@ function renderRatings() {
     <div class="award-card"><div class="muted tiny">MOST EXPENSIVE BUY</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} — ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
   `;
 
-  const isHost = state.hostSessionId === SESSION_ID;
   $('btnResetAIRankings')?.classList.toggle('hidden', !(isHost && r.hostReordered));
 
   // Single unified AI Power Rankings view
@@ -924,11 +933,18 @@ function renderRatings() {
         </div>
       ` : ''}
 
-      <div style="margin-top:12px;"><strong class="tiny muted">STARTING XI (${t.bestXI.length}) + ⚡ IMPACT PLAYERS (${(t.impactSubs || []).length}):</strong></div>
+      <div style="margin-top:12px;"><strong class="tiny muted">BATTING ORDER (#1–#${t.bestXI.length}) + IMPACT PLAYERS (${(t.impactSubs || []).length}):</strong></div>
       <div class="xi-grid">
-        ${t.bestXI.map(p => `<span class="xi-chip">${escapeHtml(p.name)} (${p.role}${p.overseas ? ' ✈' : ''}) • <strong class="mono gold">${p.ovr}</strong></span>`).join('')}
-        ${(t.impactSubs && t.impactSubs.length ? t.impactSubs : (t.impactSub ? [t.impactSub] : [])).map(p => `<span class="xi-chip impact-chip">⚡ ${escapeHtml(p.name)} (${p.role}${p.overseas ? ' ✈' : ''}) • <strong class="mono">${p.ovr}</strong></span>`).join('')}
+        ${t.bestXI.map((p, bi) => `<span class="xi-chip"><strong class="mono">#${bi + 1}</strong> ${escapeHtml(p.name)} (${p.role}${p.overseas ? ' ✈' : ''}) • <strong class="mono gold">${p.ovr}</strong></span>`).join('')}
+        ${(t.impactSubs && t.impactSubs.length ? t.impactSubs : (t.impactSub ? [t.impactSub] : [])).map(p => `<span class="xi-chip impact-chip">IMP: ${escapeHtml(p.name)} (${p.role}${p.overseas ? ' ✈' : ''}) • <strong class="mono">${p.ovr}</strong></span>`).join('')}
       </div>
+      ${t.bowlingPlan ? `
+        <div class="bowl-phase-summary">
+          <span class="bowl-phase-tag"><strong>Powerplay (1–6):</strong> ${(t.bowlingPlan.powerplay || []).map(b => escapeHtml(b.name)).join(', ') || '—'}</span>
+          <span class="bowl-phase-tag"><strong>Middle (7–15):</strong> ${(t.bowlingPlan.middle || []).map(b => escapeHtml(b.name)).join(', ') || '—'}</span>
+          <span class="bowl-phase-tag"><strong>Death (16–20):</strong> ${(t.bowlingPlan.death || []).map(b => escapeHtml(b.name)).join(', ') || '—'}</span>
+        </div>
+      ` : ''}
 
       ${t.bench && t.bench.length ? `
         <div style="margin-top:10px;"><strong class="tiny muted">BENCH &amp; BACKUPS (${t.bench.length}):</strong></div>
@@ -1197,31 +1213,50 @@ function renderPlayerDossierHTML(name, local, bio, webStats, loading) {
 
 
 // =========================================================
-// POST-AUCTION STARTING XI (11) + 4 IMPACT PLAYERS BUILDER (v4.7)
+// POST-AUCTION STARTING XI (11) + 4 IMPACT + BATTING & BOWLING ORDER (v5.13)
 // =========================================================
+function getBatPosLabel(idx) {
+  if (idx === 0 || idx === 1) return `#${idx + 1} Opener`;
+  if (idx === 2) return '#3 One-Down';
+  if (idx === 3 || idx === 4) return `#${idx + 1} Middle`;
+  if (idx === 5 || idx === 6) return `#${idx + 1} Finisher`;
+  return `#${idx + 1} Lower`;
+}
+
+function setXIPickMode(mode) {
+  xiPickMode = mode;
+  $('modePickXI')?.classList.toggle('active', mode === 'xi');
+  $('modePickImpact')?.classList.toggle('active', mode === 'impact');
+  $('modeOrderPlan')?.classList.toggle('active', mode === 'order');
+  $('xiSquadGrid')?.classList.toggle('hidden', mode === 'order');
+  $('xiOrderPanel')?.classList.toggle('hidden', mode !== 'order');
+  renderSelectXI();
+}
+
 $('btnForceRatings').onclick = () => {
-  if (confirm('Finalize ratings now? Any team that has not locked in will have their Starting XI + 4 Impact Players auto-picked.')) {
+  if (confirm('Generate AI ratings now? Any unlocked team will be auto-picked. Standings stay private for your review until you click Publish.')) {
     socket.emit('host:finalizeRatings');
   }
 };
 
-$('modePickXI').onclick = () => {
-  xiPickMode = 'xi';
-  $('modePickXI').classList.add('active');
-  $('modePickImpact').classList.remove('active');
-};
-$('modePickImpact').onclick = () => {
-  xiPickMode = 'impact';
-  $('modePickImpact').classList.add('active');
-  $('modePickXI').classList.remove('active');
-};
+$('btnPublishRatings')?.addEventListener('click', () => {
+  if (!confirm('Publish the final AI Franchise Power Rankings to all managers now?')) return;
+  socket.emit('host:publishRatings', {}, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast('Final leaderboard published to all managers!', 'ok');
+  });
+});
+
+$('modePickXI').onclick = () => setXIPickMode('xi');
+$('modePickImpact').onclick = () => setXIPickMode('impact');
+$('modeOrderPlan')?.addEventListener('click', () => setXIPickMode('order'));
 
 function renderSelectXI() {
   if (!state) return;
   const activeTeams = Object.values(state.teams).filter(t => t.squad.length > 0);
   $('xiStatusBar').innerHTML = activeTeams.map(t => `
     <span class="xi-team-pill ${t.xiLocked ? 'locked' : ''}">
-      ${t.xiLocked ? '✅' : '⏳'} ${t.id} (${escapeHtml(t.ownerName || 'Bot')})
+      ${t.xiLocked ? '✓' : '…'} ${t.id} (${escapeHtml(t.ownerName || 'Bot')})
     </span>
   `).join('');
 
@@ -1236,38 +1271,42 @@ function renderSelectXI() {
   const reqXI = Math.min(11, myTeam.squad.length);
   const reqImp = Math.min(4, Math.max(0, myTeam.squad.length - reqXI));
 
+  const xiSet = new Set(pickedXIOrder);
+
   if (myTeam.xiLocked) {
-    $('xiCounters').textContent = `✓ Match Sheet Locked In! Waiting for other managers...`;
+    $('xiCounters').textContent = '✓ Match Sheet Locked In! Waiting for other managers...';
     $('btnLockXI').disabled = true;
     $('btnLockXI').textContent = 'Starting XI + 4 Impact Locked In';
   } else {
-    const chosenXI = myTeam.squad.filter(p => pickedXIIds.has(p.id));
+    const chosenXI = pickedXIOrder.map(id => myTeam.squad.find(p => p.id === id)).filter(Boolean);
     const chosenImp = myTeam.squad.filter(p => pickedImpactIds.has(p.id));
     const ovInXI = chosenXI.filter(p => p.overseas).length;
-    $('xiCounters').textContent = `Starting XI: ${chosenXI.length}/${reqXI} • Impact Players: ${chosenImp.length}/${reqImp} • Overseas in XI: ${ovInXI}/4`;
+    $('xiCounters').textContent = `Starting XI: ${chosenXI.length}/${reqXI} · Impact Players: ${chosenImp.length}/${reqImp} · Overseas in XI: ${ovInXI}/4`;
     $('modePickXI').textContent = `1. Starting XI (${chosenXI.length}/${reqXI})`;
     $('modePickImpact').textContent = `2. Impact Players (${chosenImp.length}/${reqImp})`;
     const ready = chosenXI.length === reqXI && chosenImp.length === reqImp;
     $('btnLockXI').disabled = !ready;
     $('btnLockXI').textContent = ready
-      ? 'Lock In 11 Starters + 4 Impact Players'
+      ? 'Lock In Batting Order, Bowling Plan & Impact Players'
       : `Select ${reqXI - chosenXI.length} more Starters & ${reqImp - chosenImp.length} more Impact`;
   }
 
+  // Render Squad Grid (Tab 1 & Tab 2)
   $('xiSquadGrid').innerHTML = myTeam.squad.map(p => {
-    const isXI = myTeam.xiLocked
-      ? (myTeam.selectedXI || []).some(x => x.id === p.id)
-      : pickedXIIds.has(p.id);
+    const xiIdx = myTeam.xiLocked
+      ? (myTeam.selectedXI || []).findIndex(x => x.id === p.id)
+      : pickedXIOrder.indexOf(p.id);
+    const isXI = xiIdx !== -1;
     const isImp = myTeam.xiLocked
       ? (myTeam.selectedImpactSubs || []).some(x => x.id === p.id)
       : pickedImpactIds.has(p.id);
     const cls = isXI ? 'selected' : isImp ? 'impact-selected' : '';
-    const badge = isXI ? 'XI' : isImp ? 'IMPACT' : '+ Add';
+    const badge = isXI ? `#${xiIdx + 1} XI` : isImp ? 'IMPACT' : '+ Add';
     return `
       <div class="xi-pick-card ${cls}" data-pid="${p.id}">
         <div>
           <strong>${escapeHtml(p.name)}</strong>
-          <div class="tiny muted">${p.role} • ${escapeHtml(p.country)}${p.overseas ? ' ✈' : ''}</div>
+          <div class="tiny muted">${p.role} · ${escapeHtml(p.country)}${p.overseas ? ' (OS)' : ''}</div>
         </div>
         <div style="text-align:right">
           <div class="mono gold"><strong>OVR ${p.ovr}</strong></div>
@@ -1278,41 +1317,40 @@ function renderSelectXI() {
   }).join('');
 
   if (!myTeam.xiLocked) {
-    document.querySelectorAll('.xi-pick-card').forEach(card => {
+    document.querySelectorAll('#xiSquadGrid .xi-pick-card').forEach(card => {
       card.onclick = () => {
         const pid = Number(card.dataset.pid);
         const player = myTeam.squad.find(x => x.id === pid);
         if (!player) return;
 
         if (xiPickMode === 'xi') {
-          if (pickedXIIds.has(pid)) {
-            pickedXIIds.delete(pid);
+          if (xiSet.has(pid)) {
+            pickedXIOrder = pickedXIOrder.filter(id => id !== pid);
           } else {
             if (pickedImpactIds.has(pid)) pickedImpactIds.delete(pid);
-            if (pickedXIIds.size >= reqXI) {
-              showToast(`Starting XI is full (${reqXI}/11). Switch to tab 2 to pick your 4 Impact Players!`, 'info');
+            if (pickedXIOrder.length >= reqXI) {
+              showToast(`Starting XI is full (${reqXI}/11). Switch to tab 2 for Impact Players or tab 3 for Batting/Bowling Order.`, 'info');
               return;
             }
-            const curOv = myTeam.squad.filter(x => pickedXIIds.has(x.id) && x.overseas).length;
+            const curOv = myTeam.squad.filter(x => xiSet.has(x.id) && x.overseas).length;
             const indAvail = myTeam.squad.filter(x => !x.overseas).length;
             const maxOv = Math.max(4, reqXI - indAvail);
             if (player.overseas && curOv >= maxOv) {
               showToast('Maximum 4 Overseas players allowed in your Starting XI!', 'err');
               return;
             }
-            pickedXIIds.add(pid);
-            if (pickedXIIds.size === reqXI) {
-              xiPickMode = 'impact';
-              $('modePickImpact').classList.add('active');
-              $('modePickXI').classList.remove('active');
-              showToast('Starting XI complete! Now pick your 4 ⚡ Impact Players.', 'ok');
+            pickedXIOrder.push(pid);
+            if (pickedXIOrder.length === reqXI) {
+              setXIPickMode('impact');
+              showToast('Starting XI complete! Now pick your 4 Impact Players.', 'ok');
+              return;
             }
           }
-        } else {
+        } else if (xiPickMode === 'impact') {
           if (pickedImpactIds.has(pid)) {
             pickedImpactIds.delete(pid);
           } else {
-            if (pickedXIIds.has(pid)) {
+            if (xiSet.has(pid)) {
               showToast('Already in Starting XI — switch to tab 1 to remove from XI first.', 'err');
               return;
             }
@@ -1320,32 +1358,120 @@ function renderSelectXI() {
               showToast(`You can only select ${reqImp} Impact Players.`, 'err');
               return;
             }
-            const ovInXI = myTeam.squad.filter(x => pickedXIIds.has(x.id) && x.overseas).length;
+            const ovInXI = myTeam.squad.filter(x => xiSet.has(x.id) && x.overseas).length;
             if (player.overseas && ovInXI >= 4) {
               showToast('IPL Rule: Starting XI already has 4 Overseas players, so Impact Players must be Indian.', 'err');
               return;
             }
             pickedImpactIds.add(pid);
+            if (pickedImpactIds.size === reqImp) {
+              setXIPickMode('order');
+              showToast('Now arrange your Batting Order (#1–#11) & Bowling Phases (PP/MID/DEATH)!', 'ok');
+              return;
+            }
           }
         }
         renderSelectXI();
       };
     });
   }
+
+  // Render Tab 3: Batting Order (#1-#11) & Bowling Phases (PP / MID / DEATH)
+  const batListEl = $('xiBattingOrderList');
+  const bowlListEl = $('xiBowlingOrderList');
+  if (batListEl && bowlListEl) {
+    const activeXI = myTeam.xiLocked
+      ? (myTeam.selectedXI || [])
+      : pickedXIOrder.map(id => myTeam.squad.find(p => p.id === id)).filter(Boolean);
+    const activeImp = myTeam.xiLocked
+      ? (myTeam.selectedImpactSubs || [])
+      : myTeam.squad.filter(p => pickedImpactIds.has(p.id));
+
+    if (activeXI.length === 0) {
+      batListEl.innerHTML = '<p class="muted tiny">Pick your Starting XI in Tab 1 first.</p>';
+    } else {
+      batListEl.innerHTML = activeXI.map((p, idx) => `
+        <div class="xi-order-row">
+          <div class="xi-order-left">
+            <span class="bat-pos-badge">${getBatPosLabel(idx)}</span>
+            <strong>${escapeHtml(p.name)}</strong>
+            <span class="tiny muted">(${p.role})</span>
+          </div>
+          ${!myTeam.xiLocked ? `
+            <div class="xi-order-btns">
+              <button type="button" class="btn btn-ghost btn-xs" onclick="moveBatOrder(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>&uarr;</button>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="moveBatOrder(${idx}, 1)" ${idx === activeXI.length - 1 ? 'disabled' : ''}>&darr;</button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    const bowlCandidates = [...activeXI, ...activeImp].filter(p => p.role === 'BOWL' || p.role === 'AR');
+    const displayBowl = bowlCandidates.length > 0 ? bowlCandidates : activeXI;
+    if (displayBowl.length === 0) {
+      bowlListEl.innerHTML = '<p class="muted tiny">Pick your Starting XI & Impact Players first.</p>';
+    } else {
+      bowlListEl.innerHTML = displayBowl.map(p => {
+        const isPP = myTeam.xiLocked
+          ? (myTeam.bowlingPlan?.powerplay || []).some(x => x.id === p.id)
+          : pickedBowlingPlan.powerplay.has(p.id);
+        const isMid = myTeam.xiLocked
+          ? (myTeam.bowlingPlan?.middle || []).some(x => x.id === p.id)
+          : pickedBowlingPlan.middle.has(p.id);
+        const isDeath = myTeam.xiLocked
+          ? (myTeam.bowlingPlan?.death || []).some(x => x.id === p.id)
+          : pickedBowlingPlan.death.has(p.id);
+        const dis = myTeam.xiLocked ? 'disabled' : '';
+        return `
+          <div class="xi-order-row">
+            <div class="xi-order-left">
+              <strong>${escapeHtml(p.name)}</strong>
+              <span class="tiny muted">${p.role} · OVR ${p.ovr}</span>
+            </div>
+            <div class="xi-order-btns">
+              <button type="button" class="bowl-phase-btn ${isPP ? 'active' : ''}" onclick="toggleBowlPhase('powerplay', ${p.id})" ${dis}>PP</button>
+              <button type="button" class="bowl-phase-btn ${isMid ? 'active' : ''}" onclick="toggleBowlPhase('middle', ${p.id})" ${dis}>MID</button>
+              <button type="button" class="bowl-phase-btn ${isDeath ? 'active' : ''}" onclick="toggleBowlPhase('death', ${p.id})" ${dis}>DEATH</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
 }
+
+window.moveBatOrder = (idx, delta) => {
+  const target = idx + delta;
+  if (target < 0 || target >= pickedXIOrder.length) return;
+  const [item] = pickedXIOrder.splice(idx, 1);
+  pickedXIOrder.splice(target, 0, item);
+  renderSelectXI();
+};
+
+window.toggleBowlPhase = (phase, pid) => {
+  const set = pickedBowlingPlan[phase];
+  if (!set) return;
+  if (set.has(pid)) set.delete(pid);
+  else set.add(pid);
+  renderSelectXI();
+};
 
 $('btnAutoPickXI').onclick = () => {
   const myTeamId = state?.participants[SESSION_ID]?.teamId;
   const myTeam = myTeamId ? state.teams[myTeamId] : null;
   if (!myTeam || myTeam.xiLocked) return;
-  pickedXIIds.clear();
+  pickedXIOrder = [];
   pickedImpactIds.clear();
+  pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
+
   const sorted = [...myTeam.squad].sort((a, b) => b.ovr - a.ovr);
+  const xiObjs = [];
   let ov = 0;
   const tryAdd = (p) => {
-    if (pickedXIIds.has(p.id) || pickedXIIds.size >= 11) return;
+    if (xiObjs.some(x => x.id === p.id) || xiObjs.length >= 11) return;
     if (p.overseas && ov >= 4) return;
-    pickedXIIds.add(p.id);
+    xiObjs.push(p);
     if (p.overseas) ov++;
   };
   const wk = sorted.find(p => p.role === 'WK');
@@ -1355,35 +1481,52 @@ $('btnAutoPickXI').onclick = () => {
   sorted.filter(p => p.role === 'BOWL').slice(0, 3).forEach(tryAdd);
   sorted.forEach(tryAdd);
 
+  // Order XI naturally: BAT -> WK -> AR -> BOWL
+  const roleRank = { BAT: 1, WK: 2, AR: 3, BOWL: 4 };
+  xiObjs.sort((a, b) => (roleRank[a.role] || 5) - (roleRank[b.role] || 5) || b.ovr - a.ovr);
+  pickedXIOrder = xiObjs.map(p => p.id);
+
   // Auto-pick 4 Impact Players obeying the 4-OS rule
+  const impObjs = [];
   for (const p of sorted) {
     if (pickedImpactIds.size >= 4) break;
-    if (pickedXIIds.has(p.id)) continue;
+    if (pickedXIOrder.includes(p.id)) continue;
     if (p.overseas && ov >= 4) continue;
     pickedImpactIds.add(p.id);
+    impObjs.push(p);
   }
-  renderSelectXI();
+
+  // Auto-populate Powerplay, Middle, Death bowling phases
+  const bowlers = [...xiObjs, ...impObjs].filter(p => p.role === 'BOWL' || p.role === 'AR').sort((a, b) => b.ovr - a.ovr);
+  bowlers.slice(0, 3).forEach(p => pickedBowlingPlan.powerplay.add(p.id));
+  bowlers.slice(1, 5).forEach(p => pickedBowlingPlan.middle.add(p.id));
+  bowlers.slice(0, 3).forEach(p => pickedBowlingPlan.death.add(p.id));
+
+  setXIPickMode('order');
 };
 
 $('btnClearXI').onclick = () => {
-  pickedXIIds.clear();
+  pickedXIOrder = [];
   pickedImpactIds.clear();
-  xiPickMode = 'xi';
-  $('modePickXI').classList.add('active');
-  $('modePickImpact').classList.remove('active');
-  renderSelectXI();
+  pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
+  setXIPickMode('xi');
 };
 
 $('btnLockXI').onclick = () => {
   socket.emit('team:submitXI', {
-    xiIds: Array.from(pickedXIIds),
-    impactSubIds: Array.from(pickedImpactIds)
+    xiIds: pickedXIOrder,
+    impactSubIds: Array.from(pickedImpactIds),
+    bowlingPlan: {
+      powerplay: Array.from(pickedBowlingPlan.powerplay),
+      middle: Array.from(pickedBowlingPlan.middle),
+      death: Array.from(pickedBowlingPlan.death)
+    }
   }, (res) => {
     if (!res?.ok && res?.error) {
       showToast(res.error, 'err');
       return;
     }
-    showToast('Starting XI + 4 Impact Players locked in!', 'ok');
+    showToast('Match Sheet, Batting Order & Bowling Plan locked in!', 'ok');
   });
 };
 

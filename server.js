@@ -568,6 +568,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
       squad: [],
       selectedXI: [],
       selectedImpactSubs: [],
+      bowlingPlan: { powerplay: [], middle: [], death: [] },
       xiLocked: false
     };
   });
@@ -599,6 +600,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
     accelSubmitted: {},    // teamId -> boolean
     preAccelSnapshot: null,// saved state before entering Accelerated Round
     isDemoMode: false,
+    ratingsPublished: false,
     ratings: null,
     interval: null,
     botTimeout: null,
@@ -712,6 +714,7 @@ function serializeRoom(room) {
     accelSubmitted: room.accelSubmitted || {},
     hasPreAccelSnapshot: Boolean(room.preAccelSnapshot),
     isDemoMode: Boolean(room.isDemoMode),
+    ratingsPublished: Boolean(room.ratingsPublished),
     unsoldPlayers: room.status === 'ACCEL_NOMINATE' ? room.unsold.map(p => ({
       id: p.id, name: p.name, role: p.role, ovr: p.ovr, basePrice: p.basePrice,
       country: p.country, overseas: p.overseas, set: p.set, form: p.form
@@ -1050,6 +1053,17 @@ function pickBestXI(squad) {
   return { xi, impactSubs };
 }
 
+function buildDefaultBowlingPlan(xi, impactSubs) {
+  const pool = [...(xi || []), ...(impactSubs || [])];
+  const bowlers = pool.filter(p => p.role === 'BOWL' || p.role === 'AR').sort((a, b) => b.ovr - a.ovr);
+  const slim = (p) => ({ id: p.id, name: p.name, role: p.role, ovr: p.ovr });
+  return {
+    powerplay: bowlers.slice(0, 3).map(slim),
+    middle: bowlers.slice(1, 5).map(slim),
+    death: bowlers.slice(0, 3).map(slim)
+  };
+}
+
 function scoreToGradeGlobal(s) {
   return s >= 90 ? 'S' :
     s >= 84 ? 'A+' :
@@ -1306,6 +1320,9 @@ function calculateTeamRatings(room) {
       impactSub: impactSub ? { id: impactSub.id, name: impactSub.name, role: impactSub.role, ovr: impactSub.ovr, overseas: impactSub.overseas } : null,
       impactSubs: impactSubs.map(p => ({ id: p.id, name: p.name, role: p.role, ovr: p.ovr, overseas: p.overseas })),
       bench: bench.map(p => ({ id: p.id, name: p.name, role: p.role, ovr: p.ovr, overseas: p.overseas })),
+      bowlingPlan: (team.bowlingPlan && (team.bowlingPlan.powerplay?.length || team.bowlingPlan.middle?.length || team.bowlingPlan.death?.length))
+        ? team.bowlingPlan
+        : buildDefaultBowlingPlan(xi, impactSubs),
       strengths,
       gaps
     };
@@ -1363,8 +1380,9 @@ function finalizeRatings(room) {
   room.status = 'ENDED';
   room.phase = 'IDLE';
   room.currentPlayer = null;
+  room.ratingsPublished = false;
   room.ratings = calculateTeamRatings(room);
-  pushSystemMsg(room, '🏆 All Playing XIs locked! Final 6-Pillar Franchise Ratings are live.');
+  pushSystemMsg(room, 'All Playing XIs locked! AI has generated the final standings — awaiting Host to publish the official leaderboard.');
   broadcastRoom(room);
 }
 
@@ -1607,7 +1625,7 @@ io.on('connection', (socket) => {
     startSelectXI(room);
   });
 
-  socket.on('team:submitXI', ({ xiIds, impactSubIds }, cb) => {
+  socket.on('team:submitXI', ({ xiIds, impactSubIds, bowlingPlan }, cb) => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.status !== 'SELECT_XI' || !currentSessionId) {
       return cb?.({ ok: false, error: 'Playing XI selection is not active.' });
@@ -1643,6 +1661,19 @@ io.on('connection', (socket) => {
 
     team.selectedXI = chosen;
     team.selectedImpactSubs = chosenImp;
+    const matchPool = [...chosen, ...chosenImp];
+    const mapPhase = (ids) => Array.from(new Set((ids || []).map(Number)))
+      .map(id => matchPool.find(p => p.id === id))
+      .filter(Boolean)
+      .map(p => ({ id: p.id, name: p.name, role: p.role, ovr: p.ovr }));
+    const parsedPlan = {
+      powerplay: mapPhase(bowlingPlan?.powerplay),
+      middle: mapPhase(bowlingPlan?.middle),
+      death: mapPhase(bowlingPlan?.death)
+    };
+    team.bowlingPlan = (parsedPlan.powerplay.length || parsedPlan.middle.length || parsedPlan.death.length)
+      ? parsedPlan
+      : buildDefaultBowlingPlan(chosen, chosenImp);
     team.xiLocked = true;
     pushSystemMsg(room, `✅ ${team.id} (${team.ownerName}) locked in their Starting XI + ${chosenImp.length} Impact Players!`);
 
@@ -1659,6 +1690,17 @@ io.on('connection', (socket) => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.hostSessionId !== currentSessionId || room.status !== 'SELECT_XI') return;
     finalizeRatings(room);
+  });
+
+  socket.on('host:publishRatings', (_, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId || room.status !== 'ENDED' || !room.ratings) {
+      return cb?.({ ok: false, error: 'Host only — ratings must be generated first.' });
+    }
+    room.ratingsPublished = true;
+    pushSystemMsg(room, 'Official AI Franchise Power Rankings are now LIVE for all managers!');
+    broadcastRoom(room);
+    cb?.({ ok: true });
   });
 
   socket.on('team:claim', ({ teamId }, cb) => {
@@ -1749,6 +1791,7 @@ io.on('connection', (socket) => {
       t.purseLakhs = t.startingPurseLakhs;
       t.selectedXI = [];
       t.selectedImpactSubs = [];
+      t.bowlingPlan = { powerplay: [], middle: [], death: [] };
       t.xiLocked = false;
     });
 
@@ -1803,6 +1846,7 @@ io.on('connection', (socket) => {
     room.isDemoMode = true;
     room.trades = [];
     room.ratings = null;
+    room.ratingsPublished = false;
     room.status = 'TRADE_WINDOW';
     room.phase = 'IDLE';
     pushSystemMsg(room, 'Demo Preview launched! All 10 franchises have sample 18-player squads — test the Trade Window, Match Sheet (11 + 4 Impact), and AI Rankings.');
@@ -1829,6 +1873,7 @@ io.on('connection', (socket) => {
       t.purseLakhs = t.startingPurseLakhs;
       t.selectedXI = [];
       t.selectedImpactSubs = [];
+      t.bowlingPlan = { powerplay: [], middle: [], death: [] };
       t.xiLocked = false;
     });
 
@@ -1842,6 +1887,7 @@ io.on('connection', (socket) => {
     room.unsold = [];
     room.trades = [];
     room.ratings = null;
+    room.ratingsPublished = false;
     pushSystemMsg(room, 'Exited Demo Preview — room reset to a fresh Lobby.');
     broadcastRoom(room);
     cb?.({ ok: true });
