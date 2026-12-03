@@ -31,6 +31,68 @@ function fmtLakhs(l) {
   return `₹${l} L`;
 }
 
+
+// =========================================================
+// FRANCHISE CREST SVG LOGOS & MANAGER AVATAR HELPERS (v9.0)
+// =========================================================
+const FRANCHISE_DIRECTORY = [
+  { id: 'CSK',  name: 'Chennai Super Kings',          short: 'Super Kings',   color: '#F9CD05', secondary: '#1D4ED8', text: '#111111' },
+  { id: 'MI',   name: 'Mumbai Indians',               short: 'Indians',       color: '#004BA0', secondary: '#D4AF37', text: '#FFFFFF' },
+  { id: 'RCB',  name: 'Royal Challengers Bengaluru',  short: 'Challengers',   color: '#D81B2A', secondary: '#1E1B18', text: '#FFFFFF' },
+  { id: 'KKR',  name: 'Kolkata Knight Riders',        short: 'Knight Riders', color: '#3A225D', secondary: '#F9CD05', text: '#F9CD05' },
+  { id: 'SRH',  name: 'Sunrisers Hyderabad',          short: 'Sunrisers',     color: '#F26522', secondary: '#1F1F1F', text: '#111111' },
+  { id: 'RR',   name: 'Rajasthan Royals',             short: 'Royals',        color: '#EA1A85', secondary: '#1D4ED8', text: '#FFFFFF' },
+  { id: 'DC',   name: 'Delhi Capitals',               short: 'Capitals',      color: '#0078BC', secondary: '#E11D48', text: '#FFFFFF' },
+  { id: 'PBKS', name: 'Punjab Kings',                 short: 'Punjab Kings',  color: '#DD1F2D', secondary: '#F59E0B', text: '#FFFFFF' },
+  { id: 'GT',   name: 'Gujarat Titans',               short: 'Titans',        color: '#1B2133', secondary: '#D4AF37', text: '#D4AF37' },
+  { id: 'LSG',  name: 'Lucknow Super Giants',         short: 'Super Giants',  color: '#0057E2', secondary: '#F97316', text: '#FFFFFF' }
+];
+const FRANCHISE_MAP = Object.fromEntries(FRANCHISE_DIRECTORY.map(f => [f.id, f]));
+
+function getFranchiseCrestSvg(teamId) {
+  const f = FRANCHISE_MAP[teamId] || { id: teamId || 'IPL', color: '#1a73e8', secondary: '#ffffff', text: '#ffffff' };
+  const emblems = {
+    CSK: `<path d="M22 25l4-7 6 5 6-5 4 7H22Z" fill="#1D4ED8"/><circle cx="32" cy="36" r="11" fill="#1D4ED8"/><path d="M26 35c2-4 10-4 12 0-1.5 5-10.5 5-12 0Z" fill="#F9CD05"/>`,
+    MI:  `<circle cx="32" cy="32" r="14" fill="none" stroke="#D4AF37" stroke-width="2.5"/><path d="M32 16l3 10 10-3-7 8 9 5-11 1 3 10-7-8-7 8 3-10-11-1 9-5-7-8 10 3 3-10Z" fill="#D4AF37"/>`,
+    RCB: `<path d="M22 20l5-5 5 4 5-4 5 5-2 6H24l-2-6Z" fill="#F9CD05"/><path d="M32 28c7 0 11 5 10 13-3 4-7 6-10 7-3-1-7-3-10-7-1-8 3-13 10-13Z" fill="#111111" stroke="#F9CD05" stroke-width="2"/><text x="32" y="42" text-anchor="middle" fill="#F9CD05" font-size="11" font-weight="800" font-family="sans-serif">RCB</text>`,
+    KKR: `<path d="M21 20h22l-3 17-8 9-8-9-3-17Z" fill="#F9CD05"/><path d="M25 25h14l-2 10-5 5-5-5-2-10Z" fill="#3A225D"/><path d="M26 29h12v3H26Z" fill="#F9CD05"/>`,
+    SRH: `<circle cx="32" cy="34" r="10" fill="#FFD166"/><path d="M16 40c5-5 10-7 16-7s11 2 16 7" stroke="#1F1F1F" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M32 16v5M20 21l3 4M44 21l-3 4M15 32h5M44 32h5" stroke="#1F1F1F" stroke-width="2.6" stroke-linecap="round"/>`,
+    RR:  `<path d="M18 39l4-16 10 8 10-8 4 16H18Z" fill="#FFD166" stroke="#1D4ED8" stroke-width="2"/><circle cx="22" cy="21" r="2.6" fill="#FFFFFF"/><circle cx="32" cy="17" r="3" fill="#FFFFFF"/><circle cx="42" cy="21" r="2.6" fill="#FFFFFF"/><rect x="19" y="41" width="26" height="4" rx="2" fill="#1D4ED8"/>`,
+    DC:  `<path d="M20 19h24v16c0 8-12 13-12 13S20 43 20 35V19Z" fill="#E11D48" stroke="#FFFFFF" stroke-width="2"/><path d="M24 27l8-4 8 4-3 10h-10l-3-10Z" fill="#FFFFFF"/><circle cx="29" cy="31" r="1.8" fill="#0078BC"/><circle cx="35" cy="31" r="1.8" fill="#0078BC"/>`,
+    PBKS:`<path d="M20 18h24v17c0 7-12 13-12 13S20 42 20 35V18Z" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2"/><path d="M25 27l3-5 4 3 4-3 3 5-2 10H27l-2-10Z" fill="#DD1F2D"/>`,
+    GT:  `<path d="M18 19l14-5 14 5v16c0 8-14 14-14 14S18 43 18 35V19Z" fill="#1B2133" stroke="#D4AF37" stroke-width="2.5"/><path d="M34 21l-9 12h7l-2 11 9-13h-7l2-10Z" fill="#D4AF37"/>`,
+    LSG: `<path d="M14 29c6-6 12-6 18 0 6-6 12-6 18 0-5 7-11 11-18 15-7-4-13-8-18-15Z" fill="#F97316" stroke="#FFFFFF" stroke-width="1.8"/><circle cx="32" cy="28" r="5" fill="#FFFFFF"/><circle cx="32" cy="28" r="2.4" fill="#0057E2"/>`
+  };
+  return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${f.id} crest">
+    <defs>
+      <linearGradient id="g_${f.id}" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="${f.color}"/>
+        <stop offset="100%" stop-color="${f.secondary}" stop-opacity="0.92"/>
+      </linearGradient>
+    </defs>
+    <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#g_${f.id})"/>
+    <rect x="4" y="4" width="56" height="56" rx="14" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>
+    ${emblems[teamId] || `<text x="32" y="38" text-anchor="middle" fill="#fff" font-size="18" font-weight="800" font-family="sans-serif">${f.id}</text>`}
+  </svg>`;
+}
+
+function renderFranchiseCrest(teamId, size = 'md') {
+  return `<span class="franchise-crest franchise-crest-${size}">${getFranchiseCrestSvg(teamId)}</span>`;
+}
+
+function getInitials(name) {
+  const parts = String(name || 'M').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return String(parts[0] || 'M').slice(0, 2).toUpperCase();
+}
+
+function renderAvatarHtml(name, picture, cls = 'mgr-avatar-sm') {
+  if (picture) {
+    return `<span class="${cls}"><img src="${escapeHtml(picture)}" alt="${escapeHtml(name || 'Manager')}" /></span>`;
+  }
+  return `<span class="${cls}">${escapeHtml(getInitials(name))}</span>`;
+}
+
 function showToast(msg, type = 'info') {
   const stack = $('toastStack');
   const el = document.createElement('div');
@@ -97,19 +159,270 @@ $('btnRules').onclick = () => $('rulesModal').classList.remove('hidden');
 $('closeRulesModal').onclick = () => $('rulesModal').classList.add('hidden');
 
 // =========================================================
-// AUTHENTICATION FLOW (EMAIL + PASSWORD & GOOGLE SIGN-IN)
+// AUTHENTICATION, TERMS & CONDITIONS & MANAGER PROFILE (v9.0)
 // =========================================================
+let pendingProfilePhoto = undefined; // undefined = unchanged, null = removed, string = new dataUrl
+let homeMarqueeLoaded = false;
+
+window.openTermsModal = (requireAccept = false) => {
+  $('termsAcceptBar')?.classList.toggle('hidden', !requireAccept);
+  $('closeTermsModal')?.classList.toggle('hidden', Boolean(requireAccept));
+  $('termsModal')?.classList.remove('hidden');
+};
+$('closeTermsModal')?.addEventListener('click', () => $('termsModal')?.classList.add('hidden'));
+
+$('btnAcceptTerms')?.addEventListener('click', async () => {
+  try {
+    const r = await fetch('/api/auth/accept-terms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${AUTH_TOKEN}` }
+    });
+    const d = await r.json();
+    if (!d.ok) return showToast(d.error || 'Could not record acceptance', 'err');
+    CURRENT_USER = d.user;
+    $('termsModal')?.classList.add('hidden');
+    showToast('Terms & Conditions accepted!', 'ok');
+    finishPostAuthRouting(CURRENT_USER);
+  } catch {
+    showToast('Network error while accepting terms.', 'err');
+  }
+});
+
+$('btnDeclineTerms')?.addEventListener('click', () => {
+  $('btnSignOut').click();
+});
+
+function updateUserUI(user) {
+  if (!user) return;
+  $('userPillName').textContent = user.name;
+  const navAv = $('userPillAvatar');
+  if (navAv) {
+    navAv.innerHTML = user.picture
+      ? `<img src="${escapeHtml(user.picture)}" alt="${escapeHtml(user.name)}" />`
+      : escapeHtml(getInitials(user.name));
+  }
+  $('userPill').classList.remove('hidden');
+  if ($('createName')) $('createName').value = user.name;
+
+  // Update Home Page Manager Card
+  const hmAv = $('homeMgrAvatar');
+  if (hmAv) {
+    hmAv.innerHTML = user.picture
+      ? `<img src="${escapeHtml(user.picture)}" alt="${escapeHtml(user.name)}" />`
+      : escapeHtml(getInitials(user.name));
+  }
+  if ($('homeMgrName')) $('homeMgrName').textContent = user.name;
+  if ($('homeMgrTagline')) {
+    $('homeMgrTagline').textContent = user.tagline
+      ? user.tagline
+      : 'Add a strategy bio & profile photo for Final Standings';
+  }
+  const favEl = $('homeMgrFav');
+  if (favEl) {
+    if (user.favoriteTeam && FRANCHISE_MAP[user.favoriteTeam]) {
+      favEl.innerHTML = `${renderFranchiseCrest(user.favoriteTeam, 'xs')} <span>${FRANCHISE_MAP[user.favoriteTeam].name}</span>`;
+    } else {
+      favEl.textContent = 'No Favorite Franchise';
+    }
+  }
+}
+
+function renderHomeCommandCenter() {
+  const strip = $('homeFranchiseStrip');
+  if (strip && !strip.dataset.built) {
+    strip.dataset.built = '1';
+    strip.innerHTML = FRANCHISE_DIRECTORY.map((f, i) => `
+      <div class="home-franchise-pill" style="--team-accent:${f.color};animation:m3FadeUp 0.28s var(--ease-google) ${i * 35}ms both;">
+        ${renderFranchiseCrest(f.id, 'md')}
+        <div>
+          <strong>${f.id}</strong>
+          <span>${f.short}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (!homeMarqueeLoaded) {
+    homeMarqueeLoaded = true;
+    (async () => {
+      try {
+        if (allPlayersCache.length === 0) {
+          const r = await fetch('/api/players');
+          const d = await r.json();
+          allPlayersCache = d.players || [];
+        }
+        const grid = $('homeMarqueeGrid');
+        if (!grid) return;
+        const featured = [...allPlayersCache]
+          .filter(p => p.set === 1 || p.ovr >= 94)
+          .sort((a, b) => b.ovr - a.ovr)
+          .slice(0, 6);
+        grid.innerHTML = featured.map((p, i) => {
+          const ipl = p.stats?.ipl || {};
+          const isBowl = p.role === 'BOWL';
+          return `
+            <div class="marquee-spot-card" style="animation:m3FadeUp 0.3s var(--ease-google) ${i * 55}ms both;" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
+              <div class="msc-top">
+                <div>
+                  <strong style="font-size:15.5px;">${escapeHtml(p.name)}</strong>
+                  <div class="tiny muted">${escapeHtml(p.country)} &middot; ${p.role} &middot; Base ${fmtLakhs(p.basePrice)}</div>
+                </div>
+                <span class="msc-ovr mono">OVR ${p.ovr}</span>
+              </div>
+              <div class="msc-stats">
+                ${isBowl ? `
+                  <div class="msc-stat"><span>IPL Wkts</span><strong class="mono">${ipl.wkts ?? 0}</strong></div>
+                  <div class="msc-stat"><span>Econ</span><strong class="mono">${ipl.econ ?? '—'}</strong></div>
+                  <div class="msc-stat"><span>BBI</span><strong class="mono">${escapeHtml(ipl.bbi || '—')}</strong></div>
+                ` : `
+                  <div class="msc-stat"><span>IPL Runs</span><strong class="mono">${ipl.runs ?? 0}</strong></div>
+                  <div class="msc-stat"><span>Strike Rate</span><strong class="mono">${ipl.sr ?? '—'}</strong></div>
+                  <div class="msc-stat"><span>High Score</span><strong class="mono">${escapeHtml(ipl.hs || '—')}</strong></div>
+                `}
+              </div>
+              <div class="tiny muted" style="display:flex;justify-content:space-between;align-items:center;">
+                <span>2026: ${escapeHtml((ipl.season2026 || 'Marquee Star').slice(0, 36))}</span>
+                <span style="color:var(--accent);font-weight:700;">Stats &rsaquo;</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch {
+        homeMarqueeLoaded = false;
+      }
+    })();
+  }
+}
+
+function openProfileModal(isFirstTime = false) {
+  if (!CURRENT_USER) return;
+  pendingProfilePhoto = undefined;
+  $('profileModalHeading').textContent = isFirstTime ? 'Complete Your Manager Profile' : 'Edit Manager Profile';
+  $('profileModalSub').textContent = isFirstTime
+    ? 'Upload your photo and set your strategy bio — shown on the Lobby and Final Standings.'
+    : 'Update your display name, photo, strategy tagline, or favorite franchise.';
+  $('profileNameInput').value = CURRENT_USER.name || '';
+  $('profileTaglineInput').value = CURRENT_USER.tagline || '';
+  $('profileFavTeamInput').value = CURRENT_USER.favoriteTeam || '';
+  $('profileError').textContent = '';
+  $('btnSkipProfile')?.classList.toggle('hidden', !isFirstTime);
+
+  const prev = $('profilePreviewCircle');
+  if (prev) {
+    prev.innerHTML = CURRENT_USER.picture
+      ? `<img src="${escapeHtml(CURRENT_USER.picture)}" alt="Profile preview" />`
+      : escapeHtml(getInitials(CURRENT_USER.name));
+  }
+  $('profileModal')?.classList.remove('hidden');
+}
+
+$('btnOpenProfile')?.addEventListener('click', () => openProfileModal(false));
+$('btnHomeEditProfile')?.addEventListener('click', () => openProfileModal(false));
+$('closeProfileModal')?.addEventListener('click', () => $('profileModal')?.classList.add('hidden'));
+$('btnSkipProfile')?.addEventListener('click', async () => {
+  // Mark profileCompleted on server so it doesn't nag every refresh
+  try {
+    const r = await fetch('/api/auth/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${AUTH_TOKEN}` },
+      body: JSON.stringify({ name: CURRENT_USER.name, tagline: CURRENT_USER.tagline || '', favoriteTeam: CURRENT_USER.favoriteTeam || '' })
+    });
+    const d = await r.json();
+    if (d.ok && d.user) {
+      CURRENT_USER = d.user;
+      if (d.token) { AUTH_TOKEN = d.token; localStorage.setItem('ipl_auth_token', d.token); }
+      updateUserUI(CURRENT_USER);
+    }
+  } catch {}
+  $('profileModal')?.classList.add('hidden');
+});
+
+$('profilePhotoInput')?.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    $('profileError').textContent = 'Please select a JPG, PNG, or WebP image.';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const size = 192;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const minSide = Math.min(img.width, img.height);
+      const sx = (img.width - minSide) / 2;
+      const sy = (img.height - minSide) / 2;
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+      pendingProfilePhoto = canvas.toDataURL('image/jpeg', 0.84);
+      $('profilePreviewCircle').innerHTML = `<img src="${pendingProfilePhoto}" alt="Preview" />`;
+      $('profileError').textContent = '';
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
+$('btnRemoveProfilePhoto')?.addEventListener('click', () => {
+  pendingProfilePhoto = null;
+  $('profilePreviewCircle').textContent = getInitials($('profileNameInput').value || CURRENT_USER?.name || 'M');
+});
+
+$('profileForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('profileError').textContent = '';
+  const name = $('profileNameInput').value.trim();
+  const tagline = $('profileTaglineInput').value.trim();
+  const favoriteTeam = $('profileFavTeamInput').value;
+  if (!name) { $('profileError').textContent = 'Please enter a display name.'; return; }
+
+  const payload = { name, tagline, favoriteTeam };
+  if (pendingProfilePhoto !== undefined) payload.picture = pendingProfilePhoto;
+
+  try {
+    const r = await fetch('/api/auth/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${AUTH_TOKEN}` },
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    if (!d.ok) { $('profileError').textContent = d.error || 'Could not save profile.'; return; }
+    CURRENT_USER = d.user;
+    if (d.token) { AUTH_TOKEN = d.token; localStorage.setItem('ipl_auth_token', d.token); }
+    updateUserUI(CURRENT_USER);
+    $('profileModal')?.classList.add('hidden');
+    showToast('Manager profile saved!', 'ok');
+  } catch {
+    $('profileError').textContent = 'Network error. Please try again.';
+  }
+});
+
+function finishPostAuthRouting(user) {
+  updateUserUI(user);
+  $('viewAuth').classList.add('hidden');
+  if (!state) {
+    $('viewLanding').classList.remove('hidden');
+    renderHomeCommandCenter();
+  }
+  tryAutoRejoin();
+
+  if (!user.termsAccepted) {
+    openTermsModal(true);
+  } else if (!user.profileCompleted) {
+    openProfileModal(true);
+  }
+}
+
 function applyAuthUser(token, user) {
   AUTH_TOKEN = token;
   CURRENT_USER = user;
   SESSION_ID = user.id;
   localStorage.setItem('ipl_auth_token', token);
-  $('userPillName').textContent = user.name;
-  $('userPill').classList.remove('hidden');
-  if ($('createName') && !$('createName').value) $('createName').value = user.name;
-  $('viewAuth').classList.add('hidden');
-  if (!state) $('viewLanding').classList.remove('hidden');
-  tryAutoRejoin();
+  finishPostAuthRouting(user);
 }
 
 function setAuthMode(mode) {
@@ -117,7 +430,8 @@ function setAuthMode(mode) {
   $('tabSignIn').classList.toggle('active', mode === 'signin');
   $('tabSignUp').classList.toggle('active', mode === 'signup');
   $('authNameGroup').classList.toggle('hidden', mode !== 'signup');
-  $('btnAuthSubmit').textContent = mode === 'signup' ? 'Create Account & Enter' : 'Sign In to Auction';
+  $('authTermsGroup')?.classList.toggle('hidden', mode !== 'signup');
+  $('btnAuthSubmit').textContent = mode === 'signup' ? 'Create Account & Enter' : 'Sign In to Studio';
   $('authError').textContent = '';
 }
 $('tabSignIn').onclick = () => setAuthMode('signin');
@@ -129,12 +443,19 @@ $('authForm').onsubmit = async (e) => {
   const email = $('authEmail').value.trim();
   const password = $('authPassword').value.trim();
   const name = $('authName').value.trim();
+  const acceptedTerms = Boolean($('authTermsCheck')?.checked);
+
+  if (authMode === 'signup' && !acceptedTerms) {
+    $('authError').textContent = 'Please accept the Terms & Conditions to create an account.';
+    return;
+  }
+
   const endpoint = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
   try {
     const r = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password })
+      body: JSON.stringify({ name, email, password, acceptedTerms })
     });
     const d = await r.json();
     if (!d.ok) {
@@ -180,10 +501,11 @@ $('btnSignOut').onclick = () => {
           client_id: cfg.googleClientId,
           callback: async (response) => {
             try {
+              const acceptedTerms = Boolean($('authTermsCheck')?.checked);
               const r = await fetch('/api/auth/google', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ credential: response.credential })
+                body: JSON.stringify({ credential: response.credential, acceptedTerms })
               });
               const d = await r.json();
               if (!d.ok) { $('authError').textContent = d.error || 'Google Sign-In failed'; return; }
@@ -418,6 +740,8 @@ document.addEventListener('keydown', (e) => {
       $('rulesModal').classList.add('hidden');
       $('squadModal').classList.add('hidden');
       $('registerModal').classList.add('hidden');
+      $('profileModal')?.classList.add('hidden');
+      if ($('termsAcceptBar')?.classList.contains('hidden')) $('termsModal')?.classList.add('hidden');
     }
   }
 });
@@ -570,19 +894,24 @@ function renderLobby() {
   const myTeamId = state.participants[SESSION_ID]?.teamId;
   const grid = $('franchiseGrid');
   grid.innerHTML = '';
-  Object.values(state.teams).forEach(t => {
+  Object.values(state.teams).forEach((t, idx) => {
     const div = document.createElement('div');
     const isMine = t.id === myTeamId;
     const claimed = Boolean(t.ownerSessionId);
     div.className = `team-card ${isMine ? 'mine' : claimed ? 'claimed' : ''}`;
-    div.style.setProperty('--team-color', t.accent || t.color);
+    div.style.setProperty('--team-color', t.color);
+    div.style.animation = `m3FadeUp 0.28s var(--ease-google) ${idx * 30}ms both`;
     div.innerHTML = `
-      <span class="team-badge" style="background:${t.color};color:${t.text}">${t.id}</span>
+      <div class="team-card-head">
+        ${renderFranchiseCrest(t.id, 'lg')}
+        <span class="team-badge" style="background:${t.color};color:${t.text}">${t.id}</span>
+      </div>
       <h4>${t.name}</h4>
-      <p class="muted mono" style="margin-top:6px;">Purse: ${fmtLakhs(t.purseLakhs)}</p>
-      <p class="team-claim-status ${isMine ? 'is-mine' : claimed ? 'is-claimed' : 'is-open'}">
-        ${isMine ? 'Your Franchise' : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Tap to Claim Franchise'}
-      </p>
+      <p class="muted mono" style="margin-top:4px;">Purse: ${fmtLakhs(t.purseLakhs)}</p>
+      <div class="team-claim-row ${isMine ? 'is-mine' : claimed ? 'is-claimed' : 'is-open'}">
+        ${claimed ? renderAvatarHtml(t.ownerName, t.ownerPicture, 'mgr-avatar-sm') : ''}
+        <span>${isMine ? `Your Franchise (${escapeHtml(t.ownerName)})` : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Tap to Claim Franchise'}</span>
+      </div>
     `;
     div.onclick = () => {
       socket.emit('team:claim', { teamId: t.id }, (res) => {
@@ -604,6 +933,7 @@ function renderArena() {
       <div class="purse-top">
         <div>
           <span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span>
+          ${renderFranchiseCrest(t.id, 'xs')}
           <span class="purse-team-pill" style="background:${t.color};color:${t.text}">${t.id}</span>
           <span class="muted tiny">(${escapeHtml(t.ownerName || 'Open')})</span>
         </div>
@@ -933,8 +1263,276 @@ function renderRatings() {
   $('ratingsMainContent')?.classList.toggle('hidden', !published && !isHost);
   if (!published && !isHost) return;
 
-  // Update Sort Pill active states
+  // Update 3-Leaderboard Tab Active States
   document.querySelectorAll('#ratingSortPills .filter-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.rsort === activeRatingSort);
+  });
+
+  // Resolve exact ordered list for the active leaderboard (Combined, Playing XII, or Full Squad Depth)
+  const byId = new Map(r.rankings.map(t => [t.teamId, t]));
+  let list = [...r.rankings];
+  if (activeRatingSort === 'playing12') {
+    if (Array.isArray(r.playing12Order) && r.playing12Order.length === r.rankings.length) {
+      list = r.playing12Order.map(id => byId.get(id)).filter(Boolean);
+    } else {
+      list.sort((a, b) => b.playing12Rating - a.playing12Rating || b.overall - a.overall);
+    }
+  } else if (activeRatingSort === 'squad') {
+    if (Array.isArray(r.squadOrder) && r.squadOrder.length === r.rankings.length) {
+      list = r.squadOrder.map(id => byId.get(id)).filter(Boolean);
+    } else {
+      list.sort((a, b) => b.squadDepthRating - a.squadDepthRating || b.overall - a.overall);
+    }
+  }
+
+  const boardMeta = activeRatingSort === 'playing12'
+    ? { label: 'Playing XII Score', scoreKey: 'playing12Rating', gradeKey: 'playing12Grade', medals: ['#1 Top Playing XII', '#2 Playing XII', '#3 Playing XII'] }
+    : activeRatingSort === 'squad'
+    ? { label: 'Full Squad Depth', scoreKey: 'squadDepthRating', gradeKey: 'squadGrade', medals: ['#1 Deepest Squad', '#2 Squad Depth', '#3 Squad Depth'] }
+    : { label: 'Combined Rating', scoreKey: 'overall', gradeKey: 'grade', medals: ['1st · Champion', '2nd · Runner-Up', '3rd · Contender'] };
+
+  // Render Top 3 Championship Podium (with Franchise Crest + Manager Profile Picture!)
+  const podiumEl = $('ratingsPodium');
+  if (podiumEl) {
+    const top3 = list.slice(0, 3);
+    if (top3.length >= 2) {
+      podiumEl.classList.remove('hidden');
+      podiumEl.innerHTML = top3.map((t, i) => `
+        <div class="podium-card podium-${i + 1}" style="animation-delay:${i * 75}ms">
+          <div class="podium-stripe" style="background:${t.color || 'var(--accent)'}"></div>
+          <div class="podium-top-row">
+            <span class="podium-medal">${boardMeta.medals[i]}</span>
+            ${renderFranchiseCrest(t.teamId, 'sm')}
+          </div>
+          <div>
+            <h3 style="font-size:17.5px;font-weight:800;letter-spacing:-0.015em;">${escapeHtml(t.teamName)}</h3>
+            <div class="podium-owner-row">
+              ${renderAvatarHtml(t.ownerName, t.ownerPicture, 'mgr-avatar-sm')}
+              <div class="podium-owner-meta">
+                <strong>${escapeHtml(t.ownerName)}</strong>
+                <span>${t.captain ? `Captain: ${escapeHtml(t.captain.name)} (C)` : (t.ownerTagline ? escapeHtml(t.ownerTagline) : t.teamId)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="podium-score-row">
+            <div class="podium-big-score mono">${t[boardMeta.scoreKey]}<span>/100</span></div>
+            <span class="podium-grade-pill">Grade ${t[boardMeta.gradeKey]}</span>
+          </div>
+          <div class="podium-split">
+            <div class="podium-mini">Playing XII<strong class="mono">${t.playing12Rating}/100 (${t.playing12Grade})</strong></div>
+            <div class="podium-mini">Squad Depth<strong class="mono">${t.squadDepthRating}/100 (${t.squadGrade})</strong></div>
+          </div>
+        </div>
+      `).join('');
+    } else {
+      podiumEl.classList.add('hidden');
+    }
+  }
+
+  const aw = r.awards;
+  $('awardsGrid').innerHTML = `
+    <div class="award-card">
+      <div class="award-ico amber"><svg class="ico" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></div>
+      <div><div class="muted tiny">Overall Champion</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '—'}</h3></div>
+    </div>
+    <div class="award-card">
+      <div class="award-ico"><svg class="ico" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>
+      <div><div class="muted tiny">Top Playing XII</div><h3>${aw.bestPlaying12Team ? `${aw.bestPlaying12Team.teamId} (${aw.bestPlaying12Team.score}/100)` : '—'}</h3></div>
+    </div>
+    <div class="award-card">
+      <div class="award-ico green"><svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+      <div><div class="muted tiny">Top Squad Depth</div><h3>${aw.bestBenchTeam ? `${aw.bestBenchTeam.teamId} (${aw.bestBenchTeam.score}/100)` : '—'}</h3></div>
+    </div>
+    <div class="award-card">
+      <div class="award-ico amber"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+      <div><div class="muted tiny">Highest Signing</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} · ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
+    </div>
+    <div class="award-card">
+      <div class="award-ico green"><svg class="ico" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></div>
+      <div><div class="muted tiny">Best Value Steal</div><h3>${aw.bestSteal ? `${escapeHtml(aw.bestSteal.name)} · ${fmtLakhs(aw.bestSteal.price)} (${aw.bestSteal.teamId})` : '—'}</h3></div>
+    </div>
+  `;
+
+  $('btnResetAIRankings')?.classList.toggle('hidden', !(isHost && r.hostReordered));
+  if ($('rankingsCountLabel')) {
+    const sortTitle = activeRatingSort === 'playing12' ? `Playing XII Leaderboard · ${list.length} Franchises`
+      : activeRatingSort === 'squad' ? `Full Squad & Bench Depth Leaderboard · ${list.length} Franchises`
+      : `Combined Overall Standings (60% XII + 40% Squad) · ${list.length} Franchises`;
+    $('rankingsCountLabel').textContent = sortTitle;
+  }
+
+  $('rankingsList').innerHTML = list.map((t, idx) => {
+    const bc = t.backupChecklist || {};
+    const displayRank = idx + 1;
+    const rankPad = String(displayRank).padStart(2, '0');
+    const minReq = t.minSquadRequired || 18;
+    const rep = t.aiReport || null;
+    const cap = t.captain || null;
+    const capMetric = t.metrics.captaincy ?? 70;
+    // Host can independently customize order on ALL THREE leaderboards!
+    const reorderBtns = isHost ? `
+      <span class="host-reorder-ctrls">
+        <button type="button" class="btn btn-secondary btn-xs" onclick="hostMoveRank('${t.teamId}', 'up', '${activeRatingSort}')" ${idx === 0 ? 'disabled' : ''} title="Move up">&uarr;</button>
+        <button type="button" class="btn btn-secondary btn-xs" onclick="hostMoveRank('${t.teamId}', 'down', '${activeRatingSort}')" ${idx === list.length - 1 ? 'disabled' : ''} title="Move down">&darr;</button>
+      </span>
+    ` : '';
+
+    return `
+    <article class="rank-card ${displayRank === 1 ? 'champ' : ''}" style="animation-delay:${Math.min(idx * 45, 320)}ms">
+      <div class="rank-accent-bar" style="background:${t.color || 'var(--accent)'}"></div>
+      <div class="rank-head">
+        <div class="rank-title-wrap">
+          <div class="rank-num-badge mono">${rankPad}</div>
+          ${renderFranchiseCrest(t.teamId, 'md')}
+          <div>
+            <div class="rank-title-row">
+              <h3>${escapeHtml(t.teamName)} (${t.teamId})</h3>
+              ${cap ? `<span class="cap-tag-inline">Captain: ${escapeHtml(cap.name)} (C)</span>` : ''}
+              ${reorderBtns}
+            </div>
+            <div class="rank-owner-row">
+              ${renderAvatarHtml(t.ownerName, t.ownerPicture, 'mgr-avatar-md')}
+              <div class="rank-owner-meta">
+                <strong>${escapeHtml(t.ownerName)}</strong>
+                <span>${t.ownerTagline ? escapeHtml(t.ownerTagline) : `${t.squadCount}/25 Players · OS ${t.overseasCount}/8 · Spent ${fmtLakhs(t.spentLakhs)}`}</span>
+              </div>
+            </div>
+            <div class="rank-meta-pills">
+              <span class="rank-meta-chip mono">${t.squadCount}/25 Players</span>
+              <span class="rank-meta-chip">BAT ${t.roleSplit.BAT} · WK ${t.roleSplit.WK} · AR ${t.roleSplit.AR} · BOWL ${t.roleSplit.BOWL}</span>
+              <span class="rank-meta-chip">OS ${t.overseasCount}/8</span>
+              <span class="rank-meta-chip mono">Spent ${fmtLakhs(t.spentLakhs)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="dual-rating-boxes">
+          <div class="rating-box ${activeRatingSort === 'combined' ? 'primary' : ''}">
+            <span class="rbox-lbl">Combined (60/40)</span>
+            <div class="rbox-val"><strong class="mono">${t.overall}/100</strong> <span class="rbox-grade">${t.grade}</span></div>
+            <small class="tiny muted">Rank #${t.rank} of ${list.length}</small>
+          </div>
+          <div class="rating-box ${activeRatingSort === 'playing12' ? 'primary' : ''}">
+            <span class="rbox-lbl">Playing XII</span>
+            <div class="rbox-val"><strong class="mono">${t.playing12Rating}/100</strong> <span class="rbox-grade">${t.playing12Grade}</span></div>
+            <small class="tiny muted">XII Rank #${t.playing12Rank}</small>
+          </div>
+          <div class="rating-box ${activeRatingSort === 'squad' ? 'primary' : ''}">
+            <span class="rbox-lbl">Full Squad Depth</span>
+            <div class="rbox-val"><strong class="mono">${t.squadDepthRating}/100</strong> <span class="rbox-grade">${t.squadGrade}</span></div>
+            <small class="tiny muted">Squad Rank #${t.squadRank}</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        ${Object.entries({
+          'XII Batting': t.metrics.batting,
+          'XII Bowling': t.metrics.bowling,
+          'Captaincy': capMetric,
+          'All-Round': t.metrics.allRound,
+          'Balance': t.metrics.balance,
+          'Recent Form': t.metrics.formStars,
+          'Backup Cover': t.metrics.backupCoverage,
+          'Bench Quality': t.metrics.benchQuality,
+          'Purse Value': t.metrics.value
+        }).map(([k, v]) => `
+          <div class="metric-tile">
+            <div class="metric-tile-top"><span>${k}</span><strong class="mono">${v}</strong></div>
+            <div class="bar-bg"><div class="bar-fg ${metricBarClass(v)}" style="width:${v}%"></div></div>
+          </div>
+        `).join('')}
+      </div>
+
+      ${(t.strengths?.length || t.gaps?.length) ? `
+        <div class="sg-grid">
+          <div class="sg-box strengths">
+            <div class="sg-title">Key Strengths</div>
+            <ul>${(t.strengths || []).slice(0, 3).map(s => `<li>&bull; ${escapeHtml(s)}</li>`).join('')}</ul>
+          </div>
+          <div class="sg-box gaps">
+            <div class="sg-title">Watchouts &amp; Gaps</div>
+            <ul>${(t.gaps || []).slice(0, 3).map(g => `<li>&bull; ${escapeHtml(g)}</li>`).join('')}</ul>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="backup-check-row">
+        <span class="bcheck ${t.meetsMinSquad ? 'ok' : 'miss'}">${t.meetsMinSquad ? `Min ${minReq} Met (${t.squadCount})` : `Under Min (${t.squadCount}/${minReq})`}</span>
+        <span class="bcheck ${bc.backupWK ? 'ok' : 'miss'}">${bc.backupWK ? 'Backup WK' : 'No Backup WK'}</span>
+        <span class="bcheck ${bc.backupBat ? 'ok' : 'miss'}">${bc.backupBat ? 'Backup Batter' : 'No Backup Batter'}</span>
+        <span class="bcheck ${bc.backupAR ? 'ok' : 'miss'}">${bc.backupAR ? 'Backup AR' : 'No Backup AR'}</span>
+        <span class="bcheck ${bc.backupBowl ? 'ok' : 'miss'}">${bc.backupBowl ? '2+ Backup Bowlers' : 'Thin Bowl Bench'}</span>
+        <span class="bcheck ${bc.backupOS ? 'ok' : 'miss'}">${bc.backupOS ? 'OS Reserve' : 'No OS Reserve'}</span>
+      </div>
+
+      ${rep ? `
+        <div class="eval-report-box">
+          <div class="eval-report-head">
+            <span class="eval-report-title">Scouting Report &middot; #${displayRank} (${t[boardMeta.scoreKey]}/100, Grade ${t[boardMeta.gradeKey]})</span>
+            <span class="eval-formula-pill mono">60% XII (${t.playing12Rating}) + 40% Squad (${t.squadDepthRating}) = ${t.overall}</span>
+          </div>
+          <div class="eval-report-body">
+            <p class="eval-lead">${escapeHtml(rep.headline)}</p>
+            <div class="eval-pillars-grid">
+              <div class="eval-subblock">
+                <div class="eval-subblock-head"><span>Batting Order</span><span class="mono">${t.metrics.batting}/100</span></div>
+                <p>${escapeHtml(rep.batting)}</p>
+              </div>
+              <div class="eval-subblock">
+                <div class="eval-subblock-head"><span>Bowling &amp; Phases</span><span class="mono">${t.metrics.bowling}/100</span></div>
+                <p>${escapeHtml(rep.bowling)}</p>
+              </div>
+              ${rep.captaincy ? `
+                <div class="eval-subblock">
+                  <div class="eval-subblock-head"><span>Captaincy &amp; Leadership</span><span class="mono">${capMetric}/100</span></div>
+                  <p>${escapeHtml(rep.captaincy)}</p>
+                </div>
+              ` : ''}
+              <div class="eval-subblock">
+                <div class="eval-subblock-head"><span>Squad Depth &amp; Value</span><span class="mono">${t.squadDepthRating}/100</span></div>
+                <p>${escapeHtml(rep.depth)}</p>
+              </div>
+            </div>
+            <div class="eval-takeaway"><strong>Verdict:</strong> ${escapeHtml(rep.takeaway)}</div>
+          </div>
+        </div>
+      ` : (t.aiExplanation ? `
+        <div class="eval-report-box">
+          <div class="eval-report-head">
+            <span class="eval-report-title">Scouting Report &middot; #${displayRank} (${t[boardMeta.scoreKey]}/100, Grade ${t[boardMeta.gradeKey]})</span>
+          </div>
+          <div class="eval-report-body"><p class="eval-lead">${escapeHtml(t.aiExplanation)}</p></div>
+        </div>
+      ` : '')}
+
+      <div style="margin-top:16px;"><strong class="tiny muted">Batting Order (#1–#${t.bestXI.length}) &amp; Impact Players (${(t.impactSubs || []).length})</strong></div>
+      <div class="xi-grid">
+        ${t.bestXI.map((p, bi) => {
+          const isCap = cap && cap.id === p.id;
+          return `<span class="xi-chip ${isCap ? 'cap-chip' : ''}"><strong class="mono">#${bi + 1}</strong> ${escapeHtml(p.name)}${isCap ? ' (C)' : ''} &middot; ${p.role}${p.overseas ? ' OS' : ''} &middot; <strong class="mono">${p.ovr}</strong></span>`;
+        }).join('')}
+        ${(t.impactSubs && t.impactSubs.length ? t.impactSubs : (t.impactSub ? [t.impactSub] : [])).map(p => `<span class="xi-chip impact-chip">IMP ${escapeHtml(p.name)} &middot; ${p.role}${p.overseas ? ' OS' : ''} &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
+      </div>
+      ${t.bowlingPlan ? `
+        <div class="bowl-phase-summary">
+          <span class="bowl-phase-tag"><strong>Powerplay (1–6):</strong> ${(t.bowlingPlan.powerplay || []).map(b => escapeHtml(b.name)).join(', ') || '—'}</span>
+          <span class="bowl-phase-tag"><strong>Middle (7–15):</strong> ${(t.bowlingPlan.middle || []).map(b => escapeHtml(b.name)).join(', ') || '—'}</span>
+          <span class="bowl-phase-tag"><strong>Death (16–20):</strong> ${(t.bowlingPlan.death || []).map(b => escapeHtml(b.name)).join(', ') || '—'}</span>
+        </div>
+      ` : ''}
+
+      ${t.bench && t.bench.length ? `
+        <div style="margin-top:12px;"><strong class="tiny muted">Bench Reserves (${t.bench.length})</strong></div>
+        <div class="xi-grid">
+          ${t.bench.map(p => `<span class="xi-chip">${escapeHtml(p.name)} &middot; ${p.role}${p.overseas ? ' OS' : ''} &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
+        </div>
+      ` : ''}
+    </article>
+  `;
+  }).join('');
+}
+
+document.querySelectorAll('#ratingSortPills .filter-pill').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.rsort === activeRatingSort);
   });
 
@@ -1945,6 +2543,7 @@ function renderTradeWindow() {
     const activeTeams = Object.values(state.teams).filter(t => t.squad.length > 0);
     qBar.innerHTML = activeTeams.map(t => `
       <button type="button" class="trade-inspect-chip" onclick="inspectTeamById('${t.id}')" title="Inspect ${escapeHtml(t.name)} squad">
+        ${renderFranchiseCrest(t.id, 'xs')}
         <span class="buy-team-tag" style="background:${t.color};color:${t.text}">${t.id}</span>
         <span class="mono">${fmtLakhs(t.purseLakhs)}</span>
       </button>
@@ -2125,6 +2724,7 @@ function renderOnlineManagers() {
     return `
       <span class="online-mgr-pill ${isOff ? 'offline' : ''}">
         <span class="online-mgr-dot"></span>
+        ${m.picture ? renderAvatarHtml(m.name, m.picture, 'mgr-avatar-sm') : ''}
         <span class="online-mgr-team" style="${badgeStyle}">${escapeHtml(m.teamId || 'SPEC')}</span>
         <span>${escapeHtml(m.name)}${isMe ? ' (You)' : ''}${isOff ? ' · Offline' : ''}</span>
       </span>
@@ -2301,8 +2901,8 @@ $('btnMobileStatsToggle')?.addEventListener('click', () => {
 
 
 // Host Final Rankings Reorder & Reset (v5.8)
-window.hostMoveRank = (teamId, direction) => {
-  socket.emit('host:reorderRankings', { teamId, direction }, (res) => {
+window.hostMoveRank = (teamId, direction, category = 'combined') => {
+  socket.emit('host:reorderRankings', { teamId, direction, category }, (res) => {
     if (!res?.ok && res?.error) showToast(res.error, 'err');
   });
 };
