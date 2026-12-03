@@ -348,14 +348,31 @@ function triggerUndoAccelerated() {
 $('btnUndoAccel')?.addEventListener('click', triggerUndoAccelerated);
 $('btnUndoAccelLive')?.addEventListener('click', triggerUndoAccelerated);
 $('btnFinish').onclick = () => {
-  if (confirm('Finish the auction and move to Playing XII selection? (All teams must have at least 18 players.)')) {
-    socket.emit('host:finish', {}, (res) => {
-      if (!res?.ok && res?.error) {
-        showToast(res.error, 'err');
+  if (!confirm('End the live auction and proceed to the Post-Auction Trade Window?')) return;
+  socket.emit('host:finish', { force: false }, (res) => {
+    if (res?.ok) return;
+    if (res?.canForce) {
+      if (confirm(`${res.error}\n\nForce end the auction and proceed to the Trade Window anyway?`)) {
+        socket.emit('host:finish', { force: true }, (res2) => {
+          if (!res2?.ok && res2?.error) showToast(res2.error, 'err');
+        });
       }
-    });
-  }
+      return;
+    }
+    if (res?.error) showToast(res.error, 'err');
+  });
 };
+
+$('hostReleaseTeamSelect')?.addEventListener('change', (e) => {
+  const teamId = e.target.value;
+  e.target.value = '';
+  if (!teamId) return;
+  if (!confirm(`Release ${teamId} from its offline manager so another person (or their new account) can claim it?`)) return;
+  socket.emit('host:releaseTeam', { teamId }, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast(`${teamId} released! Any manager can now tap ${teamId} in Franchise Purses to claim it.`, 'ok');
+  });
+});
 $('jumpSetSelect').onchange = (e) => {
   if (e.target.value) {
     socket.emit('host:jumpSet', { setNum: Number(e.target.value) });
@@ -519,6 +536,13 @@ function renderAll() {
     const hts = $('hostTimerSelect');
     if (hts && state.settings?.timerSec) hts.value = String(state.settings.timerSec);
     $('btnUndoAccelLive')?.classList.toggle('hidden', !(isHost && state.hasPreAccelSnapshot));
+    const relSel = $('hostReleaseTeamSelect');
+    if (relSel) {
+      const offlineOwned = Object.values(state.teams).filter(t => t.ownerSessionId && (!t.online || t.isBot));
+      relSel.classList.toggle('hidden', !(isHost && offlineOwned.length > 0));
+      relSel.innerHTML = '<option value="">Release Offline Team...</option>' +
+        offlineOwned.map(t => `<option value="${t.id}">Release ${t.id} (${escapeHtml(t.ownerName || 'Offline')})</option>`).join('');
+    }
     renderArena();
   } else if (state.status === 'ACCEL_NOMINATE') {
     $('hostAccelCtrls').classList.toggle('hidden', !isHost);
@@ -788,11 +812,66 @@ function updateTimerUI() {
 function renderStats() {
   const p = state?.currentPlayer;
   if (!p) return;
-  const st = p.stats[activeStatsTab];
+
+  const cached = playerFullStatsClientCache.get(p.name);
+  const live = cached?.liveStats;
+  const quick = live?.quick;
+  const badge = $('statsSourceBadge');
+  if (badge) {
+    if (live?.source) {
+      badge.textContent = `LIVE · ${live.source.toUpperCase()}`;
+    } else if (cached) {
+      badge.textContent = 'AUCTION REGISTER STATS';
+    } else {
+      badge.textContent = 'FETCHING CRICBUZZ / ESPN STATS...';
+    }
+  }
+
   let html = '';
+  const liveRow = activeStatsTab === 'ipl'
+    ? quick?.ipl
+    : activeStatsTab === 'intl'
+    ? quick?.t20i
+    : (quick?.t20 || quick?.odi || quick?.test);
+
+  if (liveRow) {
+    const isBowler = p.role === 'BOWL';
+    if (isBowler) {
+      html = `
+        <div class="stat-box"><div class="k">${escapeHtml(liveRow.format)} Mat</div><div class="v mono">${escapeHtml(liveRow.matches)}</div></div>
+        <div class="stat-box"><div class="k">Wickets</div><div class="v mono gold">${escapeHtml(liveRow.wkts)}</div></div>
+        <div class="stat-box"><div class="k">Economy</div><div class="v mono">${escapeHtml(liveRow.econ)}</div></div>
+        <div class="stat-box"><div class="k">Bowl Avg</div><div class="v mono">${escapeHtml(liveRow.bowlAvg)}</div></div>
+        <div class="stat-box"><div class="k">Best (BBI)</div><div class="v mono">${escapeHtml(liveRow.bbi)}</div></div>
+        <div class="stat-box"><div class="k">Runs / SR</div><div class="v mono">${escapeHtml(liveRow.runs)} / ${escapeHtml(liveRow.sr)}</div></div>
+      `;
+    } else if (p.role === 'AR') {
+      html = `
+        <div class="stat-box"><div class="k">${escapeHtml(liveRow.format)} Mat</div><div class="v mono">${escapeHtml(liveRow.matches)}</div></div>
+        <div class="stat-box"><div class="k">Runs (HS)</div><div class="v mono gold">${escapeHtml(liveRow.runs)} (${escapeHtml(liveRow.hs)})</div></div>
+        <div class="stat-box"><div class="k">Avg / SR</div><div class="v mono">${escapeHtml(liveRow.avg)} / ${escapeHtml(liveRow.sr)}</div></div>
+        <div class="stat-box"><div class="k">Wickets</div><div class="v mono gold">${escapeHtml(liveRow.wkts)}</div></div>
+        <div class="stat-box"><div class="k">Economy</div><div class="v mono">${escapeHtml(liveRow.econ)}</div></div>
+        <div class="stat-box"><div class="k">Best (BBI)</div><div class="v mono">${escapeHtml(liveRow.bbi)}</div></div>
+      `;
+    } else {
+      html = `
+        <div class="stat-box"><div class="k">${escapeHtml(liveRow.format)} Mat</div><div class="v mono">${escapeHtml(liveRow.matches)}</div></div>
+        <div class="stat-box"><div class="k">Runs</div><div class="v mono gold">${escapeHtml(liveRow.runs)}</div></div>
+        <div class="stat-box"><div class="k">High Score</div><div class="v mono">${escapeHtml(liveRow.hs)}</div></div>
+        <div class="stat-box"><div class="k">Avg / SR</div><div class="v mono">${escapeHtml(liveRow.avg)} / ${escapeHtml(liveRow.sr)}</div></div>
+        <div class="stat-box"><div class="k">50s / 100s</div><div class="v mono">${escapeHtml(liveRow.fifties)} / ${escapeHtml(liveRow.hundreds)}</div></div>
+        <div class="stat-box"><div class="k">4s / 6s</div><div class="v mono">${escapeHtml(liveRow.fours)} / ${escapeHtml(liveRow.sixes)}</div></div>
+      `;
+    }
+    $('statsContent').innerHTML = html;
+    return;
+  }
+
+  // Fallback while fetching or if player has no stats in this specific format
+  const st = p.stats[activeStatsTab];
   if (activeStatsTab === 'ipl') {
     html = `
-      <div class="stat-box"><div class="k">IPL 2026</div><div class="v gold" style="font-size:12.5px">${escapeHtml(st.season2026)}</div></div>
       <div class="stat-box"><div class="k">Matches</div><div class="v mono">${st.matches}</div></div>
       <div class="stat-box"><div class="k">Runs</div><div class="v mono">${st.runs}</div></div>
       <div class="stat-box"><div class="k">Avg / SR</div><div class="v mono">${st.avg} / ${st.sr}</div></div>
@@ -821,26 +900,31 @@ function renderStats() {
 }
 
 async function loadLiveBio(name) {
-  $('playerBio').textContent = 'Fetching live verified profile...';
+  $('playerBio').textContent = 'Fetching live Cricbuzz & ESPNcricinfo career stats...';
   $('playerPhoto').classList.add('hidden');
   $('playerInitials').classList.remove('hidden');
+  if ($('statsSourceBadge')) $('statsSourceBadge').textContent = 'FETCHING LIVE STATS...';
+
   try {
-    const r = await fetch(`/api/player-bio?name=${encodeURIComponent(name)}`);
-    const d = await r.json();
+    let data = playerFullStatsClientCache.get(name);
+    if (!data) {
+      const r = await fetch(`/api/player-full-stats?name=${encodeURIComponent(name)}`);
+      data = await r.json();
+      playerFullStatsClientCache.set(name, data);
+    }
     if (lastBioPlayer !== name) return;
-    $('playerBio').textContent = d.extract.slice(0, 210) + (d.extract.length > 210 ? '...' : '');
-    $('playerLinks').innerHTML = `
-      <a href="${d.wikiUrl}" target="_blank" rel="noopener">Wikipedia ↗</a>
-      <a href="${d.cricinfoUrl}" target="_blank" rel="noopener">ESPNcricinfo ↗</a>
-      <a href="${d.iplUrl}" target="_blank" rel="noopener">IPLT20 ↗</a>
-    `;
-    if (d.thumbnail) {
-      $('playerPhoto').src = d.thumbnail;
+    const bio = data.bio || {};
+    $('playerBio').textContent = (bio.extract || 'Registered IPL Mega Auction player.').slice(0, 210) + ((bio.extract || '').length > 210 ? '...' : '');
+    if (bio.thumbnail) {
+      $('playerPhoto').src = bio.thumbnail;
       $('playerPhoto').classList.remove('hidden');
       $('playerInitials').classList.add('hidden');
     }
+    renderStats();
   } catch {
+    if (lastBioPlayer !== name) return;
     $('playerBio').textContent = 'Registered IPL Mega Auction player.';
+    if ($('statsSourceBadge')) $('statsSourceBadge').textContent = 'AUCTION REGISTER STATS';
   }
 }
 
@@ -990,12 +1074,18 @@ function openSquadModal(team) {
   const wk = team.squad.filter(p => p.role === 'WK').length;
   const ar = team.squad.filter(p => p.role === 'AR').length;
   const bowl = team.squad.filter(p => p.role === 'BOWL').length;
+  const isHost = state.hostSessionId === SESSION_ID;
+  const myTeamId = state.participants[SESSION_ID]?.teamId;
+  const canRelease = isHost && team.ownerSessionId && (!team.online || team.isBot);
+  const canClaimMidGame = !myTeamId && (!team.ownerSessionId || team.isBot);
   $('squadModalMeta').innerHTML = `
     <span>Purse: <strong class="mono gold">${fmtLakhs(team.purseLakhs)}</strong></span>
     <span>Safe Max Bid: <strong class="mono">${fmtLakhs(team.maxAllowedBid)}</strong></span>
     <span>Squad: <strong>${team.squad.length}/${state.settings.maxSquad}</strong></span>
     <span>OS: <strong>${team.overseasCount}/${state.settings.maxOverseas}</strong></span>
     <span>BAT ${bat} • WK ${wk} • AR ${ar} • BOWL ${bowl}</span>
+    ${canRelease ? `<button type="button" class="btn btn-danger btn-xs" onclick="hostReleaseTeamFromModal('${team.id}')">Release Offline Team</button>` : ''}
+    ${canClaimMidGame ? `<button type="button" class="btn btn-primary btn-xs" onclick="claimOpenTeamFromModal('${team.id}')">Claim ${team.id} Franchise</button>` : ''}
   `;
   $('squadModalBody').innerHTML = team.squad.length === 0
     ? '<p class="muted">No players signed yet.</p>'
@@ -1071,101 +1161,136 @@ window.openPlayerDetail = async function openPlayerDetail(playerName) {
   $('pdModalTitle').textContent = playerName;
   modal.classList.remove('hidden');
 
-  // Show immediate local preview + live web loading indicator
   const cachedLocal = allPlayersCache.find(p => p.name.toLowerCase() === playerName.toLowerCase())
     || (state?.currentPlayer?.name?.toLowerCase() === playerName.toLowerCase() ? state.currentPlayer : null);
 
-  body.innerHTML = renderPlayerDossierHTML(playerName, cachedLocal, null, null, true);
+  const existing = playerFullStatsClientCache.get(playerName);
+  if (existing) {
+    body.innerHTML = renderPlayerDossierHTML(playerName, existing.local || cachedLocal, existing.bio, existing.liveStats, existing.webStats, false);
+    return;
+  }
+
+  body.innerHTML = renderPlayerDossierHTML(playerName, cachedLocal, null, null, null, true);
 
   try {
-    let data = playerFullStatsClientCache.get(playerName);
-    if (!data) {
-      const r = await fetch(`/api/player-full-stats?name=${encodeURIComponent(playerName)}`);
-      data = await r.json();
-      playerFullStatsClientCache.set(playerName, data);
-    }
+    const r = await fetch(`/api/player-full-stats?name=${encodeURIComponent(playerName)}`);
+    const data = await r.json();
+    playerFullStatsClientCache.set(playerName, data);
     if ($('pdModalTitle').textContent !== playerName) return;
-    body.innerHTML = renderPlayerDossierHTML(playerName, data.local || cachedLocal, data.bio, data.webStats, false);
+    body.innerHTML = renderPlayerDossierHTML(playerName, data.local || cachedLocal, data.bio, data.liveStats, data.webStats, false);
   } catch {
-    body.innerHTML = renderPlayerDossierHTML(playerName, cachedLocal, null, null, false);
+    body.innerHTML = renderPlayerDossierHTML(playerName, cachedLocal, null, null, null, false);
   }
 };
 
-function renderPlayerDossierHTML(name, local, bio, webStats, loading) {
+function renderPlayerDossierHTML(name, local, bio, liveStats, webStats, loading) {
   const initials = name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const thumb = bio?.thumbnail;
   const ovr = local?.ovr ?? '—';
   const form = local?.form || '';
   const sub = local
-    ? `${local.country} ${local.overseas ? '(OS)' : '(IND)'} • ${local.role} • ${local.style} • Base ${fmtLakhs(local.basePrice)}`
-    : (webStats ? `${webStats.country || ''} • ${webStats.role || ''}` : 'IPL Mega Auction Player');
+    ? `${local.country} ${local.overseas ? '(OS)' : '(IND)'} · ${local.role} · ${local.style} · Base ${fmtLakhs(local.basePrice)}`
+    : (webStats ? `${webStats.country || ''} · ${webStats.role || ''}` : 'IPL Mega Auction Player');
 
-  let webSection = '';
+  let statsSection = '';
   if (loading) {
-    webSection = `<div class="pd-loading">Pulling live career stats from web (Test / ODI / T20I / FC / List A / T20 / IPL)...</div>`;
-  } else if (webStats && webStats.columns && webStats.columns.length > 0) {
-    const cols = webStats.columns;
-    const rows = [
-      ['Matches', c => c.matches],
-      ['Runs Scored', c => c.runs],
-      ['Batting Avg', c => c.batAvg],
-      ['100s / 50s', c => c.hundredsFifties],
-      ['Top Score', c => c.topScore],
-      ['Balls Bowled', c => c.deliveries],
-      ['Wickets', c => c.wickets],
-      ['Bowling Avg', c => c.bowlAvg],
-      ['5 Wkts in Inn', c => c.fivefor],
-      ['Best Bowling', c => c.bestBowling],
-      ['Catches / St', c => c.catchesStumpings]
-    ];
-    webSection = `
-      <div>
-        <div class="pd-section-title">
-          <span>Live Career Statistics (Pulled from Web)</span>
-          <span class="pd-web-badge">VERIFIED WIKIPEDIA INFOBOX</span>
-        </div>
-        ${webStats.batting || webStats.bowling ? `<p class="muted tiny" style="margin-bottom:8px;">${webStats.batting ? `<strong>Bat:</strong> ${escapeHtml(webStats.batting)}` : ''}${webStats.batting && webStats.bowling ? ' &nbsp;•&nbsp; ' : ''}${webStats.bowling ? `<strong>Bowl:</strong> ${escapeHtml(webStats.bowling)}` : ''}</p>` : ''}
-        <div class="pd-table-wrap">
-          <table class="pd-web-table mono">
-            <thead>
-              <tr>
-                <th>Metric</th>
-                ${cols.map(c => `<th>${escapeHtml(c.format)}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody>
-              ${rows.map(([label, fn]) => `
+    statsSection = `<div class="pd-loading">Fetching live Batting &amp; Bowling Career Stats from Cricbuzz &amp; ESPNcricinfo...</div>`;
+  } else if (liveStats && ((liveStats.batting && liveStats.batting.length) || (liveStats.bowling && liveStats.bowling.length))) {
+    const batRows = liveStats.batting || [];
+    const bowlRows = liveStats.bowling || [];
+    const srcLabel = `LIVE · ${String(liveStats.source || 'CRICBUZZ / ESPNCRICINFO').toUpperCase()}`;
+
+    statsSection = `
+      ${batRows.length ? `
+        <div>
+          <div class="pd-section-title">
+            <span>Batting Career Summary</span>
+            <span class="pd-web-badge">${escapeHtml(srcLabel)}</span>
+          </div>
+          <div class="pd-table-wrap">
+            <table class="pd-web-table mono">
+              <thead>
                 <tr>
-                  <td>${label}</td>
-                  ${cols.map(c => `<td>${escapeHtml(fn(c))}</td>`).join('')}
+                  <th>Format</th><th>M</th><th>Inn</th><th>Runs</th><th>HS</th><th>Avg</th><th>SR</th><th>100s</th><th>50s</th><th>4s</th><th>6s</th>
                 </tr>
-              `).join('')}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                ${batRows.map(r => `
+                  <tr>
+                    <td><strong>${escapeHtml(r.format)}</strong></td>
+                    <td>${escapeHtml(r.matches)}</td>
+                    <td>${escapeHtml(r.innings)}</td>
+                    <td class="gold"><strong>${escapeHtml(r.runs)}</strong></td>
+                    <td>${escapeHtml(r.hs)}</td>
+                    <td>${escapeHtml(r.avg)}</td>
+                    <td>${escapeHtml(r.sr)}</td>
+                    <td>${escapeHtml(r.hundreds)}</td>
+                    <td>${escapeHtml(r.fifties)}</td>
+                    <td>${escapeHtml(r.fours)}</td>
+                    <td>${escapeHtml(r.sixes)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      ` : ''}
+
+      ${bowlRows.length ? `
+        <div>
+          <div class="pd-section-title">
+            <span>Bowling Career Summary</span>
+            <span class="pd-web-badge">${escapeHtml(srcLabel)}</span>
+          </div>
+          <div class="pd-table-wrap">
+            <table class="pd-web-table mono">
+              <thead>
+                <tr>
+                  <th>Format</th><th>M</th><th>Inn</th><th>Balls</th><th>Runs</th><th>Wkts</th><th>BBI</th><th>Econ</th><th>Avg</th><th>SR</th><th>5W</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${bowlRows.map(r => `
+                  <tr>
+                    <td><strong>${escapeHtml(r.format)}</strong></td>
+                    <td>${escapeHtml(r.matches)}</td>
+                    <td>${escapeHtml(r.innings)}</td>
+                    <td>${escapeHtml(r.balls || '—')}</td>
+                    <td>${escapeHtml(r.runs || '—')}</td>
+                    <td class="gold"><strong>${escapeHtml(r.wickets)}</strong></td>
+                    <td>${escapeHtml(r.bbi)}</td>
+                    <td>${escapeHtml(r.econ)}</td>
+                    <td>${escapeHtml(r.avg)}</td>
+                    <td>${escapeHtml(r.sr || '—')}</td>
+                    <td>${escapeHtml(r.fiveW)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : ''}
     `;
   } else {
-    webSection = `
+    statsSection = `
       <div class="pd-db-card">
-        <h5>🌐 Live Web Career Table</h5>
-        <p class="muted tiny">No structured Wikipedia career table found for this emerging player yet. Full auction database stats are shown below, or open ESPNcricinfo / IPLT20 links above.</p>
+        <h5>Career Stats Notice</h5>
+        <p class="muted tiny">Live Cricbuzz / ESPNcricinfo tables were not available for this uncapped or emerging player. Auction register summary is shown below.</p>
       </div>
     `;
   }
 
   let dbSection = '';
-  if (local && local.stats) {
+  if (local && local.stats && !liveStats) {
     const ipl = local.stats.ipl;
     const intl = local.stats.intl;
     const dom = local.stats.domestic;
     dbSection = `
       <div>
-        <div class="pd-section-title"><span>IPL Mega Auction Database Breakdown</span></div>
+        <div class="pd-section-title"><span>Auction Register Breakdown</span></div>
         <div class="pd-db-grid">
           <div class="pd-db-card">
-            <h5>IPL (2026 &amp; Career)</h5>
-            <div class="pd-kv"><span>IPL 2026</span><strong class="gold">${escapeHtml(ipl.season2026)}</strong></div>
+            <h5>IPL Register</h5>
             <div class="pd-kv"><span>Matches</span><strong class="mono">${ipl.matches}</strong></div>
             <div class="pd-kv"><span>Runs</span><strong class="mono">${ipl.runs}</strong></div>
             <div class="pd-kv"><span>Avg / SR</span><strong class="mono">${ipl.avg} / ${ipl.sr}</strong></div>
@@ -1176,8 +1301,7 @@ function renderPlayerDossierHTML(name, local, bio, webStats, loading) {
             <div class="pd-kv"><span>Matches</span><strong class="mono">${intl.matches}</strong></div>
             <div class="pd-kv"><span>Runs</span><strong class="mono">${intl.runs}</strong></div>
             <div class="pd-kv"><span>Avg / SR</span><strong class="mono">${intl.avg} / ${intl.sr}</strong></div>
-            <div class="pd-kv"><span>Wickets</span><strong class="mono">${intl.wkts}</strong></div>
-            <div class="pd-kv"><span>Economy</span><strong class="mono">${intl.econ || '—'}</strong></div>
+            <div class="pd-kv"><span>Wickets / Econ</span><strong class="mono">${intl.wkts} / ${intl.econ || '—'}</strong></div>
           </div>
           <div class="pd-db-card">
             <h5>Domestic / Global T20</h5>
@@ -1204,17 +1328,12 @@ function renderPlayerDossierHTML(name, local, bio, webStats, loading) {
           ${form ? `<span class="form-badge ${form}">${form}</span>` : ''}
         </div>
         <div class="player-sub">${escapeHtml(sub)}</div>
-        ${local?.retainedBy ? `<div class="retained-tag">🔓 Ex-${local.retainedBy} Retained (Nov 2026) • Available to Buy</div>` : ''}
+        ${local?.retainedBy ? `<div class="retained-tag">Ex-${local.retainedBy} Retained (Nov 2026) · Available to Buy</div>` : ''}
         ${local?.tags ? `<div class="tag-row">${local.tags.map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
-        <p class="bio-text">${escapeHtml(bio?.extract || (loading ? 'Fetching live web bio...' : 'Registered IPL Mega Auction cricketer.'))}</p>
-        <div class="web-links">
-          <a href="${bio?.wikiUrl || `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(name + ' cricketer')}`}" target="_blank" rel="noopener">Wikipedia ↗</a>
-          <a href="${bio?.cricinfoUrl || `https://www.google.com/search?q=${encodeURIComponent(name + ' ESPNcricinfo IPL stats')}`}" target="_blank" rel="noopener">ESPNcricinfo ↗</a>
-          <a href="${bio?.iplUrl || `https://www.iplt20.com/search?q=${encodeURIComponent(name)}`}" target="_blank" rel="noopener">IPLT20 ↗</a>
-        </div>
+        <p class="bio-text">${escapeHtml(bio?.extract || (loading ? 'Fetching live player profile...' : 'Registered IPL Mega Auction cricketer.'))}</p>
       </div>
     </div>
-    ${webSection}
+    ${statsSection}
     ${dbSection}
   `;
 }
@@ -1882,3 +2001,21 @@ $('btnResetAIRankings')?.addEventListener('click', () => {
     else showToast('Leaderboard reset to official AI rankings.', 'ok');
   });
 });
+
+
+window.hostReleaseTeamFromModal = (teamId) => {
+  if (!confirm(`Release ${teamId} from its offline manager so another person can claim it?`)) return;
+  socket.emit('host:releaseTeam', { teamId }, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    $('squadModal').classList.add('hidden');
+    showToast(`${teamId} released and open to claim!`, 'ok');
+  });
+};
+
+window.claimOpenTeamFromModal = (teamId) => {
+  socket.emit('team:claim', { teamId }, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    $('squadModal').classList.add('hidden');
+    showToast(`You now control ${teamId}!`, 'ok');
+  });
+};

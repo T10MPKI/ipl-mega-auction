@@ -236,26 +236,348 @@ app.get('/api/player-bio', async (req, res) => {
 });
 
 
-// REST API: Live Web Full Career Stats (Wikipedia Infobox Cricketer parser + Summary)
+// REST API: Live Cricbuzz + ESPNcricinfo + Wikipedia Career Stats Engine (v5.16)
 const fullStatsCache = new Map();
+const STATS_TTL_MS = 12 * 60 * 60 * 1000;
+const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+async function fetchTextWithTimeout(url, headers = {}, timeoutMs = 5500) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, {
+      headers: { 'User-Agent': BROWSER_UA, 'Accept-Language': 'en-US,en;q=0.9', ...headers },
+      signal: ctrl.signal
+    });
+    if (!r.ok) return null;
+    return await r.text();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function fetchJsonWithTimeout(url, headers = {}, timeoutMs = 5500) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, {
+      headers: { 'User-Agent': BROWSER_UA, 'Accept': 'application/json', 'Accept-Language': 'en-US,en;q=0.9', ...headers },
+      signal: ctrl.signal
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+function stripHtmlTags(s) {
+  return String(s || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normFormatKey(fmt) {
+  const f = String(fmt || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (f === 'IPL' || f.includes('INDIANPREMIER')) return 'IPL';
+  if (f === 'T20I' || f === 'T20IS' || f === 'T20INTL') return 'T20I';
+  if (f === 'T20' || f === 'T20S') return 'T20';
+  if (f === 'ODI' || f === 'ODIS') return 'ODI';
+  if (f === 'TEST' || f === 'TESTS') return 'Test';
+  if (f === 'FC' || f === 'FIRSTCLASS') return 'FC';
+  if (f === 'LISTA') return 'List A';
+  return String(fmt || '').trim();
+}
+
+function buildQuickSummary(battingRows, bowlingRows) {
+  const map = {};
+  const ensure = (k) => {
+    if (!map[k]) {
+      map[k] = {
+        format: k, matches: '—', innings: '—', runs: '—', hs: '—',
+        avg: '—', sr: '—', fifties: '—', hundreds: '—', fours: '—', sixes: '—',
+        wkts: '—', econ: '—', bowlAvg: '—', bbi: '—', fiveW: '—'
+      };
+    }
+    return map[k];
+  };
+  (battingRows || []).forEach(r => {
+    const k = normFormatKey(r.format);
+    if (!k) return;
+    const o = ensure(k);
+    if (r.matches && r.matches !== '—') o.matches = r.matches;
+    if (r.innings && r.innings !== '—') o.innings = r.innings;
+    if (r.runs && r.runs !== '—') o.runs = r.runs;
+    if (r.hs && r.hs !== '—') o.hs = r.hs;
+    if (r.avg && r.avg !== '—') o.avg = r.avg;
+    if (r.sr && r.sr !== '—') o.sr = r.sr;
+    if (r.fifties && r.fifties !== '—') o.fifties = r.fifties;
+    if (r.hundreds && r.hundreds !== '—') o.hundreds = r.hundreds;
+    if (r.fours && r.fours !== '—') o.fours = r.fours;
+    if (r.sixes && r.sixes !== '—') o.sixes = r.sixes;
+  });
+  (bowlingRows || []).forEach(r => {
+    const k = normFormatKey(r.format);
+    if (!k) return;
+    const o = ensure(k);
+    if (o.matches === '—' && r.matches && r.matches !== '—') o.matches = r.matches;
+    if (r.wickets && r.wickets !== '—') o.wkts = r.wickets;
+    if (r.econ && r.econ !== '—') o.econ = r.econ;
+    if (r.avg && r.avg !== '—') o.bowlAvg = r.avg;
+    if (r.bbi && r.bbi !== '—') o.bbi = r.bbi;
+    if (r.fiveW && r.fiveW !== '—') o.fiveW = r.fiveW;
+  });
+  return {
+    ipl: map['IPL'] || null,
+    t20i: map['T20I'] || null,
+    t20: map['T20'] || null,
+    odi: map['ODI'] || null,
+    test: map['Test'] || null
+  };
+}
+
+// --- SOURCE 1: CRICBUZZ LIVE PROFILE SCRAPER ---
+async function findCricbuzzProfileUrl(name) {
+  const q = encodeURIComponent(`site:cricbuzz.com/profiles ${name}`);
+  const html = await fetchTextWithTimeout(`https://html.duckduckgo.com/html/?q=${q}`, {}, 5000);
+  if (!html) return null;
+  const decoded = html.replace(/%2F/gi, '/').replace(/%3A/gi, ':');
+  const m = decoded.match(/https?:\/\/(?:www\.)?cricbuzz\.com\/profiles\/(\d+)\/([a-z0-9-]+)/i);
+  if (m) return `https://www.cricbuzz.com/profiles/${m[1]}/${m[2]}`;
+  const m2 = decoded.match(/https?:\/\/(?:www\.)?cricbuzz\.com\/profiles\/(\d+)/i);
+  if (m2) return `https://www.cricbuzz.com/profiles/${m2[1]}`;
+  return null;
+}
+
+function parseCricbuzzTables(html) {
+  const batting = [];
+  const bowling = [];
+  const tableMatches = html.match(/<table[\s\S]*?<\/table>/gi) || [];
+
+  for (const tbl of tableMatches) {
+    const rows = tbl.match(/<tr[\s\S]*?<\/tr>/gi) || [];
+    if (rows.length < 2) continue;
+
+    const headerCells = (rows[0].match(/<t[hd][^>]*>[\s\S]*?<\/t[hd]>/gi) || []).map(stripHtmlTags);
+    const hdrUpper = headerCells.map(h => h.toUpperCase());
+
+    const isBatting = hdrUpper.includes('RUNS') && (hdrUpper.includes('HS') || hdrUpper.includes('BF') || hdrUpper.includes('100') || hdrUpper.includes('50'));
+    const isBowling = hdrUpper.includes('WKTS') && (hdrUpper.includes('ECON') || hdrUpper.includes('BBI') || hdrUpper.includes('BBM'));
+    if (!isBatting && !isBowling) continue;
+
+    const idxOf = (...keys) => {
+      for (const k of keys) {
+        const i = hdrUpper.indexOf(k);
+        if (i !== -1) return i;
+      }
+      return -1;
+    };
+
+    for (let r = 1; r < rows.length; r++) {
+      const cells = (rows[r].match(/<t[hd][^>]*>[\s\S]*?<\/t[hd]>/gi) || []).map(stripHtmlTags);
+      if (cells.length < 4) continue;
+      const fmt = normFormatKey(cells[0]);
+      if (!['Test', 'ODI', 'T20I', 'IPL', 'T20'].includes(fmt)) continue;
+
+      if (isBatting) {
+        const get = (...keys) => { const i = idxOf(...keys); return (i !== -1 && cells[i]) ? cells[i] : '—'; };
+        batting.push({
+          format: fmt,
+          matches: get('M', 'MAT', 'MATCHES'),
+          innings: get('INN', 'INNS'),
+          runs: get('RUNS'),
+          hs: get('HS'),
+          avg: get('AVG'),
+          sr: get('SR'),
+          hundreds: get('100', '100S'),
+          fifties: get('50', '50S'),
+          fours: get('4S'),
+          sixes: get('6S')
+        });
+      } else if (isBowling) {
+        const get = (...keys) => { const i = idxOf(...keys); return (i !== -1 && cells[i]) ? cells[i] : '—'; };
+        bowling.push({
+          format: fmt,
+          matches: get('M', 'MAT', 'MATCHES'),
+          innings: get('INN', 'INNS'),
+          balls: get('B', 'BALLS'),
+          runs: get('RUNS'),
+          wickets: get('WKTS'),
+          bbi: get('BBI'),
+          econ: get('ECON'),
+          avg: get('AVG'),
+          sr: get('SR'),
+          fiveW: get('5W', '5I')
+        });
+      }
+    }
+  }
+  return { batting, bowling };
+}
+
+async function fetchCricbuzzStats(name) {
+  const profileUrl = await findCricbuzzProfileUrl(name);
+  if (!profileUrl) return null;
+  const html = await fetchTextWithTimeout(profileUrl, { Referer: 'https://www.cricbuzz.com/' }, 6000);
+  if (!html) return null;
+
+  const { batting, bowling } = parseCricbuzzTables(html);
+  if (batting.length === 0 && bowling.length === 0) return null;
+
+  const imgMatch = html.match(/https:\/\/static\.cricbuzz\.com\/a\/img\/v1\/[^\s"']+\.jpg/i);
+  return {
+    source: 'Cricbuzz',
+    profileUrl,
+    thumbnail: imgMatch ? imgMatch[0] : null,
+    batting,
+    bowling,
+    quick: buildQuickSummary(batting, bowling)
+  };
+}
+
+// --- SOURCE 2: ESPNCRICINFO LIVE STATS ENGINE ---
+const ESPN_CLASS_MAP = { 1: 'Test', 2: 'ODI', 3: 'T20I', 4: 'FC', 5: 'List A', 6: 'T20' };
+
+async function findEspnPlayerId(name, wikiTitle) {
+  if (wikiTitle) {
+    try {
+      const pp = await fetchJsonWithTimeout(
+        `https://en.wikipedia.org/w/api.php?action=query&prop=pageprops&ppprop=wikibase_item&format=json&formatversion=2&titles=${encodeURIComponent(wikiTitle)}`,
+        { 'User-Agent': 'IPLMegaAuctionPro/5.16' },
+        4000
+      );
+      const qid = pp?.query?.pages?.[0]?.pageprops?.wikibase_item;
+      if (qid) {
+        const wd = await fetchJsonWithTimeout(
+          `https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`,
+          { 'User-Agent': 'IPLMegaAuctionPro/5.16' },
+          4000
+        );
+        const espnId = wd?.entities?.[qid]?.claims?.P2697?.[0]?.mainsnak?.datavalue?.value;
+        if (espnId && /^\d+$/.test(String(espnId))) return String(espnId);
+      }
+    } catch {}
+  }
+
+  const q = encodeURIComponent(`site:espncricinfo.com/cricketers ${name}`);
+  const html = await fetchTextWithTimeout(`https://html.duckduckgo.com/html/?q=${q}`, {}, 4500);
+  if (html) {
+    const decoded = html.replace(/%2F/gi, '/').replace(/%3A/gi, ':');
+    const m = decoded.match(/espncricinfo\.com\/cricketers\/[a-z0-9-]+-(\d{4,8})/i);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+function parseEspnCareerStats(data, playerId) {
+  const statsArr = data?.content?.careerAverages?.stats || data?.careerAverages?.stats || [];
+  if (!Array.isArray(statsArr) || statsArr.length === 0) return null;
+
+  const batting = [];
+  const bowling = [];
+
+  for (const s of statsArr) {
+    const fmt = ESPN_CLASS_MAP[s.cl] || normFormatKey(s.format || s.className);
+    if (!fmt) continue;
+    const type = String(s.type || '').toUpperCase();
+    const v = (x) => (x === null || x === undefined || x === '') ? '—' : String(x);
+
+    if (type === 'BATTING') {
+      batting.push({
+        format: fmt,
+        matches: v(s.mt),
+        innings: v(s.in),
+        runs: v(s.rn),
+        hs: v(s.hs),
+        avg: v(s.avg),
+        sr: v(s.sr),
+        hundreds: v(s.hn),
+        fifties: v(s.ft),
+        fours: v(s.fo),
+        sixes: v(s.si)
+      });
+    } else if (type === 'BOWLING') {
+      bowling.push({
+        format: fmt,
+        matches: v(s.mt),
+        innings: v(s.in),
+        balls: v(s.bl),
+        runs: v(s.rn),
+        wickets: v(s.wk),
+        bbi: v(s.bbi),
+        econ: v(s.bwe),
+        avg: v(s.bwa),
+        sr: v(s.bwsr),
+        fiveW: v(s.fwk)
+      });
+    }
+  }
+
+  if (batting.length === 0 && bowling.length === 0) return null;
+  const imgObj = data?.player?.headshotImage || data?.player?.image;
+  const thumb = imgObj?.url ? `https://img1.hscicdn.com/image/upload/f_auto,t_ds_square_w_320${imgObj.url}` : null;
+  const slug = data?.player?.slug || 'player';
+
+  return {
+    source: 'ESPNcricinfo',
+    profileUrl: `https://www.espncricinfo.com/cricketers/${slug}-${playerId}`,
+    thumbnail: thumb,
+    batting,
+    bowling,
+    quick: buildQuickSummary(batting, bowling)
+  };
+}
+
+async function fetchEspnCricinfoStats(name, wikiTitle) {
+  const playerId = await findEspnPlayerId(name, wikiTitle);
+  if (!playerId) return null;
+
+  const json = await fetchJsonWithTimeout(
+    `https://hs-consumer-api.espncricinfo.com/v1/pages/player/home?playerId=${playerId}`,
+    { Referer: 'https://www.espncricinfo.com/' },
+    5500
+  );
+  const parsed = parseEspnCareerStats(json, playerId);
+  if (parsed) return parsed;
+
+  const html = await fetchTextWithTimeout(`https://www.espncricinfo.com/cricketers/player-${playerId}`, {}, 5500);
+  if (html) {
+    const m = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/i);
+    if (m) {
+      try {
+        const nextData = JSON.parse(m[1]);
+        const appData = nextData?.props?.appPageProps?.data;
+        const parsed2 = parseEspnCareerStats(appData, playerId);
+        if (parsed2) return parsed2;
+      } catch {}
+    }
+  }
+  return null;
+}
+
+// --- SOURCE 3: WIKIPEDIA INFOBOX FALLBACK ---
 function cleanWikiVal(raw) {
   if (!raw) return '';
   let s = String(raw);
-  // Remove HTML comments and <ref>...</ref> tags
   s = s.replace(/<!--[\s\S]*?-->/g, '');
   s = s.replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '');
   s = s.replace(/<ref[^>]*\/>/gi, '');
-  // Replace <br> with space
   s = s.replace(/<br\s*\/?>/gi, ' ');
-  // Unwrap simple templates like {{nowrap|...}} or {{sort|...|...}} or {{nb|...}}
   s = s.replace(/\{\{(?:nowrap|small|big|cricinfo|nb)\|([^{}]+)\}\}/gi, '$1');
-  // Unwrap [[Link|Label]] -> Label and [[Link]] -> Link
   s = s.replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g, '$1');
   s = s.replace(/\[\[([^\]]+)\]\]/g, '$1');
-  // Strip remaining simple templates
   s = s.replace(/\{\{[^{}]*\}\}/g, '');
-  // Strip bold/italic quotes & stray HTML tags
   s = s.replace(/'''?/g, '');
   s = s.replace(/<[^>]+>/g, '');
   s = s.replace(/&nbsp;/gi, ' ').replace(/&ndash;/gi, '–').replace(/&mdash;/gi, '—');
@@ -267,60 +589,35 @@ function parseCricketerInfobox(wikitext) {
   const startMatch = wikitext.match(/\{\{\s*Infobox\s+cricketer/i);
   if (!startMatch) return null;
 
-  // Extract balanced {{ ... }} block for Infobox cricketer
   let idx = startMatch.index;
   let depth = 0;
   let endIdx = wikitext.length;
   for (let i = idx; i < wikitext.length - 1; i++) {
-    if (wikitext[i] === '{' && wikitext[i + 1] === '{') {
-      depth++;
-      i++;
-    } else if (wikitext[i] === '}' && wikitext[i + 1] === '}') {
-      depth--;
-      i++;
-      if (depth === 0) {
-        endIdx = i + 1;
-        break;
-      }
+    if (wikitext[i] === '{' && wikitext[i + 1] === '{') { depth++; i++; }
+    else if (wikitext[i] === '}' && wikitext[i + 1] === '}') {
+      depth--; i++;
+      if (depth === 0) { endIdx = i + 1; break; }
     }
   }
   const box = wikitext.slice(idx, endIdx);
-
-  // Split top-level | key = value lines inside the infobox
   const fields = {};
-  let curKey = null;
-  let curVal = '';
-  let dBrace = 0;
-  let dBrack = 0;
+  let curKey = null, curVal = '', dBrace = 0, dBrack = 0;
   const body = box.replace(/^\{\{\s*Infobox\s+cricketer/i, '').replace(/\}\}$/, '');
-
-  const flush = () => {
-    if (curKey) {
-      fields[curKey.toLowerCase().trim()] = curVal.trim();
-    }
-  };
+  const flush = () => { if (curKey) fields[curKey.toLowerCase().trim()] = curVal.trim(); };
 
   for (let i = 0; i < body.length; i++) {
-    const ch = body[i];
-    const nxt = body[i + 1];
+    const ch = body[i], nxt = body[i + 1];
     if (ch === '{' && nxt === '{') { dBrace++; curVal += '{{'; i++; continue; }
     if (ch === '}' && nxt === '}') { dBrace = Math.max(0, dBrace - 1); curVal += '}}'; i++; continue; }
     if (ch === '[' && nxt === '[') { dBrack++; curVal += '[['; i++; continue; }
     if (ch === ']' && nxt === ']') { dBrack = Math.max(0, dBrack - 1); curVal += ']]'; i++; continue; }
-
     if (ch === '|' && dBrace === 0 && dBrack === 0) {
       flush();
-      // Read key up to '='
       const eq = body.indexOf('=', i + 1);
       const nextPipe = body.indexOf('|', i + 1);
       if (eq !== -1 && (nextPipe === -1 || eq < nextPipe)) {
-        curKey = body.slice(i + 1, eq);
-        curVal = '';
-        i = eq;
-      } else {
-        curKey = null;
-        curVal = '';
-      }
+        curKey = body.slice(i + 1, eq); curVal = ''; i = eq;
+      } else { curKey = null; curVal = ''; }
       continue;
     }
     if (curKey !== null) curVal += ch;
@@ -332,7 +629,7 @@ function parseCricketerInfobox(wikitext) {
     const fmt = cleanWikiVal(fields[`column${c}`]);
     if (!fmt) continue;
     columns.push({
-      format: fmt,
+      format: normFormatKey(fmt),
       matches: cleanWikiVal(fields[`matches${c}`]) || '—',
       runs: cleanWikiVal(fields[`runs${c}`]) || '—',
       batAvg: cleanWikiVal(fields[`bat avg${c}`]) || '—',
@@ -346,7 +643,6 @@ function parseCricketerInfobox(wikitext) {
       catchesStumpings: cleanWikiVal(fields[`catches/stumpings${c}`]) || '—'
     });
   }
-
   return {
     fullName: cleanWikiVal(fields['fullname'] || fields['name']),
     batting: cleanWikiVal(fields['batting']),
@@ -359,90 +655,123 @@ function parseCricketerInfobox(wikitext) {
   };
 }
 
-app.get('/api/player-full-stats', async (req, res) => {
-  const name = String(req.query.name || '').trim().slice(0, 80);
-  if (!name) return res.status(400).json({ error: 'Missing name' });
-  if (fullStatsCache.has(name)) return res.json(fullStatsCache.get(name));
+async function resolveLivePlayerStats(name) {
+  const cached = fullStatsCache.get(name.toLowerCase());
+  if (cached && (Date.now() - cached.fetchedAt) < STATS_TTL_MS) return cached.data;
 
   const localPlayer = PLAYERS.find(p => p.name.toLowerCase() === name.toLowerCase()) || null;
 
+  const fetchSummary = async (title) => {
+    const d = await fetchJsonWithTimeout(
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
+      { 'User-Agent': 'IPLMegaAuctionPro/5.16' },
+      4000
+    );
+    return (d && d.type !== 'disambiguation') ? d : null;
+  };
+
+  let summary = await fetchSummary(`${name} (cricketer)`);
+  if (!summary) summary = await fetchSummary(name);
+  if (!summary) {
+    const sd = await fetchJsonWithTimeout(
+      `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(name + ' cricketer')}&limit=1&format=json`,
+      { 'User-Agent': 'IPLMegaAuctionPro/5.16' },
+      3500
+    );
+    if (sd?.[1]?.[0]) summary = await fetchSummary(sd[1][0]);
+  }
+  const resolvedTitle = summary?.title || null;
+
+  const [cbRes, espnRes, wikiRes] = await Promise.allSettled([
+    fetchCricbuzzStats(name),
+    fetchEspnCricinfoStats(name, resolvedTitle),
+    (async () => {
+      if (!resolvedTitle) return null;
+      const wd = await fetchJsonWithTimeout(
+        `https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvsection=0&rvslots=main&format=json&formatversion=2&titles=${encodeURIComponent(resolvedTitle)}`,
+        { 'User-Agent': 'IPLMegaAuctionPro/5.16' },
+        4500
+      );
+      const wikitext = wd?.query?.pages?.[0]?.revisions?.[0]?.slots?.main?.content || '';
+      return parseCricketerInfobox(wikitext);
+    })()
+  ]);
+
+  const cbStats = cbRes.status === 'fulfilled' ? cbRes.value : null;
+  const espnStats = espnRes.status === 'fulfilled' ? espnRes.value : null;
+  const wikiInfobox = wikiRes.status === 'fulfilled' ? wikiRes.value : null;
+
+  let liveStats = null;
+  if (cbStats && espnStats) {
+    const cbBatFmts = new Set(cbStats.batting.map(r => r.format));
+    const cbBowlFmts = new Set(cbStats.bowling.map(r => r.format));
+    const mergedBat = [...cbStats.batting, ...espnStats.batting.filter(r => !cbBatFmts.has(r.format))];
+    const mergedBowl = [...cbStats.bowling, ...espnStats.bowling.filter(r => !cbBowlFmts.has(r.format))];
+    liveStats = {
+      source: 'Cricbuzz + ESPNcricinfo',
+      batting: mergedBat,
+      bowling: mergedBowl,
+      quick: buildQuickSummary(mergedBat, mergedBowl)
+    };
+  } else if (cbStats) {
+    liveStats = cbStats;
+  } else if (espnStats) {
+    liveStats = espnStats;
+  } else if (wikiInfobox && wikiInfobox.columns && wikiInfobox.columns.length > 0) {
+    const bat = wikiInfobox.columns.map(c => {
+      const [h, f] = String(c.hundredsFifties || '—/—').split('/');
+      return {
+        format: c.format, matches: c.matches, innings: '—', runs: c.runs,
+        hs: c.topScore, avg: c.batAvg, sr: '—',
+        hundreds: (h || '—').trim(), fifties: (f || '—').trim(), fours: '—', sixes: '—'
+      };
+    });
+    const bowl = wikiInfobox.columns.map(c => ({
+      format: c.format, matches: c.matches, innings: '—', balls: c.deliveries,
+      runs: '—', wickets: c.wickets, bbi: c.bestBowling, econ: '—',
+      avg: c.bowlAvg, sr: '—', fiveW: c.fivefor
+    }));
+    liveStats = {
+      source: 'Wikipedia',
+      batting: bat,
+      bowling: bowl,
+      quick: buildQuickSummary(bat, bowl)
+    };
+  }
+
+  const result = {
+    name,
+    local: localPlayer,
+    bio: {
+      extract: summary?.extract || 'Registered IPL Mega Auction cricketer.',
+      thumbnail: espnStats?.thumbnail || summary?.thumbnail?.source || cbStats?.thumbnail || null,
+      wikiUrl: summary?.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(name + ' cricketer')}`,
+      cricinfoUrl: espnStats?.profileUrl || `https://www.google.com/search?q=${encodeURIComponent(name + ' ESPNcricinfo IPL stats')}`,
+      cricbuzzUrl: cbStats?.profileUrl || `https://www.google.com/search?q=${encodeURIComponent(name + ' Cricbuzz stats')}`,
+      iplUrl: `https://www.iplt20.com/search?q=${encodeURIComponent(name)}`
+    },
+    liveStats,
+    webStats: wikiInfobox
+  };
+
+  if (fullStatsCache.size > 500) fullStatsCache.clear();
+  fullStatsCache.set(name.toLowerCase(), { data: result, fetchedAt: Date.now() });
+  return result;
+}
+
+app.get('/api/player-full-stats', async (req, res) => {
+  const name = String(req.query.name || '').trim().slice(0, 80);
+  if (!name) return res.status(400).json({ error: 'Missing name' });
   try {
-    const fetchSummary = async (title) => {
-      const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 4500);
-      try {
-        const r = await fetch(url, {
-          headers: { 'User-Agent': 'IPLMegaAuctionPro/3.5' },
-          signal: ctrl.signal
-        });
-        if (!r.ok) return null;
-        const d = await r.json();
-        if (d.type === 'disambiguation') return null;
-        return d;
-      } finally {
-        clearTimeout(t);
-      }
-    };
-
-    let summary = await fetchSummary(`${name} (cricketer)`);
-    if (!summary) summary = await fetchSummary(name);
-    if (!summary) {
-      const sUrl = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(name + ' cricketer')}&limit=1&format=json`;
-      const sr = await fetch(sUrl, { headers: { 'User-Agent': 'IPLMegaAuctionPro/3.5' } });
-      if (sr.ok) {
-        const sd = await sr.json();
-        if (sd[1] && sd[1][0]) summary = await fetchSummary(sd[1][0]);
-      }
-    }
-
-    let webStats = null;
-    const resolvedTitle = summary?.title;
-    if (resolvedTitle) {
-      const wUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvsection=0&rvslots=main&format=json&formatversion=2&titles=${encodeURIComponent(resolvedTitle)}`;
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 5000);
-      try {
-        const wr = await fetch(wUrl, {
-          headers: { 'User-Agent': 'IPLMegaAuctionPro/3.5' },
-          signal: ctrl.signal
-        });
-        if (wr.ok) {
-          const wd = await wr.json();
-          const wikitext = wd?.query?.pages?.[0]?.revisions?.[0]?.slots?.main?.content || '';
-          webStats = parseCricketerInfobox(wikitext);
-        }
-      } finally {
-        clearTimeout(t);
-      }
-    }
-
-    const result = {
-      name,
-      local: localPlayer,
-      bio: {
-        extract: summary?.extract || 'Registered IPL Mega Auction cricketer.',
-        thumbnail: summary?.thumbnail?.source || null,
-        wikiUrl: summary?.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(name + ' cricketer')}`,
-        cricinfoUrl: `https://www.google.com/search?q=${encodeURIComponent(name + ' ESPNcricinfo IPL stats')}`,
-        iplUrl: `https://www.iplt20.com/search?q=${encodeURIComponent(name)}`
-      },
-      webStats
-    };
-    if (fullStatsCache.size > 500) fullStatsCache.clear();
-    fullStatsCache.set(name, result);
+    const result = await resolveLivePlayerStats(name);
     res.json(result);
   } catch {
+    const localPlayer = PLAYERS.find(p => p.name.toLowerCase() === name.toLowerCase()) || null;
     res.json({
       name,
       local: localPlayer,
-      bio: {
-        extract: 'Live web profile temporarily unavailable. Showing verified auction database stats below.',
-        thumbnail: null,
-        wikiUrl: `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(name + ' cricketer')}`,
-        cricinfoUrl: `https://www.google.com/search?q=${encodeURIComponent(name + ' ESPNcricinfo IPL stats')}`,
-        iplUrl: `https://www.iplt20.com/search?q=${encodeURIComponent(name)}`
-      },
+      bio: { extract: 'Live stats temporarily unavailable.', thumbnail: null },
+      liveStats: null,
       webStats: null
     });
   }
@@ -1002,6 +1331,13 @@ function loadNextPlayer(room) {
   room.phase = 'BIDDING';
   broadcastRoom(room);
   scheduleBotBid(room);
+  if (room.currentPlayer?.name) {
+    resolveLivePlayerStats(room.currentPlayer.name).catch(() => {});
+  }
+  const nextUp = room.queue[room.currentIndex + 1];
+  if (nextUp?.name) {
+    setTimeout(() => resolveLivePlayerStats(nextUp.name).catch(() => {}), 800);
+  }
 }
 
 function startTimer(room) {
@@ -1449,8 +1785,8 @@ function validateAndExecuteTrade(room, tr, execute = false) {
   const newToSq = toT.squad.filter(p => p.id !== reqP.id).concat(offerP ? [offerP] : []);
 
   if (newFromSq.length > maxSq) return { ok: false, error: `${fromT.id} would exceed the ${maxSq}-player squad limit.` };
-  if (newToSq.length < minReq) return { ok: false, error: `${toT.id} cannot drop below the mandatory ${minReq}-player minimum (offer a player swap instead of all-cash).` };
-  if (newFromSq.length < minReq) return { ok: false, error: `${fromT.id} cannot drop below the mandatory ${minReq}-player minimum.` };
+  if (newToSq.length < minReq && newToSq.length < toT.squad.length) return { ok: false, error: `${toT.id} cannot drop below the mandatory ${minReq}-player minimum (offer a player swap instead of all-cash).` };
+  if (newFromSq.length < minReq && newFromSq.length < fromT.squad.length) return { ok: false, error: `${fromT.id} cannot drop below the mandatory ${minReq}-player minimum.` };
 
   const fromOS = newFromSq.filter(p => p.overseas).length;
   const toOS = newToSq.filter(p => p.overseas).length;
@@ -2169,21 +2505,55 @@ io.on('connection', (socket) => {
     cb?.({ ok: true });
   });
 
-  socket.on('host:finish', (_, cb) => {
+  socket.on('host:finish', ({ force } = {}, cb) => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.hostSessionId !== currentSessionId) return cb?.({ ok: false, error: 'Host only' });
     const minReq = Math.max(18, room.settings.minSquad || 18);
     const shortTeams = getShortTeams(room);
-    if (shortTeams.length > 0) {
+    if (shortTeams.length > 0 && !force) {
       const summary = shortTeams.slice(0, 5).map(t => `${t.id} (${t.squad.length}/${minReq})`).join(', ') +
         (shortTeams.length > 5 ? ` +${shortTeams.length - 5} more` : '');
       return cb?.({
         ok: false,
-        error: `Cannot finish auction yet! Every team must have at least ${minReq} players. Short: ${summary}`
+        canForce: true,
+        error: `Some teams have fewer than ${minReq} players: ${summary}.`
       });
+    }
+    if (shortTeams.length > 0 && force) {
+      pushSystemMsg(room, 'Host ended the auction early and opened the Post-Auction Trade Window.');
     }
     finishAuction(room);
     cb?.({ ok: true });
+  });
+
+  socket.on('host:releaseTeam', ({ teamId } = {}, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId) {
+      return cb?.({ ok: false, error: 'Host only' });
+    }
+    const team = room.teams[teamId];
+    if (!team) return cb?.({ ok: false, error: 'Invalid franchise.' });
+    if (!team.ownerSessionId) {
+      return cb?.({ ok: false, error: `${team.id} is already open.` });
+    }
+    if (team.online && !team.isBot) {
+      return cb?.({ ok: false, error: `${team.id} manager (${team.ownerName}) is currently online.` });
+    }
+
+    const oldSid = team.ownerSessionId;
+    const oldName = team.ownerName || 'Offline Manager';
+    if (room.participants[oldSid] && room.participants[oldSid].teamId === team.id) {
+      room.participants[oldSid].teamId = null;
+    }
+
+    team.ownerSessionId = null;
+    team.ownerName = null;
+    team.online = false;
+    team.isBot = false;
+
+    pushSystemMsg(room, `Host released ${team.id} (was ${oldName}) — franchise is now OPEN for any manager to claim!`);
+    broadcastRoom(room);
+    cb?.({ ok: true, teamId: team.id });
   });
 
   socket.on('chat:send', ({ message }) => {

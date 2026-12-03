@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=5.14" />
+  <link rel="stylesheet" href="/style.css?v=5.16" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -317,6 +317,7 @@
         </select>
         <button id="btnAccel" class="btn btn-ghost btn-xs">Accelerated (<span id="unsoldCount">0</span>)</button>
         <button id="btnUndoAccelLive" class="btn btn-outline btn-xs hidden" title="Return to the exact player before Accelerated Round">Return Before Accel</button>
+        <select id="hostReleaseTeamSelect" class="select-sm hidden" title="Release an offline manager's franchise so someone else can claim it"><option value="">Release Offline Team...</option></select>
         <button id="btnFinish" class="btn btn-danger btn-xs">Finish &amp; Trade</button>
         </div>
       </div>
@@ -352,7 +353,7 @@
             <div id="playerTags" class="tag-row"></div>
             <p id="playerBio" class="bio-text">Fetching live verified profile...</p>
             <div class="web-links-wrap">
-              <div id="playerLinks" class="web-links"></div>
+              <span id="statsSourceBadge" class="pd-web-badge">FETCHING LIVE STATS...</span>
               <button type="button" id="btnStageFullStats" class="btn btn-outline btn-xs">Full Career Stats</button>
             </div>
           </div>
@@ -376,9 +377,9 @@
         <!-- 3-Tab Research Stats Panel -->
         <div id="stageStatsPanel" class="stats-panel">
           <div class="stats-tabs">
-            <button class="tab-btn active" data-tab="ipl">IPL (2026 &amp; Career)</button>
-            <button class="tab-btn" data-tab="intl">International (T20I)</button>
-            <button class="tab-btn" data-tab="domestic">Domestic / Global T20</button>
+            <button class="tab-btn active" data-tab="ipl">IPL Career</button>
+            <button class="tab-btn" data-tab="intl">T20I</button>
+            <button class="tab-btn" data-tab="domestic">T20 / ODI</button>
           </div>
           <div id="statsContent" class="stats-grid"></div>
         </div>
@@ -884,6 +885,6 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=5.14"></script>
+  <script src="/app.js?v=5.16"></script>
 </body>
 </html>
