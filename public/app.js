@@ -14,6 +14,7 @@ let xiPickMode = 'xi';
 let state = null;
 let activeStatsTab = 'ipl';
 let activeRatingSort = 'combined';
+let activeTradeFilter = 'ALL';
 let activeMobileView = 'stage';
 let lastSeenChatCount = 0;
 let soundEnabled = true;
@@ -914,6 +915,13 @@ async function loadLiveBio(name) {
   }
 }
 
+function metricBarClass(v) {
+  if (v >= 84) return 'bar-high';
+  if (v >= 74) return 'bar-mid';
+  if (v >= 62) return 'bar-warn';
+  return 'bar-low';
+}
+
 function renderRatings() {
   const r = state.ratings;
   if (!r) return;
@@ -925,17 +933,83 @@ function renderRatings() {
   $('ratingsMainContent')?.classList.toggle('hidden', !published && !isHost);
   if (!published && !isHost) return;
 
+  // Update Sort Pill active states
+  document.querySelectorAll('#ratingSortPills .filter-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.rsort === activeRatingSort);
+  });
+
+  // Sort list according to active view
+  const list = [...r.rankings];
+  if (activeRatingSort === 'playing12') {
+    list.sort((a, b) => b.playing12Rating - a.playing12Rating || b.overall - a.overall);
+  } else if (activeRatingSort === 'squad') {
+    list.sort((a, b) => b.squadDepthRating - a.squadDepthRating || b.overall - a.overall);
+  }
+
+  // Render Top 3 Championship Podium (based on Official Composite Rankings)
+  const podiumEl = $('ratingsPodium');
+  if (podiumEl) {
+    const top3 = r.rankings.slice(0, 3);
+    if (top3.length >= 2) {
+      const medals = ['1st · Champion', '2nd · Runner-Up', '3rd · Contender'];
+      podiumEl.classList.remove('hidden');
+      podiumEl.innerHTML = top3.map((t, i) => `
+        <div class="podium-card podium-${i + 1}" style="animation-delay:${i * 70}ms">
+          <div class="podium-stripe" style="background:${t.accent || t.color || 'var(--accent)'}"></div>
+          <div class="podium-top-row">
+            <span class="podium-medal">${medals[i]}</span>
+            <span class="buy-team-tag" style="background:${t.color};color:${t.color === '#F9CD05' || t.color === '#F26522' ? '#111' : '#fff'}">${t.teamId}</span>
+          </div>
+          <div>
+            <h3 style="font-size:17.5px;font-weight:700;letter-spacing:-0.015em;">${escapeHtml(t.teamName)}</h3>
+            <p class="tiny muted" style="margin-top:2px;">${escapeHtml(t.ownerName)}${t.captain ? ` &middot; Capt: ${escapeHtml(t.captain.name)} (C)` : ''}</p>
+          </div>
+          <div class="podium-score-row">
+            <div class="podium-big-score mono">${t.overall}<span>/100</span></div>
+            <span class="podium-grade-pill">Grade ${t.grade}</span>
+          </div>
+          <div class="podium-split">
+            <div class="podium-mini">Playing XII<strong class="mono">${t.playing12Rating}/100 (${t.playing12Grade})</strong></div>
+            <div class="podium-mini">Squad Depth<strong class="mono">${t.squadDepthRating}/100 (${t.squadGrade})</strong></div>
+          </div>
+        </div>
+      `).join('');
+    } else {
+      podiumEl.classList.add('hidden');
+    }
+  }
+
   const aw = r.awards;
   $('awardsGrid').innerHTML = `
-    <div class="award-card"><div class="muted tiny">Top Playing XII</div><h3>${aw.bestPlaying12Team ? `${aw.bestPlaying12Team.teamId} (${aw.bestPlaying12Team.score}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">Top Squad Depth</div><h3>${aw.bestBenchTeam ? `${aw.bestBenchTeam.teamId} (${aw.bestBenchTeam.score}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">Overall Leader</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">Highest Signing</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} — ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
+    <div class="award-card">
+      <div class="award-ico amber"><svg class="ico" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></div>
+      <div><div class="muted tiny">Overall Leader</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '—'}</h3></div>
+    </div>
+    <div class="award-card">
+      <div class="award-ico"><svg class="ico" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>
+      <div><div class="muted tiny">Top Playing XII</div><h3>${aw.bestPlaying12Team ? `${aw.bestPlaying12Team.teamId} (${aw.bestPlaying12Team.score}/100)` : '—'}</h3></div>
+    </div>
+    <div class="award-card">
+      <div class="award-ico green"><svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+      <div><div class="muted tiny">Top Squad Depth</div><h3>${aw.bestBenchTeam ? `${aw.bestBenchTeam.teamId} (${aw.bestBenchTeam.score}/100)` : '—'}</h3></div>
+    </div>
+    <div class="award-card">
+      <div class="award-ico amber"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+      <div><div class="muted tiny">Highest Signing</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} · ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
+    </div>
+    <div class="award-card">
+      <div class="award-ico green"><svg class="ico" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></div>
+      <div><div class="muted tiny">Best Value Steal</div><h3>${aw.bestSteal ? `${escapeHtml(aw.bestSteal.name)} · ${fmtLakhs(aw.bestSteal.price)} (${aw.bestSteal.teamId})` : '—'}</h3></div>
+    </div>
   `;
 
   $('btnResetAIRankings')?.classList.toggle('hidden', !(isHost && r.hostReordered));
-
-  const list = [...r.rankings];
+  if ($('rankingsCountLabel')) {
+    const sortTitle = activeRatingSort === 'playing12' ? 'Sorted by Playing XII Strength'
+      : activeRatingSort === 'squad' ? 'Sorted by Full Squad & Bench Depth'
+      : `All ${list.length} Franchise Evaluations · Official Composite Order`;
+    $('rankingsCountLabel').textContent = sortTitle;
+  }
 
   $('rankingsList').innerHTML = list.map((t, idx) => {
     const bc = t.backupChecklist || {};
@@ -945,7 +1019,8 @@ function renderRatings() {
     const rep = t.aiReport || null;
     const cap = t.captain || null;
     const capMetric = t.metrics.captaincy ?? 70;
-    const reorderBtns = isHost ? `
+    const allowReorder = isHost && activeRatingSort === 'combined';
+    const reorderBtns = allowReorder ? `
       <span class="host-reorder-ctrls">
         <button type="button" class="btn btn-secondary btn-xs" onclick="hostMoveRank('${t.teamId}', 'up')" ${idx === 0 ? 'disabled' : ''} title="Move up">&uarr;</button>
         <button type="button" class="btn btn-secondary btn-xs" onclick="hostMoveRank('${t.teamId}', 'down')" ${idx === list.length - 1 ? 'disabled' : ''} title="Move down">&darr;</button>
@@ -953,29 +1028,36 @@ function renderRatings() {
     ` : '';
 
     return `
-    <article class="rank-card ${displayRank === 1 ? 'champ' : ''}">
+    <article class="rank-card ${displayRank === 1 ? 'champ' : ''}" style="animation-delay:${Math.min(idx * 45, 320)}ms">
+      <div class="rank-accent-bar" style="background:${t.accent || t.color || 'var(--accent)'}"></div>
       <div class="rank-head">
         <div class="rank-title-wrap">
-          <div class="rank-num-badge">${rankPad}</div>
+          <div class="rank-num-badge mono">${rankPad}</div>
           <div>
             <div class="rank-title-row">
               <h3>${escapeHtml(t.teamName)} (${t.teamId})</h3>
               ${cap ? `<span class="cap-tag-inline">Captain: ${escapeHtml(cap.name)} (C)</span>` : ''}
               ${reorderBtns}
             </div>
-            <p class="muted tiny" style="margin-top:3px;">${escapeHtml(t.ownerName)} &middot; ${t.squadCount}/25 Players (BAT ${t.roleSplit.BAT} / WK ${t.roleSplit.WK} / AR ${t.roleSplit.AR} / BOWL ${t.roleSplit.BOWL}) &middot; OS ${t.overseasCount}/8 &middot; Spent ${fmtLakhs(t.spentLakhs)}</p>
+            <div class="rank-meta-pills">
+              <span class="rank-meta-chip">${escapeHtml(t.ownerName)}</span>
+              <span class="rank-meta-chip mono">${t.squadCount}/25 Players</span>
+              <span class="rank-meta-chip">BAT ${t.roleSplit.BAT} · WK ${t.roleSplit.WK} · AR ${t.roleSplit.AR} · BOWL ${t.roleSplit.BOWL}</span>
+              <span class="rank-meta-chip">OS ${t.overseasCount}/8</span>
+              <span class="rank-meta-chip mono">Spent ${fmtLakhs(t.spentLakhs)}</span>
+            </div>
           </div>
         </div>
         <div class="dual-rating-boxes">
           <div class="rating-box primary">
             <span class="rbox-lbl">Composite Rating</span>
             <div class="rbox-val"><strong class="mono">${t.overall}/100</strong> <span class="rbox-grade">${t.grade}</span></div>
-            <small class="tiny muted">Rank #${displayRank} of ${list.length}</small>
+            <small class="tiny muted">Official Rank #${t.rank} of ${list.length}</small>
           </div>
           <div class="rating-box">
             <span class="rbox-lbl">XII &middot; Squad Depth</span>
-            <div class="rbox-val"><strong class="mono" style="font-size:14px;">${t.playing12Rating} &middot; ${t.squadDepthRating}</strong></div>
-            <small class="tiny muted">XII ${t.playing12Grade} &middot; Squad ${t.squadGrade}</small>
+            <div class="rbox-val"><strong class="mono" style="font-size:15px;">${t.playing12Rating} &middot; ${t.squadDepthRating}</strong></div>
+            <small class="tiny muted">XII ${t.playing12Grade} (#${t.playing12Rank}) &middot; Squad ${t.squadGrade} (#${t.squadRank})</small>
           </div>
         </div>
       </div>
@@ -992,12 +1074,25 @@ function renderRatings() {
           'Bench Quality': t.metrics.benchQuality,
           'Purse Value': t.metrics.value
         }).map(([k, v]) => `
-          <div>
-            <div style="display:flex;justify-content:space-between;font-size:11.5px;"><span>${k}</span><strong class="mono">${v}</strong></div>
-            <div class="bar-bg"><div class="bar-fg" style="width:${v}%"></div></div>
+          <div class="metric-tile">
+            <div class="metric-tile-top"><span>${k}</span><strong class="mono">${v}</strong></div>
+            <div class="bar-bg"><div class="bar-fg ${metricBarClass(v)}" style="width:${v}%"></div></div>
           </div>
         `).join('')}
       </div>
+
+      ${(t.strengths?.length || t.gaps?.length) ? `
+        <div class="sg-grid">
+          <div class="sg-box strengths">
+            <div class="sg-title">Key Strengths</div>
+            <ul>${(t.strengths || []).slice(0, 3).map(s => `<li>&bull; ${escapeHtml(s)}</li>`).join('')}</ul>
+          </div>
+          <div class="sg-box gaps">
+            <div class="sg-title">Watchouts &amp; Gaps</div>
+            <ul>${(t.gaps || []).slice(0, 3).map(g => `<li>&bull; ${escapeHtml(g)}</li>`).join('')}</ul>
+          </div>
+        </div>
+      ` : ''}
 
       <div class="backup-check-row">
         <span class="bcheck ${t.meetsMinSquad ? 'ok' : 'miss'}">${t.meetsMinSquad ? `Min ${minReq} Met (${t.squadCount})` : `Under Min (${t.squadCount}/${minReq})`}</span>
@@ -1011,7 +1106,7 @@ function renderRatings() {
       ${rep ? `
         <div class="eval-report-box">
           <div class="eval-report-head">
-            <span class="eval-report-title">Evaluation Report &middot; #${displayRank} (${t.overall}/100, Grade ${t.grade})</span>
+            <span class="eval-report-title">Scouting Report &middot; Rank #${t.rank} (${t.overall}/100, Grade ${t.grade})</span>
             <span class="eval-formula-pill mono">60% XII (${t.playing12Rating}) + 40% Squad (${t.squadDepthRating}) = ${t.overall}</span>
           </div>
           <div class="eval-report-body">
@@ -1036,25 +1131,25 @@ function renderRatings() {
                 <p>${escapeHtml(rep.depth)}</p>
               </div>
             </div>
-            <div class="eval-takeaway"><strong>Summary:</strong> ${escapeHtml(rep.takeaway)}</div>
+            <div class="eval-takeaway"><strong>Verdict:</strong> ${escapeHtml(rep.takeaway)}</div>
           </div>
         </div>
       ` : (t.aiExplanation ? `
         <div class="eval-report-box">
           <div class="eval-report-head">
-            <span class="eval-report-title">Evaluation Report &middot; #${displayRank} (${t.overall}/100, Grade ${t.grade})</span>
+            <span class="eval-report-title">Scouting Report &middot; Rank #${t.rank} (${t.overall}/100, Grade ${t.grade})</span>
           </div>
           <div class="eval-report-body"><p class="eval-lead">${escapeHtml(t.aiExplanation)}</p></div>
         </div>
       ` : '')}
 
-      <div style="margin-top:14px;"><strong class="tiny muted">Batting Order (#1–#${t.bestXI.length}) &amp; Impact Players (${(t.impactSubs || []).length})</strong></div>
+      <div style="margin-top:16px;"><strong class="tiny muted">Batting Order (#1–#${t.bestXI.length}) &amp; Impact Players (${(t.impactSubs || []).length})</strong></div>
       <div class="xi-grid">
         ${t.bestXI.map((p, bi) => {
           const isCap = cap && cap.id === p.id;
-          return `<span class="xi-chip"><strong class="mono">#${bi + 1}</strong> ${escapeHtml(p.name)}${isCap ? ' <strong>(C)</strong>' : ''} (${p.role}${p.overseas ? ' · OS' : ''}) &middot; <strong class="mono">${p.ovr}</strong></span>`;
+          return `<span class="xi-chip ${isCap ? 'cap-chip' : ''}"><strong class="mono">#${bi + 1}</strong> ${escapeHtml(p.name)}${isCap ? ' (C)' : ''} &middot; ${p.role}${p.overseas ? ' OS' : ''} &middot; <strong class="mono">${p.ovr}</strong></span>`;
         }).join('')}
-        ${(t.impactSubs && t.impactSubs.length ? t.impactSubs : (t.impactSub ? [t.impactSub] : [])).map(p => `<span class="xi-chip impact-chip">IMP ${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''}) &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
+        ${(t.impactSubs && t.impactSubs.length ? t.impactSubs : (t.impactSub ? [t.impactSub] : [])).map(p => `<span class="xi-chip impact-chip">IMP ${escapeHtml(p.name)} &middot; ${p.role}${p.overseas ? ' OS' : ''} &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
       </div>
       ${t.bowlingPlan ? `
         <div class="bowl-phase-summary">
@@ -1065,15 +1160,22 @@ function renderRatings() {
       ` : ''}
 
       ${t.bench && t.bench.length ? `
-        <div style="margin-top:10px;"><strong class="tiny muted">Bench Reserves (${t.bench.length})</strong></div>
+        <div style="margin-top:12px;"><strong class="tiny muted">Bench Reserves (${t.bench.length})</strong></div>
         <div class="xi-grid">
-          ${t.bench.map(p => `<span class="xi-chip">${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''}) &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
+          ${t.bench.map(p => `<span class="xi-chip">${escapeHtml(p.name)} &middot; ${p.role}${p.overseas ? ' OS' : ''} &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
         </div>
       ` : ''}
     </article>
   `;
   }).join('');
 }
+
+document.querySelectorAll('#ratingSortPills .filter-pill').forEach(btn => {
+  btn.onclick = () => {
+    activeRatingSort = btn.dataset.rsort || 'combined';
+    renderRatings();
+  };
+});
 
 $('btnCopyReport').onclick = () => {
   if (!state?.ratings) return;
@@ -1743,22 +1845,111 @@ function renderScoutBrief(p) {
 
 
 // =========================================================
-// POST-AUCTION TRADE WINDOW UI (v4.6)
+// PRO-DESIGNER POST-AUCTION TRADE WINDOW UI (v8.0)
 // =========================================================
 $('btnCloseTrades').onclick = () => {
-  if (confirm('Close the Trade Window and move all managers to Playing XII selection?')) {
+  if (confirm('Close the Trade Window and move all managers to Match Sheet selection?')) {
     socket.emit('host:closeTrades');
   }
 };
+
+window.inspectTeamById = (teamId) => {
+  if (state?.teams?.[teamId]) openSquadModal(state.teams[teamId]);
+};
+
+function renderTradeDealPreview() {
+  const box = $('tradeDealPreview');
+  if (!box || !state) return;
+
+  const myTeamId = state.participants[SESSION_ID]?.teamId;
+  const myTeam = myTeamId ? state.teams[myTeamId] : null;
+  const targetId = $('tradeTargetTeam')?.value;
+  const targetTeam = targetId ? state.teams[targetId] : null;
+
+  if (!myTeam || !targetTeam) {
+    box.innerHTML = '<div class="muted tiny">Claim a franchise and select a target team to preview the trade breakdown.</div>';
+    return;
+  }
+
+  const reqPid = Number($('tradeRequestPlayer')?.value || 0);
+  const offPid = Number($('tradeOfferPlayer')?.value || 0);
+  const cash = Math.max(0, Math.round(Number($('tradeCashLakhs')?.value) || 0));
+
+  const reqP = targetTeam.squad.find(p => p.id === reqPid) || null;
+  const offP = offPid ? myTeam.squad.find(p => p.id === offPid) : null;
+
+  const newMyPurse = myTeam.purseLakhs - cash;
+  const newTargetPurse = targetTeam.purseLakhs + cash;
+  const purseWarn = cash > myTeam.purseLakhs;
+
+  box.innerHTML = `
+    <div class="deal-preview-grid">
+      <div class="deal-side">
+        <div class="deal-side-head">
+          <span>You Send</span>
+          <span class="buy-team-tag" style="background:${myTeam.color};color:${myTeam.text}">${myTeam.id}</span>
+        </div>
+        ${offP ? `
+          <div class="deal-player-name">${escapeHtml(offP.name)}</div>
+          <div class="deal-player-meta">
+            <span>${offP.role}${offP.overseas ? ' · OS' : ' · IND'}</span>
+            <strong class="mono">OVR ${offP.ovr}</strong>
+          </div>
+        ` : `<div class="deal-player-name" style="color:var(--muted);">No Player (All-Cash)</div>`}
+        ${cash > 0 ? `<span class="deal-cash-badge mono">+ ${fmtLakhs(cash)} Cash</span>` : ''}
+      </div>
+
+      <div class="deal-swap-arrow" aria-hidden="true">&#8644;</div>
+
+      <div class="deal-side">
+        <div class="deal-side-head">
+          <span>You Receive</span>
+          <span class="buy-team-tag" style="background:${targetTeam.color};color:${targetTeam.text}">${targetTeam.id}</span>
+        </div>
+        ${reqP ? `
+          <div class="deal-player-name">${escapeHtml(reqP.name)}</div>
+          <div class="deal-player-meta">
+            <span>${reqP.role}${reqP.overseas ? ' · OS' : ' · IND'}</span>
+            <strong class="mono">OVR ${reqP.ovr}</strong>
+            <span class="mono">Bought ${fmtLakhs(reqP.soldPrice)}</span>
+          </div>
+        ` : `<div class="deal-player-name" style="color:var(--muted);">Select a player</div>`}
+      </div>
+    </div>
+    <div class="deal-preview-foot">
+      <span>${myTeam.id} Purse after deal: <strong class="mono ${purseWarn ? 'text-danger' : ''}">${fmtLakhs(Math.max(0, newMyPurse))}</strong>${purseWarn ? ' (Exceeds Purse!)' : ''}</span>
+      <span>${targetTeam.id} Purse after deal: <strong class="mono">${fmtLakhs(newTargetPurse)}</strong></span>
+    </div>
+  `;
+}
 
 function renderTradeWindow() {
   if (!state) return;
   const myTeamId = state.participants[SESSION_ID]?.teamId;
   const myTeam = myTeamId ? state.teams[myTeamId] : null;
 
-  $('tradeMyPurseInfo').textContent = myTeam
-    ? `Bidding as ${myTeam.id} • Remaining Purse: ${fmtLakhs(myTeam.purseLakhs)} • Squad: ${myTeam.squad.length}/25 (OS ${myTeam.overseasCount}/8)`
-    : 'Spectator mode — viewing live franchise trades.';
+  if (myTeam) {
+    $('tradeMyPurseInfo').innerHTML = `
+      <span class="buy-team-tag" style="background:${myTeam.color};color:${myTeam.text};margin-right:6px;">${myTeam.id}</span>
+      <span class="trade-stat-pill accent mono">Purse ${fmtLakhs(myTeam.purseLakhs)}</span>
+      <span class="trade-stat-pill mono">Squad ${myTeam.squad.length}/25</span>
+      <span class="trade-stat-pill mono">OS ${myTeam.overseasCount}/8</span>
+    `;
+  } else {
+    $('tradeMyPurseInfo').textContent = 'Spectator mode — viewing live franchise trades.';
+  }
+
+  // Quick Squad Inspector chips for every active franchise
+  const qBar = $('tradeTeamQuickBar');
+  if (qBar) {
+    const activeTeams = Object.values(state.teams).filter(t => t.squad.length > 0);
+    qBar.innerHTML = activeTeams.map(t => `
+      <button type="button" class="trade-inspect-chip" onclick="inspectTeamById('${t.id}')" title="Inspect ${escapeHtml(t.name)} squad">
+        <span class="buy-team-tag" style="background:${t.color};color:${t.text}">${t.id}</span>
+        <span class="mono">${fmtLakhs(t.purseLakhs)}</span>
+      </button>
+    `).join('');
+  }
 
   // Populate Target Franchise dropdown
   const otherTeams = Object.values(state.teams).filter(t => t.id !== myTeamId && t.squad.length > 0);
@@ -1768,36 +1959,73 @@ function renderTradeWindow() {
 
   populateTradePlayers();
 
-  // Render trade feed
+  // Filter Pills & Ledger Count
+  const allTrades = (state.trades || []).slice().reverse();
+  if ($('tradeLedgerCount')) {
+    const doneCnt = allTrades.filter(tr => tr.status === 'ACCEPTED').length;
+    $('tradeLedgerCount').textContent = `${allTrades.length} Deal${allTrades.length === 1 ? '' : 's'} · ${doneCnt} Done`;
+  }
+  document.querySelectorAll('#tradeFilterPills .filter-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tfilter === activeTradeFilter);
+  });
+
+  const filteredTrades = allTrades.filter(tr => {
+    if (activeTradeFilter === 'PENDING') return tr.status === 'PENDING';
+    if (activeTradeFilter === 'ACCEPTED') return tr.status === 'ACCEPTED';
+    return true;
+  });
+
   const feed = $('tradeFeedList');
-  const trades = (state.trades || []).slice().reverse();
-  if (trades.length === 0) {
-    feed.innerHTML = '<p class="muted tiny">No trade offers yet. Propose a player swap or cash deal on the left!</p>';
+  if (filteredTrades.length === 0) {
+    feed.innerHTML = `
+      <div class="empty-state-box">
+        <strong>${activeTradeFilter === 'ALL' ? 'No trade proposals yet' : `No ${activeTradeFilter.toLowerCase()} trades`}</strong>
+        <p class="muted tiny">Build a player swap or all-cash offer on the left to negotiate with another franchise.</p>
+      </div>
+    `;
   } else {
-    feed.innerHTML = trades.map(tr => {
+    feed.innerHTML = filteredTrades.map(tr => {
       const isIncoming = tr.status === 'PENDING' && tr.toTeam === myTeamId;
       const isOutgoing = tr.status === 'PENDING' && tr.fromTeam === myTeamId;
-      const offerText = tr.offerPlayerName
-        ? `<strong>${escapeHtml(tr.offerPlayerName)}</strong>${tr.cashLakhs > 0 ? ` + <strong class="mono gold">${fmtLakhs(tr.cashLakhs)}</strong>` : ''}`
-        : `<strong class="mono gold">${fmtLakhs(tr.cashLakhs)}</strong> (All-Cash)`;
+      const fromT = state.teams[tr.fromTeam];
+      const toT = state.teams[tr.toTeam];
+      const fromStyle = fromT ? `background:${fromT.color};color:${fromT.text}` : '';
+      const toStyle = toT ? `background:${toT.color};color:${toT.text}` : '';
+      const offerHtml = tr.offerPlayerName
+        ? `<strong>${escapeHtml(tr.offerPlayerName)}</strong>${tr.cashLakhs > 0 ? `<div class="tiny mono gold" style="margin-top:2px;">+ ${fmtLakhs(tr.cashLakhs)} Cash</div>` : ''}`
+        : `<strong class="mono gold">${fmtLakhs(tr.cashLakhs)}</strong><div class="tiny muted">All-Cash Offer</div>`;
+      const stLower = tr.status.toLowerCase();
       return `
-        <div class="trade-item ${tr.status.toLowerCase()}">
+        <div class="trade-item ${stLower}">
           <div class="trade-item-top">
-            <span>${tr.fromTeam} ⇄ ${tr.toTeam}</span>
-            <span class="tag">${tr.status}</span>
+            <span class="trade-teams-pair">
+              <span class="buy-team-tag" style="${fromStyle}">${tr.fromTeam}</span>
+              <span class="muted">&#8644;</span>
+              <span class="buy-team-tag" style="${toStyle}">${tr.toTeam}</span>
+              ${tr.createdAt ? `<span class="tiny muted mono">${escapeHtml(tr.createdAt)}</span>` : ''}
+            </span>
+            <span class="trade-status-badge ${stLower}">${tr.status}</span>
           </div>
-          <div class="trade-item-body">
-            ${tr.fromTeam} offers ${offerText} for ${tr.toTeam}'s <strong>${escapeHtml(tr.requestPlayerName || 'Player')}</strong>
+          <div class="trade-legs-grid">
+            <div class="trade-leg-box">
+              <span class="trade-leg-lbl">${tr.fromTeam} Sends</span>
+              ${offerHtml}
+            </div>
+            <div class="muted" style="text-align:center;font-weight:700;">&rarr;</div>
+            <div class="trade-leg-box">
+              <span class="trade-leg-lbl">${tr.toTeam} Sends</span>
+              <strong>${escapeHtml(tr.requestPlayerName || 'Player')}</strong>
+            </div>
           </div>
           ${isIncoming ? `
             <div class="trade-item-actions">
-              <button class="btn btn-gold btn-xs" onclick="respondTrade('${tr.id}', true)">Accept Trade</button>
+              <button class="btn btn-primary btn-xs" onclick="respondTrade('${tr.id}', true)">Accept Trade</button>
               <button class="btn btn-danger btn-xs" onclick="respondTrade('${tr.id}', false)">Decline</button>
             </div>
           ` : ''}
           ${isOutgoing ? `
             <div class="trade-item-actions">
-              <button class="btn btn-ghost btn-xs" onclick="respondTrade('${tr.id}', false)">Cancel Offer</button>
+              <button class="btn btn-secondary btn-xs" onclick="respondTrade('${tr.id}', false)">Cancel Offer</button>
             </div>
           ` : ''}
         </div>
@@ -1815,16 +2043,39 @@ function populateTradePlayers() {
   const reqSel = $('tradeRequestPlayer');
   const prevReq = reqSel.value;
   reqSel.innerHTML = targetTeam
-    ? targetTeam.squad.map(p => `<option value="${p.id}" ${String(p.id) === prevReq ? 'selected' : ''}>${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''} • OVR ${p.ovr} • Bought ${fmtLakhs(p.soldPrice)})</option>`).join('')
+    ? targetTeam.squad.map(p => `<option value="${p.id}" ${String(p.id) === prevReq ? 'selected' : ''}>${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''} · OVR ${p.ovr} · ${fmtLakhs(p.soldPrice)})</option>`).join('')
     : '<option value="">No players</option>';
 
   const offSel = $('tradeOfferPlayer');
   const prevOff = offSel.value;
   offSel.innerHTML = '<option value="">None (All-Cash Trade using remaining purse)</option>' +
-    (myTeam ? myTeam.squad.map(p => `<option value="${p.id}" ${String(p.id) === prevOff ? 'selected' : ''}>${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''} • OVR ${p.ovr})</option>`).join('') : '');
+    (myTeam ? myTeam.squad.map(p => `<option value="${p.id}" ${String(p.id) === prevOff ? 'selected' : ''}>${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''} · OVR ${p.ovr})</option>`).join('') : '');
+
+  renderTradeDealPreview();
 }
 
 $('tradeTargetTeam').onchange = populateTradePlayers;
+$('tradeRequestPlayer').onchange = renderTradeDealPreview;
+$('tradeOfferPlayer').onchange = renderTradeDealPreview;
+$('tradeCashLakhs').oninput = renderTradeDealPreview;
+
+document.querySelectorAll('.cash-chip').forEach(btn => {
+  btn.onclick = () => {
+    const add = Number(btn.dataset.addCash) || 0;
+    const input = $('tradeCashLakhs');
+    if (!input) return;
+    if (add === 0) input.value = '0';
+    else input.value = String((Number(input.value) || 0) + add);
+    renderTradeDealPreview();
+  };
+});
+
+document.querySelectorAll('#tradeFilterPills .filter-pill').forEach(btn => {
+  btn.onclick = () => {
+    activeTradeFilter = btn.dataset.tfilter || 'ALL';
+    renderTradeWindow();
+  };
+});
 
 $('btnProposeTrade').onclick = () => {
   const toTeamId = $('tradeTargetTeam').value;
@@ -1838,6 +2089,7 @@ $('btnProposeTrade').onclick = () => {
     }
     showToast(res.autoAccepted ? `Trade accepted by ${toTeamId} (AI)!` : `Trade offer sent to ${toTeamId}!`, 'ok');
     $('tradeCashLakhs').value = '0';
+    renderTradeDealPreview();
   });
 };
 

@@ -1,6 +1,6 @@
 {
   "name": "ipl-mega-auction-online",
-  "version": "7.2.0",
+  "version": "8.0.0",
   "description": "Real-time multiplayer IPL Mega Auction web app with 333 players (Nov 2026 / IPL 2027 retentions & trades), 3-tab stats, live web bios, and post-auction AI team ratings.",
   "main": "server.js",
   "scripts": {

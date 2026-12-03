@@ -6,13 +6,13 @@
   <title>IPL Mega Auction</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=7.0" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css?v=8.0" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-  <!-- APPLE-STYLE FROSTED GLOBAL NAVIGATION -->
+  <!-- GOOGLE MATERIAL 3 NAVIGATION BAR -->
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
@@ -507,11 +507,12 @@
   </main>
 
   <!-- VIEW 3.2: POST-AUCTION TRADE WINDOW -->
-  <main id="viewTrades" class="container hidden">
+  <main id="viewTrades" class="container hidden view-animate">
     <div class="section-header-bar">
       <div>
-        <h2 class="section-title">Trade Window.</h2>
-        <p class="muted">Swap players, buy with remaining purse, or combine player and cash before locking your Match Sheet.</p>
+        <span class="eyebrow-pill">Post-Auction Desk</span>
+        <h2 class="section-title">Trade Window</h2>
+        <p class="muted">Swap players, make all-cash bids from remaining purse, or bundle player + cash before locking Match Sheets.</p>
       </div>
       <div id="hostTradeCtrls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <button type="button" class="btn btn-secondary btn-sm btn-exit-demo hidden">Exit Demo</button>
@@ -519,40 +520,81 @@
       </div>
     </div>
 
+    <div id="tradeStatusStrip" class="trade-status-strip surface-card">
+      <div class="trade-status-left">
+        <span id="tradeMyPurseInfo" class="muted">Remaining Purse: ₹0.00 Cr</span>
+      </div>
+      <div id="tradeTeamQuickBar" class="trade-team-quickbar"></div>
+    </div>
+
     <div class="trade-grid">
-      <section class="surface-card">
-        <h3 class="card-title">Propose a Trade</h3>
-        <p id="tradeMyPurseInfo" class="muted tiny" style="margin-top:4px;margin-bottom:12px;">Remaining Purse: ₹0.00 Cr</p>
-
-        <div class="form-group">
-          <label for="tradeTargetTeam">Target Franchise</label>
-          <select id="tradeTargetTeam"></select>
+      <section class="surface-card trade-builder-card">
+        <div class="trade-card-head">
+          <div>
+            <h3 class="card-title">Build a Trade Offer</h3>
+            <p class="muted tiny">All deals validate the 18-player minimum, 25-player cap, and 8-overseas limit.</p>
+          </div>
         </div>
 
-        <div class="form-group">
-          <label for="tradeRequestPlayer">Player Requested</label>
-          <select id="tradeRequestPlayer"></select>
+        <div class="trade-form-grid">
+          <div class="form-group">
+            <label for="tradeTargetTeam">Target Franchise</label>
+            <select id="tradeTargetTeam"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="tradeRequestPlayer">Player You Want to Acquire</label>
+            <select id="tradeRequestPlayer"></select>
+          </div>
+
+          <div class="form-group">
+            <label for="tradeOfferPlayer">Player You Offer (optional)</label>
+            <select id="tradeOfferPlayer">
+              <option value="">None (All-Cash Trade)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="tradeCashLakhs">Purse Cash Added (₹ Lakhs)</label>
+            <input id="tradeCashLakhs" type="number" min="0" step="10" value="0" placeholder="0" />
+            <div class="cash-quick-chips">
+              <button type="button" class="cash-chip" data-add-cash="50">+₹50L</button>
+              <button type="button" class="cash-chip" data-add-cash="100">+₹1 Cr</button>
+              <button type="button" class="cash-chip" data-add-cash="200">+₹2 Cr</button>
+              <button type="button" class="cash-chip" data-add-cash="500">+₹5 Cr</button>
+              <button type="button" class="cash-chip cash-chip-clear" data-add-cash="0">Reset</button>
+            </div>
+          </div>
         </div>
 
-        <div class="form-group">
-          <label for="tradeOfferPlayer">Player Offered (optional)</label>
-          <select id="tradeOfferPlayer">
-            <option value="">None (All-Cash Trade)</option>
-          </select>
+        <!-- Live Two-Side Visual Trade Preview -->
+        <div id="tradeDealPreview" class="trade-deal-preview">
+          <div class="muted tiny">Select a franchise and player to preview the trade breakdown.</div>
         </div>
 
-        <div class="form-group">
-          <label for="tradeCashLakhs">Cash Added (₹ Lakhs)</label>
-          <input id="tradeCashLakhs" type="number" min="0" step="10" value="0" placeholder="0" />
-        </div>
-
-        <button type="button" id="btnProposeTrade" class="btn btn-primary btn-full">Send Offer</button>
+        <button type="button" id="btnProposeTrade" class="btn btn-primary btn-lg btn-full">Send Trade Proposal</button>
       </section>
 
-      <section class="surface-card">
-        <h3 class="card-title" style="margin-bottom:12px;">Trade Activity</h3>
+      <section class="surface-card trade-ledger-card">
+        <div class="trade-card-head">
+          <div>
+            <h3 class="card-title">Trade Ledger</h3>
+            <p class="muted tiny">Live proposals, AI evaluations, and completed franchise deals.</p>
+          </div>
+          <span id="tradeLedgerCount" class="tonal-count-pill mono">0 Deals</span>
+        </div>
+
+        <div class="trade-filter-pills" id="tradeFilterPills">
+          <button type="button" class="filter-pill active" data-tfilter="ALL">All</button>
+          <button type="button" class="filter-pill" data-tfilter="PENDING">Pending</button>
+          <button type="button" class="filter-pill" data-tfilter="ACCEPTED">Completed</button>
+        </div>
+
         <div id="tradeFeedList" class="trade-feed-list">
-          <p class="muted tiny">No trade offers yet.</p>
+          <div class="empty-state-box">
+            <strong>No trade proposals yet</strong>
+            <p class="muted tiny">Build a player swap or all-cash offer on the left to kick off negotiations.</p>
+          </div>
         </div>
       </section>
     </div>
@@ -613,19 +655,20 @@
   </main>
 
   <!-- VIEW 4: FINAL FRANCHISE STANDINGS -->
-  <main id="viewRatings" class="container hidden">
+  <main id="viewRatings" class="container hidden view-animate">
     <!-- Non-Host Waiting Screen while AI evaluates -->
     <div id="ratingsWaitCard" class="surface-card ratings-wait-card hidden">
       <div class="ai-thinking-spinner" aria-hidden="true"></div>
-      <h2 class="section-title" style="font-size:28px;">AI is deciding the final rankings.</h2>
+      <span class="eyebrow-pill" style="margin-bottom:10px;">Evaluation in Progress</span>
+      <h2 class="section-title" style="font-size:28px;">AI is finalizing the franchise standings</h2>
       <p class="muted" style="max-width:480px;margin:10px auto 0;">Evaluating each franchise's Playing XII, captaincy leadership, batting order, bowling phases, recent form, and bench depth. Standings will appear automatically.</p>
     </div>
 
     <!-- Host-Only Private Review Banner before Publishing -->
     <div id="hostPublishBanner" class="surface-card host-publish-banner hidden">
       <div>
-        <strong>Host Review — Private</strong>
-        <p class="muted tiny" style="margin-top:2px;">Review or reorder the standings below before publishing. Scores and detailed reports stay synchronized.</p>
+        <strong>Host Private Review</strong>
+        <p class="muted tiny" style="margin-top:2px;">Review or adjust standings below before publishing to all managers. Ratings and scouting reports stay synchronized.</p>
       </div>
       <button type="button" id="btnPublishRatings" class="btn btn-primary">Publish Final Standings</button>
     </div>
@@ -633,19 +676,35 @@
     <div id="ratingsMainContent">
       <div class="section-header-bar">
         <div>
-          <h2 class="section-title">Final Standings.</h2>
+          <span class="eyebrow-pill">Official Power Rankings</span>
+          <h2 class="section-title">Final Standings</h2>
           <p class="muted">Composite 0–100 rating combining Playing XII &amp; Captaincy (60%) and Full Squad Depth (40%).</p>
         </div>
         <div class="rating-actions">
           <button type="button" class="btn btn-secondary btn-sm btn-exit-demo hidden">Exit Demo</button>
-          <button type="button" id="btnResetAIRankings" class="btn btn-outline btn-sm hidden">Reset Order</button>
-          <button class="btn btn-secondary btn-sm" onclick="openRulesModal()">Formula</button>
-          <button id="btnCopyReport" class="btn btn-primary btn-sm">Copy</button>
+          <button type="button" id="btnResetAIRankings" class="btn btn-outline btn-sm hidden">Reset AI Order</button>
+          <button class="btn btn-secondary btn-sm" onclick="openRulesModal()">Scoring Formula</button>
+          <button id="btnCopyReport" class="btn btn-primary btn-sm">Copy Summary</button>
           <button id="btnDownloadReport" class="btn btn-secondary btn-sm">Export JSON</button>
         </div>
       </div>
 
+      <!-- Top 3 Championship Podium -->
+      <div id="ratingsPodium" class="ratings-podium"></div>
+
+      <!-- Key Auction Awards -->
       <div id="awardsGrid" class="awards-grid"></div>
+
+      <!-- Sort / Filter Bar -->
+      <div class="rankings-toolbar">
+        <span class="muted tiny" id="rankingsCountLabel">All Franchise Evaluations</span>
+        <div class="rating-sort-pills" id="ratingSortPills">
+          <button type="button" class="filter-pill active" data-rsort="combined">Overall (60/40)</button>
+          <button type="button" class="filter-pill" data-rsort="playing12">Playing XII</button>
+          <button type="button" class="filter-pill" data-rsort="squad">Squad Depth</button>
+        </div>
+      </div>
+
       <div id="rankingsList" class="rankings-list"></div>
     </div>
   </main>
@@ -653,7 +712,7 @@
   <!-- FOOTER -->
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>IPL Mega Auction &middot; Live Multiplayer Franchise Engine</span>
+      <span>IPL Mega Auction &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span>
       <span><strong>Made in India</strong></span>
     </div>
   </footer>
@@ -673,7 +732,7 @@
       <div class="modal-head">
         <div>
           <h3>Auction Rules &amp; Rating System</h3>
-          <p class="muted tiny">Made in India</p>
+          <p class="muted tiny">Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</p>
         </div>
         <button id="closeRulesModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
@@ -815,7 +874,7 @@
     </div>
   </div>
 
-  <!-- iOS-STYLE MOBILE BOTTOM TAB BAR -->
+  <!-- MATERIAL 3 MOBILE NAVIGATION BAR -->
   <nav id="mobileBottomNav" class="mobile-bottom-nav hidden" aria-label="Arena Navigation">
     <button type="button" class="mnav-btn active" data-mview="stage">
       <svg class="mnav-svg" viewBox="0 0 24 24"><path d="M14.5 13.5 19 18a2 2 0 0 1-2.83 2.83l-4.5-4.5"/><path d="m11 6 7 7-3.5 3.5-7-7L11 6Z"/><path d="M2 21h10"/></svg>
@@ -839,6 +898,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=7.0"></script>
+  <script src="/app.js?v=8.0"></script>
 </body>
 </html>
