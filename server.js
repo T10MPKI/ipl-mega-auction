@@ -23,32 +23,488 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 // =========================================================
-// USER AUTHENTICATION (EMAIL + PASSWORD & GOOGLE SIGN-IN)
+// USER AUTHENTICATION & PERSISTENT POSTGRESQL STORAGE (v7.1)
 // =========================================================
+let Pool = null;
+try {
+  ({ Pool } = require('pg'));
+} catch {
+  Pool = null;
+}
+
 const AUTH_SECRET = process.env.AUTH_SECRET || 'ipl-mega-auction-secret-2026';
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const DATABASE_URL = String(process.env.DATABASE_URL || '').trim();
 const USERS_FILE = path.join(__dirname, 'data', 'users.json');
+const ROOMS_FILE = path.join(__dirname, 'data', 'rooms.json');
+const ROOM_RETENTION_DAYS = 14;
+const PLAYER_BY_ID = new Map(PLAYERS.map(p => [p.id, p]));
 
 const usersByEmail = new Map();
 const usersById = new Map();
 
-function loadUsers() {
+let dbPool = null;
+let dbInitPromise = null;
+let dbReady = false;
+
+if (DATABASE_URL && Pool) {
+  const isLocalDb = /localhost|127\.0\.0\.1/i.test(DATABASE_URL);
+  dbPool = new Pool({
+    connectionString: DATABASE_URL,
+    ssl: isLocalDb ? false : { rejectUnauthorized: false },
+    max: 5,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000
+  });
+  dbPool.on('error', (err) => {
+    console.error('[DB] Idle PostgreSQL client error:', err.message);
+  });
+}
+
+function rowToUser(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    provider: row.provider || 'email',
+    passwordHash: row.password_hash || null,
+    picture: row.picture || null
+  };
+}
+
+function cacheUser(user) {
+  if (!user) return;
+  usersByEmail.set(user.email, user);
+  usersById.set(user.id, user);
+}
+
+function loadLocalUsers() {
   try {
     if (fs.existsSync(USERS_FILE)) {
       const arr = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
-      arr.forEach(u => {
-        usersByEmail.set(u.email, u);
-        usersById.set(u.id, u);
-      });
+      arr.forEach(cacheUser);
     }
   } catch {}
 }
-function saveUsers() {
+
+function saveLocalUsers() {
   try {
     fs.writeFileSync(USERS_FILE, JSON.stringify(Array.from(usersById.values()), null, 2));
   } catch {}
 }
-loadUsers();
+
+async function ensureDbReady() {
+  if (!dbPool) return false;
+  if (dbReady) return true;
+  if (!dbInitPromise) {
+    dbInitPromise = (async () => {
+      await dbPool.query(`
+        CREATE TABLE IF NOT EXISTS auction_users (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          email TEXT UNIQUE NOT NULL,
+          provider TEXT NOT NULL DEFAULT 'email',
+          password_hash TEXT,
+          picture TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      await dbPool.query(`
+        CREATE TABLE IF NOT EXISTS auction_rooms (
+          code TEXT PRIMARY KEY,
+          state JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      await dbPool.query(
+        `DELETE FROM auction_rooms WHERE updated_at < NOW() - INTERVAL '${ROOM_RETENTION_DAYS} days'`
+      ).catch(() => {});
+      const { rows } = await dbPool.query('SELECT id, name, email, provider, password_hash, picture FROM auction_users');
+      rows.forEach(r => cacheUser(rowToUser(r)));
+      dbReady = true;
+      console.log(`[DB] PostgreSQL connected & ready (${rows.length} persisted accounts loaded)`);
+      return true;
+    })().catch((err) => {
+      dbInitPromise = null;
+      dbReady = false;
+      console.error('[DB] PostgreSQL initialization failed:', err.message);
+      throw err;
+    });
+  }
+  return dbInitPromise;
+}
+
+if (dbPool) {
+  ensureDbReady().catch(() => {});
+} else {
+  loadLocalUsers();
+  console.warn('[DB] DATABASE_URL not set — using local data/users.json (ephemeral on Render free tier).');
+}
+
+async function findUserByEmail(email) {
+  if (dbPool) {
+    await ensureDbReady();
+    const { rows } = await dbPool.query(
+      'SELECT id, name, email, provider, password_hash, picture FROM auction_users WHERE email = $1 LIMIT 1',
+      [email]
+    );
+    const user = rowToUser(rows[0]);
+    if (user) cacheUser(user);
+    return user;
+  }
+  return usersByEmail.get(email) || null;
+}
+
+async function findUserById(id) {
+  if (dbPool) {
+    await ensureDbReady();
+    const { rows } = await dbPool.query(
+      'SELECT id, name, email, provider, password_hash, picture FROM auction_users WHERE id = $1 LIMIT 1',
+      [id]
+    );
+    const user = rowToUser(rows[0]);
+    if (user) cacheUser(user);
+    return user;
+  }
+  return usersById.get(id) || null;
+}
+
+async function persistUser(user) {
+  cacheUser(user);
+  if (dbPool) {
+    await ensureDbReady();
+    await dbPool.query(
+      `INSERT INTO auction_users (id, name, email, provider, password_hash, picture)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (email) DO UPDATE SET
+         name = EXCLUDED.name,
+         picture = COALESCE(EXCLUDED.picture, auction_users.picture),
+         password_hash = COALESCE(EXCLUDED.password_hash, auction_users.password_hash),
+         updated_at = NOW()`,
+      [user.id, user.name, user.email, user.provider || 'email', user.passwordHash || null, user.picture || null]
+    );
+  } else {
+    saveLocalUsers();
+  }
+}
+
+// =========================================================
+// PERSISTENT AUCTION ROOMS (MULTI-DAY RESUME, DEMO EXCLUDED)
+// =========================================================
+const roomSaveTimers = new Map();
+
+function loadLocalRoomsMap() {
+  try {
+    if (fs.existsSync(ROOMS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(ROOMS_FILE, 'utf8'));
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    }
+  } catch {}
+  return {};
+}
+
+function saveLocalRoomsMap(mapObj) {
+  try {
+    fs.writeFileSync(ROOMS_FILE, JSON.stringify(mapObj));
+  } catch {}
+}
+
+function snapshotRoomForStorage(room) {
+  if (!room || room.isDemoMode) return null;
+
+  const participants = {};
+  Object.values(room.participants || {}).forEach(p => {
+    participants[p.sessionId] = {
+      sessionId: p.sessionId,
+      name: p.name,
+      teamId: p.teamId || null
+    };
+  });
+
+  const teams = {};
+  Object.values(room.teams || {}).forEach(t => {
+    teams[t.id] = {
+      id: t.id,
+      ownerSessionId: t.ownerSessionId || null,
+      ownerName: t.ownerName || null,
+      isBot: Boolean(t.isBot),
+      purseLakhs: t.purseLakhs,
+      startingPurseLakhs: t.startingPurseLakhs,
+      squad: (t.squad || []).map(p => ({ id: p.id, soldPrice: p.soldPrice, soldTo: p.soldTo })),
+      selectedXIIds: (t.selectedXI || []).map(p => p.id),
+      selectedImpactSubIds: (t.selectedImpactSubs || []).map(p => p.id),
+      bowlingPlan: t.bowlingPlan || { powerplay: [], middle: [], death: [] },
+      captain: t.captain || null,
+      xiLocked: Boolean(t.xiLocked)
+    };
+  });
+
+  const preAccel = room.preAccelSnapshot ? {
+    status: room.preAccelSnapshot.status === 'LIVE' ? 'PAUSED' : room.preAccelSnapshot.status,
+    phase: room.preAccelSnapshot.phase,
+    queueIds: (room.preAccelSnapshot.queue || []).map(p => p.id),
+    currentIndex: room.preAccelSnapshot.currentIndex,
+    currentPlayerId: room.preAccelSnapshot.currentPlayer ? room.preAccelSnapshot.currentPlayer.id : null,
+    currentBid: room.preAccelSnapshot.currentBid,
+    highestBidder: room.preAccelSnapshot.highestBidder,
+    bidHistory: (room.preAccelSnapshot.bidHistory || []).slice(-20),
+    timeLeft: room.preAccelSnapshot.timeLeft,
+    unsoldIds: (room.preAccelSnapshot.unsold || []).map(p => p.id),
+    isAccelerated: Boolean(room.preAccelSnapshot.isAccelerated),
+    withdrawnTeams: (room.preAccelSnapshot.withdrawnTeams || []).slice(),
+    tempWithdrawnTeams: (room.preAccelSnapshot.tempWithdrawnTeams || []).slice()
+  } : null;
+
+  // Store LIVE rooms as PAUSED when restored later so timer never runs unattended overnight
+  const storedStatus = room.status === 'LIVE' ? 'PAUSED' : room.status;
+  const storedPhase = (room.currentPlayer && (storedStatus === 'PAUSED' || storedStatus === 'LIVE'))
+    ? 'BIDDING'
+    : (room.phase === 'TRANSITION' ? 'IDLE' : room.phase);
+
+  return {
+    code: room.code,
+    hostSessionId: room.hostSessionId,
+    status: storedStatus,
+    phase: storedPhase,
+    settings: room.settings,
+    participants,
+    accounts: room.accounts || {},
+    teams,
+    queueIds: (room.queue || []).map(p => p.id),
+    currentIndex: room.currentIndex,
+    currentPlayerId: room.currentPlayer ? room.currentPlayer.id : null,
+    currentBid: room.currentBid,
+    highestBidder: room.highestBidder,
+    bidHistory: (room.bidHistory || []).slice(-20),
+    timeLeft: room.timeLeft || room.settings?.timerSec || 15,
+    unsoldIds: (room.unsold || []).map(p => p.id),
+    soldHistory: (room.soldHistory || []).map(p => ({ id: p.id, soldPrice: p.soldPrice, soldTo: p.soldTo })),
+    isAccelerated: Boolean(room.isAccelerated),
+    chat: (room.chat || []).slice(-60),
+    trades: (room.trades || []).slice(-30),
+    withdrawnTeams: (room.withdrawnTeams || []).slice(),
+    tempWithdrawnTeams: (room.tempWithdrawnTeams || []).slice(),
+    accelNominations: room.accelNominations || {},
+    accelSubmitted: room.accelSubmitted || {},
+    preAccelSnapshot: preAccel,
+    ratingsPublished: Boolean(room.ratingsPublished),
+    ratings: room.ratings || null,
+    savedAt: Date.now()
+  };
+}
+
+function hydrateRoomFromSnapshot(snap) {
+  if (!snap || !snap.code) return null;
+  const hydratePlayer = (id) => PLAYER_BY_ID.get(Number(id)) || null;
+  const hydrateSold = (entry) => {
+    const base = hydratePlayer(entry?.id);
+    if (!base) return null;
+    return { ...base, soldPrice: entry.soldPrice, soldTo: entry.soldTo };
+  };
+
+  const teams = {};
+  FRANCHISES.forEach(f => {
+    const st = snap.teams?.[f.id];
+    const squad = (st?.squad || []).map(hydrateSold).filter(Boolean);
+    const bySquadId = new Map(squad.map(p => [p.id, p]));
+    teams[f.id] = {
+      ...f,
+      ownerSessionId: st?.ownerSessionId || null,
+      ownerName: st?.ownerName || null,
+      online: Boolean(st?.isBot),
+      isBot: Boolean(st?.isBot),
+      purseLakhs: st?.purseLakhs ?? ((snap.settings?.purseCr || 120) * 100),
+      startingPurseLakhs: st?.startingPurseLakhs ?? ((snap.settings?.purseCr || 120) * 100),
+      squad,
+      selectedXI: (st?.selectedXIIds || []).map(id => bySquadId.get(Number(id))).filter(Boolean),
+      selectedImpactSubs: (st?.selectedImpactSubIds || []).map(id => bySquadId.get(Number(id))).filter(Boolean),
+      bowlingPlan: st?.bowlingPlan || { powerplay: [], middle: [], death: [] },
+      captain: st?.captain || null,
+      xiLocked: Boolean(st?.xiLocked)
+    };
+  });
+
+  const participants = {};
+  Object.values(snap.participants || {}).forEach(p => {
+    participants[p.sessionId] = {
+      sessionId: p.sessionId,
+      socketId: null,
+      name: p.name,
+      teamId: p.teamId || null,
+      online: false,
+      disconnectTimer: null
+    };
+  });
+
+  const preAccel = snap.preAccelSnapshot ? {
+    status: snap.preAccelSnapshot.status,
+    phase: snap.preAccelSnapshot.phase,
+    queue: (snap.preAccelSnapshot.queueIds || []).map(hydratePlayer).filter(Boolean),
+    currentIndex: snap.preAccelSnapshot.currentIndex,
+    currentPlayer: snap.preAccelSnapshot.currentPlayerId ? hydratePlayer(snap.preAccelSnapshot.currentPlayerId) : null,
+    currentBid: snap.preAccelSnapshot.currentBid,
+    highestBidder: snap.preAccelSnapshot.highestBidder,
+    bidHistory: snap.preAccelSnapshot.bidHistory || [],
+    timeLeft: snap.preAccelSnapshot.timeLeft,
+    unsold: (snap.preAccelSnapshot.unsoldIds || []).map(hydratePlayer).filter(Boolean),
+    isAccelerated: Boolean(snap.preAccelSnapshot.isAccelerated),
+    withdrawnTeams: snap.preAccelSnapshot.withdrawnTeams || [],
+    tempWithdrawnTeams: snap.preAccelSnapshot.tempWithdrawnTeams || []
+  } : null;
+
+  const status = snap.status === 'LIVE' ? 'PAUSED' : (snap.status || 'LOBBY');
+  const currentPlayer = snap.currentPlayerId ? hydratePlayer(snap.currentPlayerId) : null;
+
+  const room = {
+    code: snap.code,
+    hostSessionId: snap.hostSessionId,
+    status,
+    phase: currentPlayer ? 'BIDDING' : (snap.phase || 'IDLE'),
+    settings: snap.settings,
+    participants,
+    accounts: snap.accounts || {},
+    teams,
+    queue: (snap.queueIds || []).map(hydratePlayer).filter(Boolean),
+    currentIndex: snap.currentIndex ?? -1,
+    currentPlayer,
+    currentBid: snap.currentBid || 0,
+    highestBidder: snap.highestBidder || null,
+    bidHistory: snap.bidHistory || [],
+    timeLeft: snap.timeLeft || snap.settings?.timerSec || 15,
+    unsold: (snap.unsoldIds || []).map(hydratePlayer).filter(Boolean),
+    soldHistory: (snap.soldHistory || []).map(hydrateSold).filter(Boolean),
+    isAccelerated: Boolean(snap.isAccelerated),
+    chat: snap.chat || [],
+    trades: snap.trades || [],
+    withdrawnTeams: snap.withdrawnTeams || [],
+    tempWithdrawnTeams: snap.tempWithdrawnTeams || [],
+    accelNominations: snap.accelNominations || {},
+    accelSubmitted: snap.accelSubmitted || {},
+    preAccelSnapshot: preAccel,
+    isDemoMode: false,
+    ratingsPublished: Boolean(snap.ratingsPublished),
+    ratings: snap.ratings || null,
+    interval: null,
+    botTimeout: null,
+    transitionTimeout: null,
+    cleanupTimeout: null,
+    bidLock: false
+  };
+
+  if (room.status === 'PAUSED' || room.status === 'LIVE') {
+    startTimer(room);
+  }
+  return room;
+}
+
+async function persistRoomNow(room) {
+  if (!room || !room.code) return;
+  // Never persist Demo Preview rooms
+  if (room.isDemoMode) return;
+  const snap = snapshotRoomForStorage(room);
+  if (!snap) return;
+
+  if (dbPool) {
+    try {
+      await ensureDbReady();
+      await dbPool.query(
+        `INSERT INTO auction_rooms (code, state, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (code) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()`,
+        [room.code, JSON.stringify(snap)]
+      );
+    } catch (err) {
+      console.error(`[DB] Failed to save room ${room.code}:`, err.message);
+    }
+  } else {
+    const all = loadLocalRoomsMap();
+    all[room.code] = snap;
+    saveLocalRoomsMap(all);
+  }
+}
+
+function scheduleSaveRoom(room) {
+  if (!room || !room.code) return;
+  if (room.isDemoMode) {
+    if (roomSaveTimers.has(room.code)) {
+      clearTimeout(roomSaveTimers.get(room.code));
+      roomSaveTimers.delete(room.code);
+    }
+    return;
+  }
+  if (roomSaveTimers.has(room.code)) clearTimeout(roomSaveTimers.get(room.code));
+  const t = setTimeout(() => {
+    roomSaveTimers.delete(room.code);
+    if (!room.isDemoMode) persistRoomNow(room).catch(() => {});
+  }, 450);
+  roomSaveTimers.set(room.code, t);
+}
+
+async function deletePersistedRoom(code) {
+  if (!code) return;
+  if (roomSaveTimers.has(code)) {
+    clearTimeout(roomSaveTimers.get(code));
+    roomSaveTimers.delete(code);
+  }
+  if (dbPool) {
+    try {
+      await ensureDbReady();
+      await dbPool.query('DELETE FROM auction_rooms WHERE code = $1', [code]);
+    } catch (err) {
+      console.error(`[DB] Failed to delete room ${code}:`, err.message);
+    }
+  } else {
+    const all = loadLocalRoomsMap();
+    if (all[code]) {
+      delete all[code];
+      saveLocalRoomsMap(all);
+    }
+  }
+}
+
+async function loadRoomFromStorage(code) {
+  const clean = String(code || '').trim().toUpperCase();
+  if (!clean) return null;
+  if (rooms.has(clean)) return rooms.get(clean);
+
+  let snap = null;
+  if (dbPool) {
+    try {
+      await ensureDbReady();
+      const { rows } = await dbPool.query('SELECT state FROM auction_rooms WHERE code = $1 LIMIT 1', [clean]);
+      if (rows[0]?.state) snap = rows[0].state;
+    } catch (err) {
+      console.error(`[DB] Failed to load room ${clean}:`, err.message);
+      return null;
+    }
+  } else {
+    const all = loadLocalRoomsMap();
+    snap = all[clean] || null;
+  }
+
+  if (!snap) return null;
+  const restored = hydrateRoomFromSnapshot(snap);
+  if (!restored) return null;
+
+  // If the previous live auction was interrupted during a player transition, advance cleanly when resumed
+  if (restored.status === 'PAUSED' && !restored.currentPlayer && restored.queue.length > 0 && restored.currentIndex + 1 < restored.queue.length) {
+    restored.currentIndex += 1;
+    restored.currentPlayer = restored.queue[restored.currentIndex];
+    restored.currentBid = 0;
+    restored.highestBidder = null;
+    restored.bidHistory = [];
+    restored.timeLeft = restored.settings.timerSec;
+    restored.phase = 'BIDDING';
+  }
+
+  pushSystemMsg(restored, restored.status === 'PAUSED'
+    ? 'Saved auction room restored! Auction is PAUSED — Host can click Resume when managers are ready.'
+    : 'Saved auction room restored! Welcome back.');
+  rooms.set(restored.code, restored);
+  return restored;
+}
 
 function signToken(payload) {
   const data = Buffer.from(JSON.stringify({ ...payload, iat: Date.now() })).toString('base64url');
@@ -74,21 +530,29 @@ function publicUser(u) {
 }
 
 app.get('/api/auth/config', (req, res) => {
-  res.json({ googleClientId: GOOGLE_CLIENT_ID });
+  res.json({ googleClientId: GOOGLE_CLIENT_ID, persistentAuth: Boolean(dbPool) });
 });
 
-app.get('/api/auth/me', (req, res) => {
+app.get('/api/auth/me', async (req, res) => {
   const hdr = String(req.headers.authorization || '');
   const token = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
   const payload = verifyToken(token);
   if (!payload || !payload.id) return res.status(401).json({ ok: false, error: 'Not authenticated' });
-  const u = usersById.get(payload.id) || {
-    id: payload.id, name: payload.name, email: payload.email, provider: payload.provider || 'email', picture: payload.picture || null
-  };
-  res.json({ ok: true, user: publicUser(u) });
+  try {
+    const dbUser = await findUserById(payload.id);
+    const u = dbUser || {
+      id: payload.id, name: payload.name, email: payload.email, provider: payload.provider || 'email', picture: payload.picture || null
+    };
+    res.json({ ok: true, user: publicUser(u) });
+  } catch {
+    const u = usersById.get(payload.id) || {
+      id: payload.id, name: payload.name, email: payload.email, provider: payload.provider || 'email', picture: payload.picture || null
+    };
+    res.json({ ok: true, user: publicUser(u) });
+  }
 });
 
-app.post('/api/auth/signup', (req, res) => {
+app.post('/api/auth/signup', async (req, res) => {
   const name = cleanName(req.body?.name, '');
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '').trim();
@@ -96,37 +560,52 @@ app.post('/api/auth/signup', (req, res) => {
   if (!name) return res.status(400).json({ ok: false, error: 'Please enter your name.' });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
   if (password.length < 6) return res.status(400).json({ ok: false, error: 'Password must be at least 6 characters.' });
-  if (usersByEmail.has(email)) return res.status(409).json({ ok: false, error: 'An account with this email already exists. Please sign in.' });
 
-  const user = {
-    id: 'usr_' + crypto.randomBytes(8).toString('hex'),
-    name,
-    email,
-    provider: 'email',
-    passwordHash: hashPassword(password),
-    picture: null
-  };
-  usersByEmail.set(email, user);
-  usersById.set(user.id, user);
-  saveUsers();
+  try {
+    const existing = await findUserByEmail(email);
+    if (existing) {
+      return res.status(409).json({ ok: false, error: 'An account with this email already exists. Please sign in.' });
+    }
 
-  const token = signToken(publicUser(user));
-  res.json({ ok: true, token, user: publicUser(user) });
+    const user = {
+      id: 'usr_' + crypto.randomBytes(8).toString('hex'),
+      name,
+      email,
+      provider: 'email',
+      passwordHash: hashPassword(password),
+      picture: null
+    };
+    await persistUser(user);
+
+    const token = signToken(publicUser(user));
+    res.json({ ok: true, token, user: publicUser(user) });
+  } catch (err) {
+    if (err && err.code === '23505') {
+      return res.status(409).json({ ok: false, error: 'An account with this email already exists. Please sign in.' });
+    }
+    console.error('[Auth] Signup error:', err.message);
+    res.status(500).json({ ok: false, error: 'Could not create account right now. Please try again.' });
+  }
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '').trim();
-  const user = usersByEmail.get(email);
-  if (!user) return res.status(401).json({ ok: false, error: 'No account found with this email.' });
-  if (user.provider === 'google' && !user.passwordHash) {
-    return res.status(400).json({ ok: false, error: 'This email uses Google Sign-In. Please click Continue with Google.' });
+  try {
+    const user = await findUserByEmail(email);
+    if (!user) return res.status(401).json({ ok: false, error: 'No account found with this email.' });
+    if (user.provider === 'google' && !user.passwordHash) {
+      return res.status(400).json({ ok: false, error: 'This email uses Google Sign-In. Please click Continue with Google.' });
+    }
+    if (!verifyPassword(password, user.passwordHash)) {
+      return res.status(401).json({ ok: false, error: 'Incorrect password. Please try again.' });
+    }
+    const token = signToken(publicUser(user));
+    res.json({ ok: true, token, user: publicUser(user) });
+  } catch (err) {
+    console.error('[Auth] Login error:', err.message);
+    res.status(500).json({ ok: false, error: 'Could not sign in right now. Please try again.' });
   }
-  if (!verifyPassword(password, user.passwordHash)) {
-    return res.status(401).json({ ok: false, error: 'Incorrect password. Please try again.' });
-  }
-  const token = signToken(publicUser(user));
-  res.json({ ok: true, token, user: publicUser(user) });
 });
 
 app.post('/api/auth/google', async (req, res) => {
@@ -141,33 +620,48 @@ app.post('/api/auth/google', async (req, res) => {
     if (info.aud !== GOOGLE_CLIENT_ID) return res.status(401).json({ ok: false, error: 'Google token audience mismatch.' });
 
     const email = String(info.email || '').toLowerCase();
-    let user = usersByEmail.get(email);
+    let user = await findUserByEmail(email);
     if (!user) {
       user = {
         id: 'g_' + info.sub,
         name: cleanName(info.name || email.split('@')[0], 'Manager'),
         email,
         provider: 'google',
+        passwordHash: null,
         picture: info.picture || null
       };
-      usersByEmail.set(email, user);
-      usersById.set(user.id, user);
-      saveUsers();
+      await persistUser(user);
     } else if (info.picture && !user.picture) {
       user.picture = info.picture;
-      saveUsers();
+      await persistUser(user);
     }
     const token = signToken(publicUser(user));
     res.json({ ok: true, token, user: publicUser(user) });
-  } catch {
+  } catch (err) {
+    console.error('[Auth] Google Sign-In error:', err.message);
     res.status(500).json({ ok: false, error: 'Failed to verify Google Sign-In.' });
   }
 });
 
-
-// Health check for Render
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok', rooms: rooms.size, players: PLAYERS.length });
+// Health check for Render / Cloud Run (verify storage === "postgres")
+app.get('/health', async (req, res) => {
+  let storage = 'local-json';
+  if (dbPool) {
+    try {
+      await ensureDbReady();
+      storage = 'postgres';
+    } catch {
+      storage = 'postgres-error';
+    }
+  }
+  let persistedRooms = 0;
+  if (storage === 'postgres') {
+    try {
+      const r = await dbPool.query('SELECT COUNT(*)::int AS cnt FROM auction_rooms');
+      persistedRooms = r.rows[0]?.cnt || 0;
+    } catch {}
+  }
+  res.json({ status: 'ok', storage, roomsInMemory: rooms.size, persistedRooms, players: PLAYERS.length });
 });
 
 // REST API: Full 333-player register
@@ -1055,6 +1549,7 @@ function serializeRoom(room) {
 
 function broadcastRoom(room) {
   io.to(room.code).emit('room:update', serializeRoom(room));
+  scheduleSaveRoom(room);
 }
 
 function pushSystemMsg(room, text) {
@@ -2024,15 +2519,19 @@ io.on('connection', (socket) => {
     currentSessionId = sid;
     socket.join(room.code);
     pushSystemMsg(room, `${displayName} opened Auction Room ${room.code}`);
+    scheduleSaveRoom(room);
     cb?.({ ok: true, code: room.code, sessionId: sid, room: serializeRoom(room) });
   });
 
-  socket.on('room:join', ({ token, code }, cb) => {
+  socket.on('room:join', async ({ token, code }, cb) => {
     const authUser = verifyToken(token);
     if (!authUser) return cb?.({ ok: false, error: 'Please sign in first.' });
 
     const clean = String(code || '').trim().toUpperCase();
-    const room = rooms.get(clean);
+    let room = rooms.get(clean);
+    if (!room) {
+      room = await loadRoomFromStorage(clean);
+    }
     if (!room) return cb?.({ ok: false, error: 'Room not found. Double-check the 6-character code.' });
 
     if (room.cleanupTimeout) {
@@ -2391,6 +2890,7 @@ io.on('connection', (socket) => {
     });
 
     room.isDemoMode = true;
+    deletePersistedRoom(room.code).catch(() => {});
     room.trades = [];
     room.ratings = null;
     room.ratingsPublished = false;
@@ -2820,7 +3320,16 @@ io.on('connection', (socket) => {
       }
       socket.leave(room.code);
       pushSystemMsg(room, `${part.name} went offline`);
+      const anyStillOnline = Object.values(room.participants).some(p => p.online);
+      if (!anyStillOnline && room.status === 'LIVE' && !room.isDemoMode) {
+        room.status = 'PAUSED';
+        if (room.botTimeout) clearTimeout(room.botTimeout);
+        pushSystemMsg(room, 'All managers left — auction auto-paused and saved for later.');
+      }
       broadcastRoom(room);
+      if (!anyStillOnline && !room.isDemoMode) {
+        persistRoomNow(room).catch(() => {});
+      }
     }
     currentRoomCode = null;
   });
@@ -2857,15 +3366,28 @@ io.on('connection', (socket) => {
       broadcastRoom(room);
     }, DISCONNECT_GRACE_MS);
 
-    // Clean up completely empty rooms after 15 minutes
+    // When all human managers leave/sleep, auto-pause live auction & persist to DB so next-morning rejoin works
     const anyOnline = Object.values(room.participants).some(p => p.online);
     if (!anyOnline) {
-      room.cleanupTimeout = setTimeout(() => {
+      if (room.status === 'LIVE' && !room.isDemoMode) {
+        room.status = 'PAUSED';
+        if (room.botTimeout) clearTimeout(room.botTimeout);
+        pushSystemMsg(room, 'All managers went offline — auction auto-paused and saved. Rejoin anytime with this Room Code.');
+        persistRoomNow(room).catch(() => {});
+      } else if (!room.isDemoMode) {
+        persistRoomNow(room).catch(() => {});
+      }
+
+      room.cleanupTimeout = setTimeout(async () => {
         const stillEmpty = !Object.values(room.participants).some(p => p.online);
         if (stillEmpty) {
           if (room.interval) clearInterval(room.interval);
           if (room.botTimeout) clearTimeout(room.botTimeout);
           if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
+          if (!room.isDemoMode) {
+            await persistRoomNow(room).catch(() => {});
+          }
+          // Safe to release from RAM — any manager can restore it tomorrow by entering the same Room Code
           rooms.delete(room.code);
         }
       }, 15 * 60 * 1000);
@@ -2874,5 +3396,33 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`IPL Mega Auction Online v3.0 running on http://localhost:${PORT}/room`);
+  console.log(`IPL Mega Auction Online v7.2 running on http://localhost:${PORT}/room (storage: ${dbPool ? 'PostgreSQL (accounts + rooms)' : 'local JSON'})`);
 });
+
+let shuttingDown = false;
+async function gracefulShutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  try {
+    const saves = [];
+    for (const room of rooms.values()) {
+      if (room.isDemoMode) continue;
+      if (room.status === 'LIVE') room.status = 'PAUSED';
+      if (room.interval) clearInterval(room.interval);
+      if (room.botTimeout) clearTimeout(room.botTimeout);
+      if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
+      saves.push(persistRoomNow(room));
+    }
+    await Promise.allSettled(saves);
+  } catch {}
+  server.close(() => {
+    if (dbPool) {
+      dbPool.end().catch(() => {}).finally(() => process.exit(0));
+    } else {
+      process.exit(0);
+    }
+  });
+  setTimeout(() => process.exit(0), 4000).unref();
+}
+process.on('SIGTERM', gracefulShutdown);
+process.on('SIGINT', gracefulShutdown);
