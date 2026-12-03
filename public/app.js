@@ -543,7 +543,7 @@ document.querySelectorAll('#iplStatsTabs .ist-tab').forEach(btn => {
 });
 
 function renderHomeCommandCenter() {
-  renderHomeTrophyLeaderboard();
+  loadPublicRooms();
   renderHomeOfficialStats(activeHomeStatsTab);
   loadPastGames();
 
@@ -807,7 +807,8 @@ $('btnCreateRoom').onclick = () => {
     timerSec: Number($('createTimer').value) || 15,
     minSquad: Number($('createMinSquad').value) || 18,
     poolMode: $('createPool').value,
-    aiBots: $('createBots').checked
+    aiBots: $('createBots').checked,
+    isPublic: ($('createVisibility')?.value || 'public') === 'public'
   };
   socket.emit('room:create', { token: AUTH_TOKEN, name, settings }, (res) => {
     if (!res?.ok) {
@@ -1150,6 +1151,9 @@ function renderAll() {
     $('hostLobbyControls').classList.toggle('hidden', !isHost);
     if ($('lobbyModeBadge')) $('lobbyModeBadge').textContent = 'Franchise Selection · Mega Auction';
     if ($('lobbyModeSub')) $('lobbyModeSub').textContent = 'Select an IPL franchise crest below. Unclaimed teams can be managed automatically.';
+    const isPub = state.settings.isPublic !== false;
+    if ($('lobbyVisibility')) $('lobbyVisibility').textContent = isPub ? 'Public (Open)' : 'Private (Code Only)';
+    if ($('btnToggleVisibility')) $('btnToggleVisibility').textContent = isPub ? 'Public Room' : 'Private Room';
     $('lobbyPurse').textContent = `₹${state.settings.purseCr} Cr`;
     $('lobbyTimer').textContent = `${state.settings.timerSec}s`;
     $('lobbySquad').textContent = `${state.settings.minSquad}–${state.settings.maxSquad}`;
@@ -3767,3 +3771,80 @@ function updateAuctioneerCommentary() {
     setAuctioneerLine(`${leader} raises the paddle to ${fmtLakhs(bid)} for ${p.name}.`, 'normal');
   }
 }
+
+
+// ============================================================================
+// v10.6 PUBLIC / PRIVATE ROOMS & LIVE PUBLIC ROOMS DIRECTORY
+// ============================================================================
+$('btnToggleVisibility')?.addEventListener('click', () => {
+  if (!state) return;
+  const nextPub = !(state.settings.isPublic !== false);
+  socket.emit('host:setVisibility', { isPublic: nextPub }, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast(res.isPublic ? 'Room is now PUBLIC on the Home Page!' : 'Room is now PRIVATE (invite code only).', 'ok');
+  });
+});
+
+async function loadPublicRooms() {
+  const box = $('publicRoomsList');
+  if (!box) return;
+  try {
+    const r = await fetch('/api/public-rooms');
+    const d = await r.json();
+    const list = d?.rooms || [];
+    if (list.length === 0) {
+      box.innerHTML = `
+        <div class="empty-state-box" style="grid-column:1 / -1;">
+          <strong>No live public rooms right now</strong>
+          <p class="muted tiny">Create a Public room above and other players will see it here instantly, or launch a 1-Click Live Demo vs 9 AI Bots.</p>
+        </div>
+      `;
+      return;
+    }
+    box.innerHTML = list.map(rm => {
+      const isLive = rm.status === 'LIVE';
+      const statusCls = isLive ? 'live' : (rm.status === 'LOBBY' ? 'open' : 'paused');
+      const statusLbl = isLive ? 'LIVE BIDDING' : (rm.status === 'LOBBY' ? 'OPEN LOBBY' : 'PAUSED');
+      const poolLbl = rm.poolMode === 'blitz60' ? '60 Blitz' : rm.poolMode === 'top120' ? 'Top 120' : '344 Pool';
+      return `
+        <div class="public-room-card">
+          <div class="prc-top">
+            <span class="prc-status ${statusCls}"><span class="prc-dot"></span>${statusLbl}</span>
+            <span class="mono tiny muted">Room ${escapeHtml(rm.code)}</span>
+          </div>
+          <div class="prc-main">
+            <strong>Hosted by ${escapeHtml(rm.hostName)}</strong>
+            <p class="tiny muted">${rm.currentPlayer ? `On block: ${escapeHtml(rm.currentPlayer)} · ${rm.soldCount} sold` : `${rm.openTeams} open franchises · ₹${rm.purseCr} Cr · ${rm.timerSec}s · ${poolLbl}`}</p>
+          </div>
+          <div class="prc-foot">
+            <span class="prc-players mono">${rm.onlineHumans} online · ${rm.claimedTeams}/10 claimed</span>
+            <button type="button" class="btn btn-primary btn-xs" onclick="joinPublicRoom('${rm.code}')">Join Room &rsaquo;</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch {
+    box.innerHTML = '<div class="muted tiny">Could not load public rooms right now.</div>';
+  }
+}
+
+window.joinPublicRoom = (code) => {
+  if (!code || !AUTH_TOKEN) return;
+  socket.emit('room:join', { token: AUTH_TOKEN, code }, (res) => {
+    if (!res?.ok) return showToast(res?.error || 'Could not join room.', 'err');
+    localStorage.setItem('ipl_auction_room', res.code);
+    window.history.replaceState({}, '', `/room/${res.code}`);
+    state = res.room;
+    renderAll();
+    showToast(`Joined Public Room ${res.code}! Claim any open franchise.`, 'ok');
+  });
+};
+
+$('btnRefreshPublicRooms')?.addEventListener('click', loadPublicRooms);
+
+// Auto-refresh public rooms every 15s while on the Home page
+setInterval(() => {
+  if (!state && CURRENT_USER && !$('viewLanding')?.classList.contains('hidden')) {
+    loadPublicRooms();
+  }
+}, 15000);

@@ -975,6 +975,38 @@ app.get('/health', async (req, res) => {
   res.json({ status: 'ok', storage, roomsInMemory: rooms.size, persistedRooms, players: PLAYERS.length });
 });
 
+// REST API: Live Public Auction Rooms Directory (v10.6)
+app.get('/api/public-rooms', (req, res) => {
+  const list = [];
+  for (const room of rooms.values()) {
+    if (room.isDemoMode) continue;
+    if (!room.settings?.isPublic) continue;
+    if (!['LOBBY', 'LIVE', 'PAUSED'].includes(room.status)) continue;
+
+    const onlineHumans = Object.values(room.participants || {}).filter(p => p.online).length;
+    const claimedTeams = Object.values(room.teams || {}).filter(t => t.ownerSessionId && !t.isBot).length;
+    const openTeams = Object.values(room.teams || {}).filter(t => !t.ownerSessionId || t.isBot).length;
+    const hostName = room.participants?.[room.hostSessionId]?.name || 'Host';
+
+    list.push({
+      code: room.code,
+      status: room.status,
+      hostName,
+      onlineHumans,
+      claimedTeams,
+      openTeams,
+      purseCr: room.settings.purseCr || 120,
+      timerSec: room.settings.timerSec || 15,
+      poolMode: room.settings.poolMode || 'full333',
+      currentPlayer: room.currentPlayer ? room.currentPlayer.name : null,
+      soldCount: (room.soldHistory || []).length
+    });
+  }
+  // Sort: LOBBY & LIVE with most online players first
+  list.sort((a, b) => (b.onlineHumans - a.onlineHumans) || (a.status === 'LOBBY' ? -1 : 1));
+  res.json({ ok: true, rooms: list });
+});
+
 // REST API: Full 333-player register
 app.get('/api/players', (req, res) => {
   res.json({ total: PLAYERS.length, setNames: SET_NAMES, players: PLAYERS });
@@ -1804,6 +1836,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
   const maxOverseas = 8;
   const aiBots = Boolean(settings?.aiBots ?? true);
   const poolMode = ['full333', 'top120', 'blitz60'].includes(settings?.poolMode) ? settings.poolMode : 'full333';
+  const isPublic = Boolean(settings?.isPublic ?? true);
 
   const teams = {};
   FRANCHISES.forEach(f => {
@@ -1831,7 +1864,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
     hostSessionId,
     status: 'LOBBY',       // LOBBY | LIVE | PAUSED | ACCEL_NOMINATE | TRADE_WINDOW | SELECT_XI | ENDED
     phase: 'IDLE',         // IDLE | BIDDING | TRANSITION
-    settings: { purseCr, timerSec, minSquad, maxSquad, maxOverseas, aiBots, poolMode },
+    settings: { purseCr, timerSec, minSquad, maxSquad, maxOverseas, aiBots, poolMode, isPublic },
     participants: {},      // sessionId -> { sessionId, socketId, name, teamId, online, disconnectTimer }
     accounts: {},          // nameLower -> { sessionId, name, passwordHash }
     teams,
@@ -3579,6 +3612,17 @@ io.on('connection', (socket) => {
     cb?.({ ok: true, timerSec: sec });
   });
 
+  socket.on('host:setVisibility', ({ isPublic } = {}, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId) {
+      return cb?.({ ok: false, error: 'Host only' });
+    }
+    room.settings.isPublic = Boolean(isPublic);
+    pushSystemMsg(room, `Room visibility changed to ${room.settings.isPublic ? 'PUBLIC (visible on Home Page)' : 'PRIVATE (invite code only)'}.`);
+    broadcastRoom(room);
+    cb?.({ ok: true, isPublic: room.settings.isPublic });
+  });
+
   socket.on('host:skip', () => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.hostSessionId !== currentSessionId || !room.currentPlayer || room.phase !== 'BIDDING') return;
@@ -4022,7 +4066,7 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`IPL Auction Studio v10.5 running on http://localhost:${PORT}/room (storage: ${dbPool ? 'PostgreSQL (accounts + rooms)' : 'local JSON'})`);
+  console.log(`IPL Auction Studio v10.6 running on http://localhost:${PORT}/room (storage: ${dbPool ? 'PostgreSQL (accounts + rooms)' : 'local JSON'})`);
 });
 
 let shuttingDown = false;

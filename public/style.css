@@ -1739,16 +1739,16 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px v
 
 @media (max-width: 768px) {
   /* Update Mobile Home Tabs for Play | Trophies | IPL Stats */
-  #viewLanding[data-mhome="play"] .home-sec-trophies,
+  #viewLanding[data-mhome="play"] .home-sec-rooms,
   #viewLanding[data-mhome="play"] .home-sec-stats { display: none !important; }
 
-  #viewLanding[data-mhome="trophies"] .home-stadium-banner,
-  #viewLanding[data-mhome="trophies"] .launch-studio-band,
-  #viewLanding[data-mhome="trophies"] .home-sec-stats { display: none !important; }
+  #viewLanding[data-mhome="rooms"] .home-stadium-banner,
+  #viewLanding[data-mhome="rooms"] .launch-studio-band,
+  #viewLanding[data-mhome="rooms"] .home-sec-stats { display: none !important; }
 
   #viewLanding[data-mhome="stats"] .home-stadium-banner,
   #viewLanding[data-mhome="stats"] .launch-studio-band,
-  #viewLanding[data-mhome="stats"] .home-sec-trophies { display: none !important; }
+  #viewLanding[data-mhome="stats"] .home-sec-rooms { display: none !important; }
 
   .ipl-stats-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 12px; margin-bottom: 14px; }
   .ipl-stats-tabs::-webkit-scrollbar { display: none; }
@@ -1802,12 +1802,12 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px v
   #viewLanding[data-mhome="play"] .home-stadium-banner,
   #viewLanding[data-mhome="play"] .home-sec-profile { display: none !important; }
 
-  #viewLanding[data-mhome="trophies"] .home-sec-profile,
+  #viewLanding[data-mhome="rooms"] .home-sec-profile,
   #viewLanding[data-mhome="stats"] .home-sec-profile { display: none !important; }
 
   #viewLanding[data-mhome="profile"] .home-stadium-banner,
   #viewLanding[data-mhome="profile"] .launch-studio-band,
-  #viewLanding[data-mhome="profile"] .home-sec-trophies,
+  #viewLanding[data-mhome="profile"] .home-sec-rooms,
   #viewLanding[data-mhome="profile"] .home-sec-stats { display: none !important; }
 
   #viewLanding[data-mhome="profile"] .mobile-profile-card {
@@ -2211,4 +2211,75 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px v
   .auct-line {
     font-size: 11.5px;
   }
+}
+
+
+/* ============================================================================
+   v10.6 LIVE PUBLIC AUCTION ROOMS DIRECTORY
+   ============================================================================ */
+.public-rooms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px 28px;
+}
+.public-room-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px 14px 16px;
+  border-bottom: 1px solid var(--hairline);
+  border-left: 3px solid var(--green);
+  border-radius: 0 12px 12px 0;
+  background: transparent;
+  transition: background-color 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: smoothRise 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.public-room-card:hover {
+  background: var(--surface);
+  transform: translateX(4px);
+}
+.prc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.prc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+}
+.prc-status.open { background: var(--green-bg); color: var(--green); }
+.prc-status.live { background: var(--red-bg); color: var(--red); }
+.prc-status.paused { background: var(--amber-bg); color: var(--amber); }
+.prc-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulseDot 1.6s infinite;
+}
+.prc-main strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+}
+.prc-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+.prc-players {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
 }
