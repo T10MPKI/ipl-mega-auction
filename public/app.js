@@ -115,7 +115,7 @@ function setAuthMode(mode) {
   $('tabSignIn').classList.toggle('active', mode === 'signin');
   $('tabSignUp').classList.toggle('active', mode === 'signup');
   $('authNameGroup').classList.toggle('hidden', mode !== 'signup');
-  $('btnAuthSubmit').textContent = mode === 'signup' ? 'Create Account & Enter' : 'Sign In to Auction';
+  $('btnAuthSubmit').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
   $('authError').textContent = '';
 }
 $('tabSignIn').onclick = () => setAuthMode('signin');
@@ -294,7 +294,7 @@ $('btnTheme').onclick = () => {
   document.documentElement.setAttribute('data-theme', next);
   localStorage.setItem('ipl_auction_theme', next);
   $('btnTheme').innerHTML = next === 'dark' ? SVG_SUN : SVG_MOON;
-  showToast(next === 'dark' ? 'Switched to Broadcast Dark theme' : 'Switched to Studio Light theme', 'info');
+  showToast(next === 'dark' ? 'Dark appearance' : 'Light appearance', 'info');
 };
 
 // Host Controls
@@ -485,7 +485,8 @@ socket.on('auction:bid', () => playTone(780, 0.09, 'sine'));
 
 socket.on('auction:result', (res) => {
   playTone(res.status === 'SOLD' ? 920 : 240, 0.25, 'square');
-  $('gavelStatus').textContent = res.status === 'SOLD' ? 'SOLD' : 'UNSOLD';
+  $('gavelStatus').textContent = res.status === 'SOLD' ? 'Sold' : 'Unsold';
+  $('gavelStatus').classList.toggle('is-unsold', res.status !== 'SOLD');
   $('gavelPlayer').textContent = res.player.name;
   $('gavelDetail').textContent = res.status === 'SOLD'
     ? `to ${res.teamName} (${res.teamId}) for ${fmtLakhs(res.price)}`
@@ -576,9 +577,9 @@ function renderLobby() {
     div.innerHTML = `
       <span class="team-badge" style="background:${t.color};color:${t.text}">${t.id}</span>
       <h4>${t.name}</h4>
-      <p class="muted mono" style="margin-top:6px;">Purse: ${fmtLakhs(t.purseLakhs)}</p>
+      <p class="muted" style="margin-top:6px;">${fmtLakhs(t.purseLakhs)} purse</p>
       <p class="team-claim-status ${isMine ? 'is-mine' : claimed ? 'is-claimed' : 'is-open'}">
-        ${isMine ? 'Your Franchise' : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Tap to Claim Franchise'}
+        ${isMine ? 'Your team' : claimed ? `Taken by ${escapeHtml(t.ownerName)}` : 'Claim'}
       </p>
     `;
     div.onclick = () => {
@@ -602,7 +603,7 @@ function renderArena() {
         <div>
           <span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span>
           <span class="purse-team-pill" style="background:${t.color};color:${t.text}">${t.id}</span>
-          <span class="muted tiny">(${escapeHtml(t.ownerName || 'Open')})</span>
+          <span class="muted tiny">${escapeHtml(t.ownerName || 'Open')}</span>
         </div>
         <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
       </div>
@@ -619,7 +620,7 @@ function renderArena() {
   const p = state.currentPlayer;
   if (p) {
     $('setBadge').textContent = state.isAccelerated ? 'Accelerated Round' : (state.setNames[p.set] || `Set ${p.set}`);
-    $('queueProgress').textContent = `PLAYER ${state.currentIndex + 1} / ${state.totalInQueue}`;
+    $('queueProgress').textContent = `${state.currentIndex + 1} of ${state.totalInQueue}`;
     if ($('arenaSoldCount')) $('arenaSoldCount').textContent = String(state.soldCount || 0);
     if ($('arenaUnsoldCount')) $('arenaUnsoldCount').textContent = String(state.unsoldCount || 0);
     $('playerName').textContent = p.name;
@@ -648,17 +649,17 @@ function renderArena() {
 
     $('currentBidText').textContent = state.highestBidder ? fmtLakhs(state.currentBid) : fmtLakhs(p.basePrice);
     $('highestBidderText').textContent = state.highestBidder
-      ? `${state.highestBidder} • ${state.teams[state.highestBidder].ownerName}`
-      : 'Opening Bid';
+      ? `${state.highestBidder} · ${state.teams[state.highestBidder].ownerName}`
+      : 'No bids yet';
 
     // Bid History Tape
     const tape = $('bidTape');
     if (state.bidHistory && state.bidHistory.length > 0) {
       tape.innerHTML = state.bidHistory.slice().reverse().map((b, i) => `
-        <span class="tape-chip mono ${i === 0 ? 'latest' : ''}">${b.teamId} ${fmtLakhs(b.amount)}</span>
+        <span class="tape-chip ${i === 0 ? 'latest' : ''}">${b.teamId} ${fmtLakhs(b.amount)}</span>
       `).join('');
     } else {
-      tape.innerHTML = '<span class="muted tiny">Awaiting opening paddle raise...</span>';
+      tape.innerHTML = '<span class="muted tiny">Waiting for the first bid</span>';
     }
 
     const myTeamId = state.participants[SESSION_ID]?.teamId;
@@ -674,16 +675,16 @@ function renderArena() {
     const squadFull = myTeam && myTeam.squad.length >= state.settings.maxSquad;
 
     btn.innerHTML = isPermOut
-      ? 'WITHDRAWN FROM THIS PLAYER'
+      ? 'You&rsquo;re out for this player'
       : exceedsSafeMax
-      ? `RESERVE GUARD LOCKED (Safe Max ${fmtLakhs(myTeam.maxAllowedBid)})`
+      ? `Over your safe max (${fmtLakhs(myTeam.maxAllowedBid)})`
       : isTempOut
-      ? `REJOIN & BID — ${fmtLakhs(state.nextBid)} <span class="kbd">SPACE</span>`
-      : `PLACE BID — ${fmtLakhs(state.nextBid)} <span class="kbd">SPACE</span>`;
+      ? `Rejoin at ${fmtLakhs(state.nextBid)} <span class="kbd">Space</span>`
+      : `Bid ${fmtLakhs(state.nextBid)} <span class="kbd">Space</span>`;
     btn.disabled = !myTeam || state.status !== 'LIVE' || state.phase !== 'BIDDING' || state.highestBidder === myTeamId || isPermOut || exceedsSafeMax || overLimit || squadFull;
 
     if (btnW) {
-      btnW.innerHTML = isPermOut ? 'Out' : isTempOut ? 'Passed &#9662;' : 'Withdraw &#9662;';
+      btnW.innerHTML = isPermOut ? 'Out' : isTempOut ? 'Passed' : 'Pass';
       btnW.classList.toggle('withdrawn', isPermOut);
       btnW.classList.toggle('temp-withdrawn', isTempOut && !isPermOut);
       btnW.disabled = !myTeam || state.status !== 'LIVE' || state.phase !== 'BIDDING' || state.highestBidder === myTeamId || isPermOut;
@@ -694,15 +695,15 @@ function renderArena() {
     const wBar = $('withdrawnListBar');
     if (wBar) {
       const pills = [
-        ...permList.map(id => `<span class="w-pill perm">${escapeHtml(id)} Out</span>`),
-        ...tempList.map(id => `<span class="w-pill temp">${escapeHtml(id)} Temp Pass</span>`)
+        ...permList.map(id => `<span class="w-pill perm">${escapeHtml(id)} out</span>`),
+        ...tempList.map(id => `<span class="w-pill temp">${escapeHtml(id)} passed</span>`)
       ];
       wBar.innerHTML = pills.join('');
       wBar.classList.toggle('hidden', pills.length === 0);
     }
 
     if (!myTeam) {
-      $('bidStatusMsg').textContent = 'Spectator mode — claim an open AI team to bid.';
+      $('bidStatusMsg').textContent = 'You’re watching. Claim an open team to bid.';
       $('maxAllowedMsg').textContent = '';
     } else {
       $('bidStatusMsg').textContent = isPermOut
@@ -710,11 +711,11 @@ function renderArena() {
         : isTempOut
         ? `Temporarily passed on ${p.name}. Tap Rejoin & Bid to jump back in.`
         : state.highestBidder === myTeamId
-        ? `${myTeamId} holds the highest bid!`
+        ? `You’re leading.`
         : exceedsSafeMax
-        ? `Reserve Guard active: ₹${(myTeam.reservedLakhs/100).toFixed(2)} Cr locked for ${Math.max(0, myTeam.slotsToMin - 1)} remaining min-18 slots`
-        : `Bidding as ${myTeamId} • Purse: ${fmtLakhs(myTeam.purseLakhs)}`;
-      $('maxAllowedMsg').textContent = `Safe Max Bid: ${fmtLakhs(myTeam.maxAllowedBid)}`;
+        ? `₹${(myTeam.reservedLakhs/100).toFixed(2)} Cr is held back for ${Math.max(0, myTeam.slotsToMin - 1)} more squad slots`
+        : `${myTeamId} · ${fmtLakhs(myTeam.purseLakhs)} left`;
+      $('maxAllowedMsg').textContent = `Safe max ${fmtLakhs(myTeam.maxAllowedBid)}`;
     }
   }
 
@@ -737,14 +738,14 @@ function renderArena() {
 
   // Lower Broadcast Deck: Latest Buys (Continuous Auto-Scrolling Ticker)
   const buys = state.latestBuys || [];
-  $('latestBuysCount').textContent = `${state.soldCount || 0} SOLD`;
+  $('latestBuysCount').textContent = `${state.soldCount || 0} sold`;
   const buysKey = buys.map(b => `${b.id}:${b.soldTo}:${b.soldPrice}`).join('|');
 
   if (buysKey !== lastBuysRenderKey) {
     lastBuysRenderKey = buysKey;
     const buysStrip = $('latestBuysStrip');
     if (buys.length === 0) {
-      buysStrip.innerHTML = '<span class="muted tiny">No players sold yet — waiting for the first gavel!</span>';
+      buysStrip.innerHTML = '<span class="muted tiny">Nobody sold yet.</span>';
     } else {
       const baseCards = buys.map(b => {
         const team = state.teams[b.soldTo];
@@ -758,7 +759,7 @@ function renderArena() {
             </div>
             <div class="buy-chip-sub">
               <span>${b.role} • OVR ${b.ovr}</span>
-              <strong class="mono gold">${fmtLakhs(b.soldPrice)}</strong>
+              <strong class="gold">${fmtLakhs(b.soldPrice)}</strong>
             </div>
           </div>
         `;
@@ -773,14 +774,14 @@ function renderArena() {
 
   // Lower Broadcast Deck: Upcoming Players in Current Set (Continuous Auto-Scrolling Ticker)
   const upcoming = state.upcomingInSet || [];
-  $('upcomingSetCount').textContent = `${upcoming.length} REMAINING IN SET`;
+  $('upcomingSetCount').textContent = `${upcoming.length} left`;
   const upKey = upcoming.map(u => u.id).join('|');
 
   if (upKey !== lastUpcomingRenderKey) {
     lastUpcomingRenderKey = upKey;
     const upStrip = $('upcomingSetStrip');
     if (upcoming.length === 0) {
-      upStrip.innerHTML = '<span class="muted tiny">Last player of this set is currently on the block!</span>';
+      upStrip.innerHTML = '<span class="muted tiny">This is the last player in the set.</span>';
     } else {
       const upCards = upcoming.map(u => `
         <div class="upcoming-chip clickable" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(u.name)}'))">
@@ -819,11 +820,11 @@ function renderStats() {
   const badge = $('statsSourceBadge');
   if (badge) {
     if (live?.source) {
-      badge.textContent = `LIVE · ${live.source.toUpperCase()}`;
+      badge.textContent = `Live · ${live.source}`;
     } else if (cached) {
-      badge.textContent = 'AUCTION REGISTER STATS';
+      badge.textContent = 'Register stats';
     } else {
-      badge.textContent = 'FETCHING CRICBUZZ / ESPN STATS...';
+      badge.textContent = 'Fetching live stats…';
     }
   }
 
@@ -903,7 +904,7 @@ async function loadLiveBio(name) {
   $('playerBio').textContent = 'Fetching live Cricbuzz & ESPNcricinfo career stats...';
   $('playerPhoto').classList.add('hidden');
   $('playerInitials').classList.remove('hidden');
-  if ($('statsSourceBadge')) $('statsSourceBadge').textContent = 'FETCHING LIVE STATS...';
+  if ($('statsSourceBadge')) $('statsSourceBadge').textContent = 'Fetching live stats…';
 
   try {
     let data = playerFullStatsClientCache.get(name);
@@ -924,7 +925,7 @@ async function loadLiveBio(name) {
   } catch {
     if (lastBioPlayer !== name) return;
     $('playerBio').textContent = 'Registered IPL Mega Auction player.';
-    if ($('statsSourceBadge')) $('statsSourceBadge').textContent = 'AUCTION REGISTER STATS';
+    if ($('statsSourceBadge')) $('statsSourceBadge').textContent = 'Register stats';
   }
 }
 
@@ -941,10 +942,10 @@ function renderRatings() {
 
   const aw = r.awards;
   $('awardsGrid').innerHTML = `
-    <div class="award-card"><div class="muted tiny">TOP PLAYING XII</div><h3>${aw.bestPlaying12Team ? `${aw.bestPlaying12Team.teamId} (${aw.bestPlaying12Team.score}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">TOP SQUAD DEPTH</div><h3>${aw.bestBenchTeam ? `${aw.bestBenchTeam.teamId} (${aw.bestBenchTeam.score}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">OVERALL LEADER</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">HIGHEST SIGNING</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} — ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">Best playing XII</div><h3>${aw.bestPlaying12Team ? `${aw.bestPlaying12Team.teamId} (${aw.bestPlaying12Team.score}/100)` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">Deepest squad</div><h3>${aw.bestBenchTeam ? `${aw.bestBenchTeam.teamId} (${aw.bestBenchTeam.score}/100)` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">Champion</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">Biggest signing</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} — ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
   `;
 
   $('btnResetAIRankings')?.classList.toggle('hidden', !(isHost && r.hostReordered));
@@ -979,7 +980,7 @@ function renderRatings() {
         </div>
         <div class="dual-rating-boxes">
           <div class="rating-box primary">
-            <span class="rbox-lbl">COMPOSITE RATING</span>
+            <span class="rbox-lbl">Overall rating</span>
             <div class="rbox-val"><strong class="mono">${t.overall}/100</strong> <span class="rbox-grade">${t.grade}</span></div>
             <small class="tiny muted">Rank #${displayRank} of ${list.length}</small>
           </div>
@@ -1225,7 +1226,7 @@ function renderPlayerDossierHTML(name, local, bio, liveStats, webStats, loading)
   } else if (liveStats && ((liveStats.batting && liveStats.batting.length) || (liveStats.bowling && liveStats.bowling.length))) {
     const batRows = liveStats.batting || [];
     const bowlRows = liveStats.bowling || [];
-    const srcLabel = `LIVE · ${String(liveStats.source || 'CRICBUZZ / ESPNCRICINFO').toUpperCase()}`;
+    const srcLabel = `Live · ${String(liveStats.source || 'Cricbuzz / ESPNcricinfo')}`;
 
     statsSection = `
       ${batRows.length ? `
@@ -1430,19 +1431,19 @@ function renderSelectXI() {
   if (myTeam.xiLocked) {
     $('xiCounters').textContent = 'Match Sheet locked in. Waiting for other managers...';
     $('btnLockXI').disabled = true;
-    $('btnLockXI').textContent = 'Starting XI + 4 Impact Locked In';
+    $('btnLockXI').textContent = 'Match sheet locked';
   } else {
     const chosenXI = pickedXIOrder.map(id => myTeam.squad.find(p => p.id === id)).filter(Boolean);
     const chosenImp = myTeam.squad.filter(p => pickedImpactIds.has(p.id));
     const ovInXI = chosenXI.filter(p => p.overseas).length;
     $('xiCounters').textContent = `Starting XI: ${chosenXI.length}/${reqXI} · Impact Players: ${chosenImp.length}/${reqImp} · Overseas in XI: ${ovInXI}/4`;
-    $('modePickXI').textContent = `1. Starting XI (${chosenXI.length}/${reqXI})`;
-    $('modePickImpact').textContent = `2. Impact Players (${chosenImp.length}/${reqImp})`;
+    $('modePickXI').textContent = `Playing XI · ${chosenXI.length}/${reqXI}`;
+    $('modePickImpact').textContent = `Impact · ${chosenImp.length}/${reqImp}`;
     const ready = chosenXI.length === reqXI && chosenImp.length === reqImp;
     $('btnLockXI').disabled = !ready;
     $('btnLockXI').textContent = ready
-      ? 'Lock In Batting Order, Bowling Plan & Impact Players'
-      : `Select ${reqXI - chosenXI.length} more Starters & ${reqImp - chosenImp.length} more Impact`;
+      ? 'Lock match sheet'
+      : `Pick ${reqXI - chosenXI.length} more starters and ${reqImp - chosenImp.length} more impact`;
   }
 
   // Render Squad Grid (Tab 1 & Tab 2)
@@ -1690,13 +1691,13 @@ $('btnLockXI').onclick = () => {
 // =========================================================
 function renderScoutBrief(p) {
   if (!p) return;
-  let tier = 'B • SQUAD DEPTH';
+  let tier = 'B · Squad depth';
   let valRange = '₹30L – ₹1.5 Cr';
-  if (p.ovr >= 94) { tier = 'S-TIER • FRANCHISE ICON'; valRange = '₹14.0 – ₹20.0 Cr'; }
-  else if (p.ovr >= 91) { tier = 'A+ • MARQUEE MATCH-WINNER'; valRange = '₹10.0 – ₹15.0 Cr'; }
-  else if (p.ovr >= 88) { tier = 'A • CORE STARTER'; valRange = '₹6.5 – ₹11.0 Cr'; }
-  else if (p.ovr >= 85) { tier = 'B+ • HIGH-IMPACT PICK'; valRange = '₹3.5 – ₹7.0 Cr'; }
-  else if (p.ovr >= 82) { tier = 'B • SMART VALUE / BACKUP'; valRange = '₹1.5 – ₹4.0 Cr'; }
+  if (p.ovr >= 94) { tier = 'S · Franchise icon'; valRange = '₹14.0 – ₹20.0 Cr'; }
+  else if (p.ovr >= 91) { tier = 'A+ · Match-winner'; valRange = '₹10.0 – ₹15.0 Cr'; }
+  else if (p.ovr >= 88) { tier = 'A · Core starter'; valRange = '₹6.5 – ₹11.0 Cr'; }
+  else if (p.ovr >= 85) { tier = 'B+ · High-impact pick'; valRange = '₹3.5 – ₹7.0 Cr'; }
+  else if (p.ovr >= 82) { tier = 'B · Smart value'; valRange = '₹1.5 – ₹4.0 Cr'; }
 
   const roleDesc = p.role === 'WK' ? 'wicketkeeper-batter' : p.role === 'AR' ? 'all-rounder' : p.role === 'BOWL' ? 'bowler' : 'batter';
   const formText = p.form === 'HOT' ? 'in red-hot 2026 form' : p.form === 'RISING' ? 'rising fast' : 'proven and reliable';
@@ -1704,7 +1705,7 @@ function renderScoutBrief(p) {
   const topTag = (p.tags && p.tags.length) ? ` Known for: ${p.tags.slice(0, 2).join(', ')}.` : '';
 
   $('scoutTierPill').textContent = `${tier} · ${p.ovr}/100`;
-  $('scoutFairVal').textContent = `Est. Value: ${valRange}`;
+  $('scoutFairVal').textContent = `Est. value ${valRange}`;
   $('scoutVerdictText').textContent = `${p.overseas ? 'Overseas' : 'Indian'} ${roleDesc} ${formText}${s26}.${topTag}`;
 }
 
