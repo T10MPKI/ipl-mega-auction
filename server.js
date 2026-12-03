@@ -19,7 +19,7 @@ const MIN_BASE_PRICE_LAKHS = 30;
 const DISCONNECT_GRACE_MS = 60000;
 const TRANSITION_DELAY_MS = 2500;
 
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // =========================================================
@@ -69,7 +69,11 @@ function rowToUser(row) {
     email: row.email,
     provider: row.provider || 'email',
     passwordHash: row.password_hash || null,
-    picture: row.picture || null
+    picture: row.picture || null,
+    tagline: row.tagline || '',
+    favoriteTeam: row.favorite_team || '',
+    profileCompleted: Boolean(row.profile_completed),
+    termsAcceptedAt: row.terms_accepted_at || null
   };
 }
 
@@ -107,10 +111,18 @@ async function ensureDbReady() {
           provider TEXT NOT NULL DEFAULT 'email',
           password_hash TEXT,
           picture TEXT,
+          tagline TEXT,
+          favorite_team TEXT,
+          profile_completed BOOLEAN NOT NULL DEFAULT FALSE,
+          terms_accepted_at TIMESTAMPTZ,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `);
+      await dbPool.query(`ALTER TABLE auction_users ADD COLUMN IF NOT EXISTS tagline TEXT`);
+      await dbPool.query(`ALTER TABLE auction_users ADD COLUMN IF NOT EXISTS favorite_team TEXT`);
+      await dbPool.query(`ALTER TABLE auction_users ADD COLUMN IF NOT EXISTS profile_completed BOOLEAN NOT NULL DEFAULT FALSE`);
+      await dbPool.query(`ALTER TABLE auction_users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ`);
       await dbPool.query(`
         CREATE TABLE IF NOT EXISTS auction_rooms (
           code TEXT PRIMARY KEY,
@@ -121,7 +133,9 @@ async function ensureDbReady() {
       await dbPool.query(
         `DELETE FROM auction_rooms WHERE updated_at < NOW() - INTERVAL '${ROOM_RETENTION_DAYS} days'`
       ).catch(() => {});
-      const { rows } = await dbPool.query('SELECT id, name, email, provider, password_hash, picture FROM auction_users');
+      const { rows } = await dbPool.query(
+        'SELECT id, name, email, provider, password_hash, picture, tagline, favorite_team, profile_completed, terms_accepted_at FROM auction_users'
+      );
       rows.forEach(r => cacheUser(rowToUser(r)));
       dbReady = true;
       console.log(`[DB] PostgreSQL connected & ready (${rows.length} persisted accounts loaded)`);
@@ -147,7 +161,7 @@ async function findUserByEmail(email) {
   if (dbPool) {
     await ensureDbReady();
     const { rows } = await dbPool.query(
-      'SELECT id, name, email, provider, password_hash, picture FROM auction_users WHERE email = $1 LIMIT 1',
+      'SELECT id, name, email, provider, password_hash, picture, tagline, favorite_team, profile_completed, terms_accepted_at FROM auction_users WHERE email = $1 LIMIT 1',
       [email]
     );
     const user = rowToUser(rows[0]);
@@ -161,7 +175,7 @@ async function findUserById(id) {
   if (dbPool) {
     await ensureDbReady();
     const { rows } = await dbPool.query(
-      'SELECT id, name, email, provider, password_hash, picture FROM auction_users WHERE id = $1 LIMIT 1',
+      'SELECT id, name, email, provider, password_hash, picture, tagline, favorite_team, profile_completed, terms_accepted_at FROM auction_users WHERE id = $1 LIMIT 1',
       [id]
     );
     const user = rowToUser(rows[0]);
@@ -171,19 +185,37 @@ async function findUserById(id) {
   return usersById.get(id) || null;
 }
 
-async function persistUser(user) {
+async function persistUser(user, { allowClearPicture = false } = {}) {
   cacheUser(user);
   if (dbPool) {
     await ensureDbReady();
+    const picExpr = allowClearPicture
+      ? 'EXCLUDED.picture'
+      : 'COALESCE(EXCLUDED.picture, auction_users.picture)';
     await dbPool.query(
-      `INSERT INTO auction_users (id, name, email, provider, password_hash, picture)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO auction_users (id, name, email, provider, password_hash, picture, tagline, favorite_team, profile_completed, terms_accepted_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        ON CONFLICT (email) DO UPDATE SET
          name = EXCLUDED.name,
-         picture = COALESCE(EXCLUDED.picture, auction_users.picture),
+         picture = ${picExpr},
+         tagline = EXCLUDED.tagline,
+         favorite_team = EXCLUDED.favorite_team,
+         profile_completed = EXCLUDED.profile_completed,
+         terms_accepted_at = COALESCE(EXCLUDED.terms_accepted_at, auction_users.terms_accepted_at),
          password_hash = COALESCE(EXCLUDED.password_hash, auction_users.password_hash),
          updated_at = NOW()`,
-      [user.id, user.name, user.email, user.provider || 'email', user.passwordHash || null, user.picture || null]
+      [
+        user.id,
+        user.name,
+        user.email,
+        user.provider || 'email',
+        user.passwordHash || null,
+        user.picture || null,
+        user.tagline || '',
+        user.favoriteTeam || '',
+        Boolean(user.profileCompleted),
+        user.termsAcceptedAt || null
+      ]
     );
   } else {
     saveLocalUsers();
@@ -219,6 +251,8 @@ function snapshotRoomForStorage(room) {
     participants[p.sessionId] = {
       sessionId: p.sessionId,
       name: p.name,
+      picture: p.picture || null,
+      tagline: p.tagline || '',
       teamId: p.teamId || null
     };
   });
@@ -229,6 +263,8 @@ function snapshotRoomForStorage(room) {
       id: t.id,
       ownerSessionId: t.ownerSessionId || null,
       ownerName: t.ownerName || null,
+      ownerPicture: t.ownerPicture || null,
+      ownerTagline: t.ownerTagline || '',
       isBot: Boolean(t.isBot),
       purseLakhs: t.purseLakhs,
       startingPurseLakhs: t.startingPurseLakhs,
@@ -313,6 +349,8 @@ function hydrateRoomFromSnapshot(snap) {
       ...f,
       ownerSessionId: st?.ownerSessionId || null,
       ownerName: st?.ownerName || null,
+      ownerPicture: st?.ownerPicture || null,
+      ownerTagline: st?.ownerTagline || '',
       online: Boolean(st?.isBot),
       isBot: Boolean(st?.isBot),
       purseLakhs: st?.purseLakhs ?? ((snap.settings?.purseCr || 120) * 100),
@@ -332,6 +370,8 @@ function hydrateRoomFromSnapshot(snap) {
       sessionId: p.sessionId,
       socketId: null,
       name: p.name,
+      picture: p.picture || null,
+      tagline: p.tagline || '',
       teamId: p.teamId || null,
       online: false,
       disconnectTimer: null
@@ -526,7 +566,62 @@ function verifyToken(token) {
 }
 
 function publicUser(u) {
-  return { id: u.id, name: u.name, email: u.email, provider: u.provider, picture: u.picture || null };
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    provider: u.provider || 'email',
+    picture: u.picture || null,
+    tagline: u.tagline || '',
+    favoriteTeam: u.favoriteTeam || '',
+    profileCompleted: Boolean(u.profileCompleted),
+    termsAccepted: Boolean(u.termsAcceptedAt)
+  };
+}
+
+function tokenPayload(u) {
+  return { id: u.id, name: u.name, email: u.email, provider: u.provider || 'email' };
+}
+
+function sanitizeAvatar(raw) {
+  if (raw === null || raw === '') return null;
+  const s = String(raw).trim();
+  if (/^https?:\/\//i.test(s) && s.length <= 600) return s;
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(s) && s.length <= 420000) return s;
+  return undefined;
+}
+
+function syncUserProfileIntoActiveRooms(user) {
+  for (const room of rooms.values()) {
+    let changed = false;
+    const part = room.participants[user.id];
+    if (part) {
+      part.name = user.name;
+      part.picture = user.picture || null;
+      part.tagline = user.tagline || '';
+      changed = true;
+    }
+    Object.values(room.teams).forEach(t => {
+      if (t.ownerSessionId === user.id && !t.isBot) {
+        t.ownerName = user.name;
+        t.ownerPicture = user.picture || null;
+        t.ownerTagline = user.tagline || '';
+        changed = true;
+      }
+    });
+    if (room.ratings?.rankings) {
+      room.ratings.rankings.forEach(rt => {
+        const team = room.teams[rt.teamId];
+        if (team && team.ownerSessionId === user.id && !team.isBot) {
+          rt.ownerName = user.name;
+          rt.ownerPicture = user.picture || null;
+          rt.ownerTagline = user.tagline || '';
+          changed = true;
+        }
+      });
+    }
+    if (changed) broadcastRoom(room);
+  }
 }
 
 app.get('/api/auth/config', (req, res) => {
@@ -540,14 +635,11 @@ app.get('/api/auth/me', async (req, res) => {
   if (!payload || !payload.id) return res.status(401).json({ ok: false, error: 'Not authenticated' });
   try {
     const dbUser = await findUserById(payload.id);
-    const u = dbUser || {
-      id: payload.id, name: payload.name, email: payload.email, provider: payload.provider || 'email', picture: payload.picture || null
-    };
-    res.json({ ok: true, user: publicUser(u) });
+    if (!dbUser) return res.status(401).json({ ok: false, error: 'Account not found. Please sign in again.' });
+    res.json({ ok: true, user: publicUser(dbUser) });
   } catch {
-    const u = usersById.get(payload.id) || {
-      id: payload.id, name: payload.name, email: payload.email, provider: payload.provider || 'email', picture: payload.picture || null
-    };
+    const u = usersById.get(payload.id);
+    if (!u) return res.status(401).json({ ok: false, error: 'Not authenticated' });
     res.json({ ok: true, user: publicUser(u) });
   }
 });
@@ -556,10 +648,12 @@ app.post('/api/auth/signup', async (req, res) => {
   const name = cleanName(req.body?.name, '');
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '').trim();
+  const acceptedTerms = Boolean(req.body?.acceptedTerms);
 
   if (!name) return res.status(400).json({ ok: false, error: 'Please enter your name.' });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ ok: false, error: 'Please enter a valid email address.' });
   if (password.length < 6) return res.status(400).json({ ok: false, error: 'Password must be at least 6 characters.' });
+  if (!acceptedTerms) return res.status(400).json({ ok: false, error: 'Please accept the Terms & Conditions to create an account.' });
 
   try {
     const existing = await findUserByEmail(email);
@@ -573,12 +667,16 @@ app.post('/api/auth/signup', async (req, res) => {
       email,
       provider: 'email',
       passwordHash: hashPassword(password),
-      picture: null
+      picture: null,
+      tagline: '',
+      favoriteTeam: '',
+      profileCompleted: false,
+      termsAcceptedAt: new Date().toISOString()
     };
     await persistUser(user);
 
-    const token = signToken(publicUser(user));
-    res.json({ ok: true, token, user: publicUser(user) });
+    const token = signToken(tokenPayload(user));
+    res.json({ ok: true, token, user: publicUser(user), isNewUser: true });
   } catch (err) {
     if (err && err.code === '23505') {
       return res.status(409).json({ ok: false, error: 'An account with this email already exists. Please sign in.' });
@@ -600,7 +698,7 @@ app.post('/api/auth/login', async (req, res) => {
     if (!verifyPassword(password, user.passwordHash)) {
       return res.status(401).json({ ok: false, error: 'Incorrect password. Please try again.' });
     }
-    const token = signToken(publicUser(user));
+    const token = signToken(tokenPayload(user));
     res.json({ ok: true, token, user: publicUser(user) });
   } catch (err) {
     console.error('[Auth] Login error:', err.message);
@@ -610,6 +708,7 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.post('/api/auth/google', async (req, res) => {
   const credential = String(req.body?.credential || '').trim();
+  const acceptedTerms = Boolean(req.body?.acceptedTerms);
   if (!credential) return res.status(400).json({ ok: false, error: 'Missing Google credential.' });
   if (!GOOGLE_CLIENT_ID) return res.status(503).json({ ok: false, error: 'Google Sign-In is not configured on this server yet.' });
 
@@ -621,25 +720,91 @@ app.post('/api/auth/google', async (req, res) => {
 
     const email = String(info.email || '').toLowerCase();
     let user = await findUserByEmail(email);
+    let isNewUser = false;
     if (!user) {
+      isNewUser = true;
       user = {
         id: 'g_' + info.sub,
         name: cleanName(info.name || email.split('@')[0], 'Manager'),
         email,
         provider: 'google',
         passwordHash: null,
-        picture: info.picture || null
+        picture: info.picture || null,
+        tagline: '',
+        favoriteTeam: '',
+        profileCompleted: false,
+        termsAcceptedAt: acceptedTerms ? new Date().toISOString() : null
       };
       await persistUser(user);
     } else if (info.picture && !user.picture) {
       user.picture = info.picture;
       await persistUser(user);
     }
-    const token = signToken(publicUser(user));
-    res.json({ ok: true, token, user: publicUser(user) });
+    const token = signToken(tokenPayload(user));
+    res.json({ ok: true, token, user: publicUser(user), isNewUser });
   } catch (err) {
     console.error('[Auth] Google Sign-In error:', err.message);
     res.status(500).json({ ok: false, error: 'Failed to verify Google Sign-In.' });
+  }
+});
+
+app.post('/api/auth/accept-terms', async (req, res) => {
+  const hdr = String(req.headers.authorization || '');
+  const token = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
+  const payload = verifyToken(token);
+  if (!payload || !payload.id) return res.status(401).json({ ok: false, error: 'Not authenticated.' });
+  try {
+    const user = await findUserById(payload.id);
+    if (!user) return res.status(404).json({ ok: false, error: 'Account not found.' });
+    user.termsAcceptedAt = new Date().toISOString();
+    await persistUser(user);
+    res.json({ ok: true, user: publicUser(user) });
+  } catch (err) {
+    console.error('[Auth] Accept terms error:', err.message);
+    res.status(500).json({ ok: false, error: 'Could not save acceptance right now.' });
+  }
+});
+
+app.post('/api/auth/profile', async (req, res) => {
+  const hdr = String(req.headers.authorization || '');
+  const token = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
+  const payload = verifyToken(token);
+  if (!payload || !payload.id) return res.status(401).json({ ok: false, error: 'Not authenticated.' });
+  try {
+    const user = await findUserById(payload.id);
+    if (!user) return res.status(404).json({ ok: false, error: 'Account not found.' });
+
+    const nextName = cleanName(req.body?.name, user.name);
+    const nextTagline = String(req.body?.tagline || '').replace(/[<>]/g, '').trim().slice(0, 80);
+    const validTeamIds = new Set(FRANCHISES.map(f => f.id));
+    const favRaw = String(req.body?.favoriteTeam || '').trim().toUpperCase();
+    const nextFav = validTeamIds.has(favRaw) ? favRaw : '';
+
+    let allowClearPicture = false;
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'picture')) {
+      const pic = sanitizeAvatar(req.body.picture);
+      if (pic === undefined) {
+        return res.status(400).json({ ok: false, error: 'Invalid profile picture format or file too large.' });
+      }
+      user.picture = pic;
+      allowClearPicture = true;
+    }
+
+    user.name = nextName;
+    user.tagline = nextTagline;
+    user.favoriteTeam = nextFav;
+    user.profileCompleted = true;
+    if (!user.termsAcceptedAt && req.body?.acceptedTerms) {
+      user.termsAcceptedAt = new Date().toISOString();
+    }
+
+    await persistUser(user, { allowClearPicture });
+    syncUserProfileIntoActiveRooms(user);
+    const refreshedToken = signToken(tokenPayload(user));
+    res.json({ ok: true, token: refreshedToken, user: publicUser(user) });
+  } catch (err) {
+    console.error('[Auth] Profile update error:', err.message);
+    res.status(500).json({ ok: false, error: 'Could not save profile right now.' });
   }
 });
 
@@ -1384,6 +1549,8 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
       ...f,
       ownerSessionId: null,
       ownerName: null,
+      ownerPicture: null,
+      ownerTagline: '',
       online: false,
       isBot: false,
       purseLakhs: purseCr * 100,
@@ -1459,6 +1626,8 @@ function serializeRoom(room) {
   Object.values(room.participants).forEach(p => {
     safeParticipants[p.sessionId] = {
       name: p.name,
+      picture: p.picture || null,
+      tagline: p.tagline || '',
       teamId: p.teamId,
       online: p.online
     };
@@ -2300,6 +2469,8 @@ function calculateTeamRatings(room) {
       color: team.color,
       accent: team.accent,
       ownerName: team.isBot ? 'AI Franchise Bot' : (team.ownerName || 'Unclaimed'),
+      ownerPicture: team.isBot ? null : (team.ownerPicture || null),
+      ownerTagline: team.isBot ? 'Automated Strategy' : (team.ownerTagline || ''),
       squadCount: sq.length,
       minSquadRequired: targetSquad,
       meetsMinSquad,
@@ -2351,9 +2522,12 @@ function calculateTeamRatings(room) {
     };
   });
 
-  // Compute independent ranks for Playing XII, Full Squad, and Combined
-  [...scored].sort((a, b) => b.playing12Rating - a.playing12Rating).forEach((t, i) => { t.playing12Rank = i + 1; });
-  [...scored].sort((a, b) => b.squadDepthRating - a.squadDepthRating).forEach((t, i) => { t.squadRank = i + 1; });
+  // Compute independent ranks & orders for Playing XII, Full Squad, and Combined
+  const p12Sorted = [...scored].sort((a, b) => b.playing12Rating - a.playing12Rating || b.overall - a.overall);
+  p12Sorted.forEach((t, i) => { t.playing12Rank = i + 1; t.origPlaying12Rank = i + 1; });
+  const sqSorted = [...scored].sort((a, b) => b.squadDepthRating - a.squadDepthRating || b.overall - a.overall);
+  sqSorted.forEach((t, i) => { t.squadRank = i + 1; t.origSquadRank = i + 1; });
+
   scored.sort((a, b) => b.overall - a.overall);
   scored.forEach((t, i) => {
     t.rank = i + 1;
@@ -2375,12 +2549,14 @@ function calculateTeamRatings(room) {
   const bestSteal = allSold.length
     ? [...allSold].sort((a, b) => (b.ovr / Math.max(30, b.soldPrice)) - (a.ovr / Math.max(30, a.soldPrice)))[0]
     : null;
-  const bestPlaying12Team = scored.length ? [...scored].sort((a, b) => b.playing12Rating - a.playing12Rating)[0] : null;
-  const bestBenchTeam = scored.length ? [...scored].sort((a, b) => b.squadDepthRating - a.squadDepthRating)[0] : null;
+  const bestPlaying12Team = p12Sorted[0] || null;
+  const bestBenchTeam = sqSorted[0] || null;
 
   return {
     hostReordered: false,
     rankings: scored,
+    playing12Order: p12Sorted.map(t => t.teamId),
+    squadOrder: sqSorted.map(t => t.teamId),
     awards: {
       champion: scored[0] || null,
       mostExpensive: mostExpensive ? { name: mostExpensive.name, teamId: mostExpensive.soldTo, price: mostExpensive.soldPrice } : null,
@@ -2509,12 +2685,17 @@ io.on('connection', (socket) => {
   let lastBidTs = 0;
   let lastChatTs = 0;
 
-  socket.on('room:create', ({ token, sessionId, name, settings }, cb) => {
+  socket.on('room:create', async ({ token, sessionId, name, settings }, cb) => {
     const authUser = verifyToken(token);
     if (!authUser) return cb?.({ ok: false, error: 'Please sign in first.' });
-    const sid = authUser.id;
-    const displayName = cleanName(name || authUser.name, 'Host');
+    const fullUser = (await findUserById(authUser.id).catch(() => null)) || usersById.get(authUser.id) || authUser;
+    const sid = fullUser.id;
+    const displayName = cleanName(name || fullUser.name, 'Host');
     const room = createRoomState(sid, socket.id, displayName, null, settings);
+    if (room.participants[sid]) {
+      room.participants[sid].picture = fullUser.picture || null;
+      room.participants[sid].tagline = fullUser.tagline || '';
+    }
     currentRoomCode = room.code;
     currentSessionId = sid;
     socket.join(room.code);
@@ -2539,8 +2720,11 @@ io.on('connection', (socket) => {
       room.cleanupTimeout = null;
     }
 
-    const sid = authUser.id;
-    const displayName = cleanName(authUser.name, 'Manager');
+    const fullUser = (await findUserById(authUser.id).catch(() => null)) || usersById.get(authUser.id) || authUser;
+    const sid = fullUser.id;
+    const displayName = cleanName(fullUser.name, 'Manager');
+    const userPic = fullUser.picture || null;
+    const userTag = fullUser.tagline || '';
     currentRoomCode = room.code;
     currentSessionId = sid;
     socket.join(room.code);
@@ -2551,10 +2735,14 @@ io.on('connection', (socket) => {
       existing.socketId = socket.id;
       existing.online = true;
       existing.name = displayName;
+      existing.picture = userPic;
+      existing.tagline = userTag;
       if (existing.teamId && room.teams[existing.teamId]) {
         const t = room.teams[existing.teamId];
         t.ownerSessionId = sid;
         t.ownerName = displayName;
+        t.ownerPicture = userPic;
+        t.ownerTagline = userTag;
         t.online = true;
         t.isBot = false;
       }
@@ -2567,6 +2755,8 @@ io.on('connection', (socket) => {
       sessionId: sid,
       socketId: socket.id,
       name: displayName,
+      picture: userPic,
+      tagline: userTag,
       teamId: null,
       online: true,
       disconnectTimer: null
@@ -2765,6 +2955,8 @@ io.on('connection', (socket) => {
     if (part?.teamId && room.teams[part.teamId] && room.status === 'LOBBY') {
       room.teams[part.teamId].ownerSessionId = null;
       room.teams[part.teamId].ownerName = null;
+      room.teams[part.teamId].ownerPicture = null;
+      room.teams[part.teamId].ownerTagline = '';
       room.teams[part.teamId].online = false;
     } else if (part?.teamId && room.status !== 'LOBBY' && part.teamId !== teamId) {
       return cb?.({ ok: false, error: 'Cannot switch franchises once the auction is live' });
@@ -2772,6 +2964,8 @@ io.on('connection', (socket) => {
 
     team.ownerSessionId = currentSessionId;
     team.ownerName = part?.name || 'Manager';
+    team.ownerPicture = part?.picture || null;
+    team.ownerTagline = part?.tagline || '';
     team.online = true;
     team.isBot = false;
     if (part) part.teamId = teamId;
@@ -2819,6 +3013,8 @@ io.on('connection', (socket) => {
       if (openTeam) {
         openTeam.ownerSessionId = currentSessionId;
         openTeam.ownerName = part.name || 'Host';
+        openTeam.ownerPicture = part.picture || null;
+        openTeam.ownerTagline = part.tagline || '';
         openTeam.online = true;
         openTeam.isBot = false;
         part.teamId = openTeam.id;
@@ -3178,12 +3374,23 @@ io.on('connection', (socket) => {
     cb?.({ ok: true });
   });
 
-  socket.on('host:reorderRankings', ({ teamId, direction, reset } = {}, cb) => {
+  socket.on('host:reorderRankings', ({ teamId, direction, category = 'combined', reset } = {}, cb) => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.hostSessionId !== currentSessionId || room.status !== 'ENDED' || !room.ratings) {
-      return cb?.({ ok: false, error: 'Only the Host can adjust final rankings after the auction ends.' });
+      return cb?.({ ok: false, error: 'Host only.' });
     }
     const list = room.ratings.rankings;
+    const byId = new Map(list.map(t => [t.teamId, t]));
+
+    const syncAwards = () => {
+      if (!room.ratings.awards) return;
+      const p12First = byId.get(room.ratings.playing12Order?.[0]) || [...list].sort((a, b) => b.playing12Rating - a.playing12Rating)[0];
+      const sqFirst = byId.get(room.ratings.squadOrder?.[0]) || [...list].sort((a, b) => b.squadDepthRating - a.squadDepthRating)[0];
+      room.ratings.awards.champion = list[0] || null;
+      room.ratings.awards.bestPlaying12Team = p12First ? { teamId: p12First.teamId, score: p12First.playing12Rating } : null;
+      room.ratings.awards.bestBenchTeam = sqFirst ? { teamId: sqFirst.teamId, score: sqFirst.squadDepthRating } : null;
+    };
+
     if (reset) {
       list.sort((a, b) => (a.origAiRank || a.rank) - (b.origAiRank || b.rank));
       list.forEach((t, i) => {
@@ -3198,23 +3405,115 @@ io.on('connection', (socket) => {
         if (t.origMetrics) t.metrics = { ...t.origMetrics };
         buildStrengthsAndGaps(t);
       });
-      [...list].sort((a, b) => b.playing12Rating - a.playing12Rating).forEach((t, i) => { t.playing12Rank = i + 1; });
-      [...list].sort((a, b) => b.squadDepthRating - a.squadDepthRating).forEach((t, i) => { t.squadRank = i + 1; });
+      const p12S = [...list].sort((a, b) => b.playing12Rating - a.playing12Rating || b.overall - a.overall);
+      p12S.forEach((t, i) => { t.playing12Rank = i + 1; });
+      room.ratings.playing12Order = p12S.map(t => t.teamId);
+
+      const sqS = [...list].sort((a, b) => b.squadDepthRating - a.squadDepthRating || b.overall - a.overall);
+      sqS.forEach((t, i) => { t.squadRank = i + 1; });
+      room.ratings.squadOrder = sqS.map(t => t.teamId);
+
       list.forEach((t, i) => {
         t.aiExplanation = buildAIExplanation(t, i + 1, list.length, list[i - 1] || null, list[i + 1] || null);
       });
       room.ratings.hostReordered = false;
-      if (room.ratings.awards) {
-        const bestP12 = [...list].sort((a, b) => b.playing12Rating - a.playing12Rating)[0];
-        const bestSq = [...list].sort((a, b) => b.squadDepthRating - a.squadDepthRating)[0];
-        room.ratings.awards.champion = list[0] || null;
-        room.ratings.awards.bestPlaying12Team = bestP12 ? { teamId: bestP12.teamId, score: bestP12.playing12Rating } : null;
-        room.ratings.awards.bestBenchTeam = bestSq ? { teamId: bestSq.teamId, score: bestSq.squadDepthRating } : null;
-      }
+      syncAwards();
       broadcastRoom(room);
       return cb?.({ ok: true });
     }
 
+    if (category === 'playing12') {
+      if (!Array.isArray(room.ratings.playing12Order) || room.ratings.playing12Order.length !== list.length) {
+        room.ratings.playing12Order = [...list].sort((a, b) => b.playing12Rating - a.playing12Rating).map(t => t.teamId);
+      }
+      const order = room.ratings.playing12Order;
+      const idx = order.indexOf(teamId);
+      if (idx === -1) return cb?.({ ok: false, error: 'Team not found.' });
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= order.length) return cb?.({ ok: false, error: 'Cannot move further.' });
+
+      const [movedId] = order.splice(idx, 1);
+      order.splice(targetIdx, 0, movedId);
+
+      // Calibrate Playing XII scores smoothly to match the customized Playing XII ladder
+      const ladder = order.map(id => byId.get(id)?.origPlaying12Rating ?? byId.get(id)?.playing12Rating ?? 70).sort((a, b) => b - a);
+      order.forEach((id, i) => {
+        const t = byId.get(id);
+        if (!t) return;
+        const origP12 = t.origPlaying12Rating ?? t.playing12Rating;
+        const origM = t.origMetrics || t.metrics;
+        const newP12 = ladder[i];
+        const shift = newP12 - origP12;
+        t.playing12Rank = i + 1;
+        t.playing12Rating = newP12;
+        t.playing12Grade = scoreToGradeGlobal(newP12);
+        t.metrics = {
+          ...t.metrics,
+          batting: clampScore(origM.batting + shift, 35, 98),
+          bowling: clampScore(origM.bowling + shift, 35, 98),
+          allRound: clampScore(origM.allRound + shift, 35, 98),
+          balance: clampScore(origM.balance + Math.round(shift * 0.8), 35, 98),
+          formStars: clampScore(origM.formStars + shift, 35, 98),
+          captaincy: clampScore((origM.captaincy ?? 70) + Math.round(shift * 0.85), 40, 99)
+        };
+        t.overall = Math.round(t.playing12Rating * 0.60 + t.squadDepthRating * 0.40);
+        t.grade = scoreToGradeGlobal(t.overall);
+        buildStrengthsAndGaps(t);
+      });
+      list.forEach((t, i) => {
+        t.aiExplanation = buildAIExplanation(t, i + 1, list.length, list[i - 1] || null, list[i + 1] || null);
+      });
+      room.ratings.hostReordered = true;
+      syncAwards();
+      broadcastRoom(room);
+      return cb?.({ ok: true });
+    }
+
+    if (category === 'squad') {
+      if (!Array.isArray(room.ratings.squadOrder) || room.ratings.squadOrder.length !== list.length) {
+        room.ratings.squadOrder = [...list].sort((a, b) => b.squadDepthRating - a.squadDepthRating).map(t => t.teamId);
+      }
+      const order = room.ratings.squadOrder;
+      const idx = order.indexOf(teamId);
+      if (idx === -1) return cb?.({ ok: false, error: 'Team not found.' });
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= order.length) return cb?.({ ok: false, error: 'Cannot move further.' });
+
+      const [movedId] = order.splice(idx, 1);
+      order.splice(targetIdx, 0, movedId);
+
+      // Calibrate Full Squad Depth scores smoothly to match the customized Squad ladder
+      const ladder = order.map(id => byId.get(id)?.origSquadDepthRating ?? byId.get(id)?.squadDepthRating ?? 70).sort((a, b) => b - a);
+      order.forEach((id, i) => {
+        const t = byId.get(id);
+        if (!t) return;
+        const origSq = t.origSquadDepthRating ?? t.squadDepthRating;
+        const origM = t.origMetrics || t.metrics;
+        const newSq = ladder[i];
+        const shift = newSq - origSq;
+        t.squadRank = i + 1;
+        t.squadDepthRating = newSq;
+        t.squadGrade = scoreToGradeGlobal(newSq);
+        t.metrics = {
+          ...t.metrics,
+          backupCoverage: clampScore(origM.backupCoverage + Math.round(shift * 0.85), 30, 100),
+          benchQuality: clampScore(origM.benchQuality + shift, 35, 98),
+          value: clampScore(origM.value + Math.round(shift * 0.9), 35, 98)
+        };
+        t.overall = Math.round(t.playing12Rating * 0.60 + t.squadDepthRating * 0.40);
+        t.grade = scoreToGradeGlobal(t.overall);
+        buildStrengthsAndGaps(t);
+      });
+      list.forEach((t, i) => {
+        t.aiExplanation = buildAIExplanation(t, i + 1, list.length, list[i - 1] || null, list[i + 1] || null);
+      });
+      room.ratings.hostReordered = true;
+      syncAwards();
+      broadcastRoom(room);
+      return cb?.({ ok: true });
+    }
+
+    // Default: 'combined' Overall Standings reorder
     const idx = list.findIndex(t => t.teamId === teamId);
     if (idx === -1) return cb?.({ ok: false, error: 'Team not found.' });
     const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
@@ -3225,14 +3524,10 @@ io.on('connection', (socket) => {
     const [moved] = list.splice(idx, 1);
     list.splice(targetIdx, 0, moved);
     recalculateReorderedScores(list);
-    room.ratings.hostReordered = list.some((t, i) => (t.origAiRank || i + 1) !== i + 1);
-    if (room.ratings.awards) {
-      const bestP12 = [...list].sort((a, b) => b.playing12Rating - a.playing12Rating)[0];
-      const bestSq = [...list].sort((a, b) => b.squadDepthRating - a.squadDepthRating)[0];
-      room.ratings.awards.champion = list[0] || null;
-      room.ratings.awards.bestPlaying12Team = bestP12 ? { teamId: bestP12.teamId, score: bestP12.playing12Rating } : null;
-      room.ratings.awards.bestBenchTeam = bestSq ? { teamId: bestSq.teamId, score: bestSq.squadDepthRating } : null;
-    }
+    room.ratings.playing12Order = [...list].sort((a, b) => b.playing12Rating - a.playing12Rating).map(t => t.teamId);
+    room.ratings.squadOrder = [...list].sort((a, b) => b.squadDepthRating - a.squadDepthRating).map(t => t.teamId);
+    room.ratings.hostReordered = true;
+    syncAwards();
     broadcastRoom(room);
     cb?.({ ok: true });
   });
@@ -3280,6 +3575,8 @@ io.on('connection', (socket) => {
 
     team.ownerSessionId = null;
     team.ownerName = null;
+    team.ownerPicture = null;
+    team.ownerTagline = '';
     team.online = false;
     team.isBot = false;
 
@@ -3396,7 +3693,7 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`IPL Mega Auction Online v7.2 running on http://localhost:${PORT}/room (storage: ${dbPool ? 'PostgreSQL (accounts + rooms)' : 'local JSON'})`);
+  console.log(`IPL Auction Studio v9.0 running on http://localhost:${PORT}/room (storage: ${dbPool ? 'PostgreSQL (accounts + rooms)' : 'local JSON'})`);
 });
 
 let shuttingDown = false;
