@@ -13,3 +13,9 @@ npm install
 npm start
 ```
 Then open `http://localhost:3000/room` in your browser.
+
+## Two frontends, one rules engine
+- `studio/` — **IPL Studio** (iplstudio.in), the default site: storefront-style home, square edges, monochrome UI.
+- `public/` — the classic site. Run it with `SITE=classic npm start` (or set `SITE=classic` on Render).
+
+Both use the same `server.js` (bids, increments, reserve guard, overseas cap, passes, accelerated round, trades, match sheet, ratings) and the same `public/app.js` game client.
