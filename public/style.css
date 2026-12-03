@@ -2283,3 +2283,250 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px v
   font-weight: 700;
   color: var(--muted);
 }
+
+
+/* ============================================================================
+   v10.7 WAYWEN-INSPIRED QUIET-LUXURY EDITORIAL UI REVAMP
+   Warm Alabaster · Deep Obsidian · Refined Serif Display · Crisp Minimalism
+   ============================================================================ */
+:root,
+[data-theme="light"] {
+  --bg: #faf9f7;
+  --surface: #ffffff;
+  --surface-soft: #f3f1ec;
+  --surface2: #ebe7df;
+  --surface3: #dfd9ce;
+  --nav-bg: rgba(250, 249, 247, 0.94);
+  --hairline: rgba(17, 17, 17, 0.09);
+  --border: rgba(17, 17, 17, 0.16);
+  --border-strong: rgba(17, 17, 17, 0.36);
+  --input-bg: #ffffff;
+  --text: #111111;
+  --text-soft: #3a3835;
+  --muted: #6e6a63;
+  --accent: #111111;
+  --accent-hover: #2c2b29;
+  --accent-bg: #f0ede7;
+  --accent-tonal: #e4dfd6;
+  --amber: #8c6a3b;
+  --amber-bg: #f4ece0;
+  --violet: #524338;
+  --violet-bg: #efeae4;
+  --seg-bg: #ece8e0;
+  --shadow-sm: 0 1px 2px rgba(17, 17, 17, 0.04);
+  --shadow-md: 0 12px 32px rgba(17, 17, 17, 0.08);
+  --shadow-lg: 0 24px 64px rgba(17, 17, 17, 0.14);
+}
+
+[data-theme="dark"] {
+  --bg: #0e0e0d;
+  --surface: #151514;
+  --surface-soft: #1c1b19;
+  --surface2: #242320;
+  --surface3: #2e2c28;
+  --nav-bg: rgba(14, 14, 13, 0.94);
+  --hairline: rgba(245, 243, 239, 0.09);
+  --border: rgba(245, 243, 239, 0.16);
+  --border-strong: rgba(245, 243, 239, 0.34);
+  --input-bg: #151514;
+  --text: #f5f3ef;
+  --text-soft: #d4cfc7;
+  --muted: #989288;
+  --accent: #f5f3ef;
+  --accent-hover: #ffffff;
+  --accent-bg: rgba(245, 243, 239, 0.1);
+  --accent-tonal: rgba(245, 243, 239, 0.16);
+  --amber: #d4b079;
+  --amber-bg: rgba(212, 176, 121, 0.14);
+  --violet: #c8b8a6;
+  --violet-bg: rgba(200, 184, 166, 0.14);
+  --seg-bg: #1c1b19;
+}
+
+/* Editorial Luxury Typography */
+.hero-display,
+.section-title,
+.brand h1,
+.name-row h2,
+.gavel-card h2 {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.brand h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.hero-display {
+  font-size: clamp(38px, 5vw, 64px);
+  line-height: 1.02;
+}
+.section-title {
+  font-size: clamp(28px, 3.2vw, 40px);
+  line-height: 1.08;
+}
+.name-row h2 {
+  font-size: 36px;
+  line-height: 1.05;
+}
+
+/* Wide-Tracked Editorial Micro-Labels */
+.eyebrow-pill,
+.label,
+.ticker-title,
+.sidebar-head h3 {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.brand-sub-tag {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Quiet-Luxury Obsidian Hero (Replaces Loud Aurora & Waves) */
+.home-stadium-banner,
+.auth-hero-pane {
+  background: #111110 !important;
+  background-image:
+    radial-gradient(640px 360px at 85% 15%, rgba(196, 164, 115, 0.16), transparent 65%),
+    linear-gradient(180deg, #111110 0%, #191816 100%) !important;
+  background-size: auto !important;
+  animation: none !important;
+  color: #f5f3ef;
+}
+.home-stadium-banner {
+  padding: 48px var(--gutter) 40px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.live-season-pill {
+  background: rgba(212, 176, 121, 0.14);
+  border-color: rgba(212, 176, 121, 0.35);
+  color: #e6cfa8;
+  letter-spacing: 0.12em;
+}
+.hero-sub.light strong {
+  color: #e6cfa8;
+}
+.auth-highlight-strip strong {
+  color: #e6cfa8;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 28px;
+}
+
+/* Editorial Sharp-Minimalist Buttons & Inputs */
+.btn {
+  border-radius: 6px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 11px 22px;
+}
+.btn-xs { padding: 6px 12px; font-size: 10.5px; }
+.btn-sm { padding: 8px 16px; font-size: 11px; }
+.btn-lg { padding: 14px 26px; font-size: 12.5px; }
+
+.btn-primary, .btn-gold {
+  background: var(--accent) !important;
+  color: var(--bg) !important;
+  box-shadow: none !important;
+}
+.btn-primary:hover:not(:disabled), .btn-gold:hover:not(:disabled) {
+  background: var(--accent-hover) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(17, 17, 17, 0.14) !important;
+}
+
+.btn-emerald {
+  background: #1b4332 !important;
+  color: #f5f3ef !important;
+}
+.btn-emerald:hover:not(:disabled) {
+  background: #245741 !important;
+  box-shadow: 0 8px 20px rgba(27, 67, 50, 0.2) !important;
+}
+
+.btn-demo-hero {
+  background: #d4b079 !important;
+  color: #111110 !important;
+  border-radius: 6px;
+  box-shadow: none !important;
+}
+.btn-demo-hero:hover:not(:disabled) {
+  background: #e2c290 !important;
+  box-shadow: 0 10px 26px rgba(212, 176, 121, 0.28) !important;
+}
+
+.btn-bid:not(:disabled) {
+  background: var(--accent) !important;
+  color: var(--bg) !important;
+  border-radius: 6px;
+  animation: none !important;
+  box-shadow: 0 6px 18px rgba(17, 17, 17, 0.14);
+}
+.btn-bid:hover:not(:disabled) {
+  background: var(--accent-hover) !important;
+  transform: translateY(-1px);
+}
+.btn-withdraw {
+  border-radius: 6px;
+}
+
+input, select {
+  border-radius: 6px;
+  border-color: var(--border);
+}
+.segmented-control,
+.mobile-home-tabs,
+.stats-tabs,
+.trade-filter-pills,
+.rating-sort-pills,
+.xi-mode-bar {
+  border-radius: 8px;
+}
+.seg-btn, .mhome-tab, .tab-btn, .filter-pill, .xi-mode-btn {
+  border-radius: 6px;
+}
+
+/* Editorial Cards & Borders */
+.player-stage {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.auctioneer-ticker {
+  border-radius: 6px;
+  border-left-width: 2px;
+}
+.public-room-card,
+.past-game-card {
+  border-radius: 0;
+  border-left-width: 2px;
+  border-left-color: var(--amber);
+}
+.public-room-card:hover,
+.past-game-card:hover {
+  border-left-color: var(--text);
+}
+.modal-card, .gavel-card {
+  border-radius: 12px;
+}
+
+/* Mobile 3-Tab Home Bar (Play | Live Rooms | Profile) */
+@media (max-width: 768px) {
+  .mobile-home-tabs {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+  .home-stadium-banner {
+    padding: 20px 16px !important;
+  }
+  .name-row h2 {
+    font-size: 22px;
+  }
+}

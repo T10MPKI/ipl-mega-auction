@@ -10,11 +10,11 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 3L42 10.5V23.5C42 34.4 34.2 41.8 24 45C13.8 41.8 6 34.4 6 23.5V10.5L24 3Z' fill='%231A73E8'/%3E%3Cpath d='M21 13.5L31.5 24L27.4 28L17 17.6Z' fill='%23F59E0B'/%3E%3Crect x='13' y='33.5' width='14' height='3.2' rx='1.6' fill='%23FDE68A'/%3E%3C/svg%3E" />
-  <title>IPL Auction Studio v10.6 — Mega Auction &amp; IPL Records</title>
+  <title>IPL Auction Studio v10.7 — Luxury Mega Auction</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=10.6" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css?v=10.7" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -46,7 +46,7 @@
         <div class="brand-title">
           <div class="brand-wordmark">
             <h1>IPL Auction Studio</h1>
-            <span class="brand-sub-tag">Mega Auction &middot; v10.6</span>
+            <span class="brand-sub-tag">Mega Auction &middot; v10.7</span>
           </div>
         </div>
       </div>
@@ -121,7 +121,7 @@
   <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
   <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
 </svg></div>
-        <div class="dev-hero-pill light"><span class="dev-pill-dot gold-dot"></span><strong>v10.6</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
+        <div class="dev-hero-pill light"><span class="dev-pill-dot gold-dot"></span><strong>v10.7</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
         <h2 class="hero-display light">IPL Auction Studio.</h2>
         <p class="hero-sub light">Build a championship franchise from <strong>344 unlocked IPL stars</strong>. Live bid clock, official increment slabs, live public rooms, post-auction trading, and 3-tier AI standings.</p>
         <div class="auth-highlight-strip">
@@ -192,7 +192,6 @@
       <div class="mobile-home-tabs" id="mobileHomeTabs" role="tablist" aria-label="Home Sections">
         <button type="button" class="mhome-tab active" data-mhome="play">Play</button>
         <button type="button" class="mhome-tab" data-mhome="rooms">Live Rooms</button>
-        <button type="button" class="mhome-tab" data-mhome="stats">IPL Stats</button>
         <button type="button" class="mhome-tab" data-mhome="profile">Profile</button>
       </div>
     </div>
@@ -204,10 +203,10 @@
           <div class="home-banner-brand">
             <div class="banner-kicker-row">
               <span class="live-season-pill"><span class="pulse-dot gold-dot"></span>IPL MEGA AUCTION STUDIO</span>
-              <span class="ver-chip">v10.6 &middot; T-10MPKI &middot; Made in India</span>
+              <span class="ver-chip">v10.7 &middot; T-10MPKI &middot; Made in India</span>
             </div>
             <h2 class="hero-display light">Build Your Championship Franchise.</h2>
-            <p class="hero-sub light">Draft from <strong>344 unlocked IPL players</strong> with live bidding timers, official increment slabs, post-auction trades, Match Sheet tactics, and official IPL records through the 2026 season.</p>
+            <p class="hero-sub light">Draft from <strong>344 unlocked IPL players</strong> with live bidding timers, official increment slabs, post-auction trades, Match Sheet tactics, and 3-tier AI franchise evaluations.</p>
           </div>
 
           <div id="homeManagerCard" class="home-manager-inline">
@@ -234,14 +233,6 @@
           <div class="bt-item"><strong class="mono">11 + 4 + C</strong><span>Match Sheet &amp; Captain</span></div>
           <div class="bt-item"><strong class="mono">3 Boards</strong><span>XII · Squad · Combined</span></div>
         </div>
-      </div>
-      <!-- Animated Wavy Horizon Divider -->
-      <div class="hero-wave-wrap" aria-hidden="true">
-        <svg class="hero-wave-svg" viewBox="0 0 1440 90" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-          <path class="wave-layer wave-back" d="M0,48 C240,92 480,8 720,48 C960,88 1200,12 1440,48 L1440,90 L0,90 Z"/>
-          <path class="wave-layer wave-mid" d="M0,58 C300,16 600,94 900,52 C1140,20 1320,74 1440,54 L1440,90 L0,90 Z"/>
-          <path class="wave-layer wave-front" d="M0,66 C360,34 720,92 1080,58 C1260,42 1380,68 1440,62 L1440,90 L0,90 Z"/>
-        </svg>
       </div>
     </section>
 
@@ -367,39 +358,6 @@
 
         <div id="publicRoomsList" class="public-rooms-grid">
           <div class="muted tiny">Scanning for live public rooms...</div>
-        </div>
-      </div>
-    </section>
-
-    <div class="section-wave-sep" aria-hidden="true">
-      <svg viewBox="0 0 1440 48" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M0,24 C360,48 720,0 1080,24 C1260,36 1380,18 1440,24 L1440,48 L0,48 Z"/>
-      </svg>
-    </div>
-
-    <!-- FULL-WIDTH OFFICIAL IPL STATS CENTER (WITH PLAYER PORTRAIT IMAGES!) -->
-    <section class="fluid-band home-sec-stats">
-      <div class="fluid-inner">
-        <div class="home-section-head">
-          <div>
-            <span class="eyebrow-pill violet">Official IPL Records &amp; 2026 Leaders</span>
-            <h3 class="section-title" style="font-size:26px;">IPL Stats Center</h3>
-          </div>
-          <button type="button" class="link-btn" onclick="$('btnRegister').click()">Browse All 344 Players &rsaquo;</button>
-        </div>
-
-        <!-- iplt20.com-style Stats Category Tabs -->
-        <div class="ipl-stats-tabs" id="iplStatsTabs" role="tablist">
-          <button type="button" class="ist-tab active" data-istat="allTimeRuns">All-Time Orange Cap</button>
-          <button type="button" class="ist-tab" data-istat="allTimeWkts">All-Time Purple Cap</button>
-          <button type="button" class="ist-tab" data-istat="runs2026">IPL 2026 Orange Cap</button>
-          <button type="button" class="ist-tab" data-istat="wkts2026">IPL 2026 Purple Cap</button>
-          <button type="button" class="ist-tab" data-istat="sixesRecords">Most Sixes &amp; Records</button>
-        </div>
-
-        <!-- #1 Leader Spotlight + Full Player Leaderboard with Portraits -->
-        <div id="homeOfficialStatsHub" class="ipl-stats-hub">
-          <div class="muted tiny">Loading official IPL stats &amp; player portraits...</div>
         </div>
       </div>
     </section>
@@ -988,7 +946,7 @@
   <path d="M27 24.2L34.2 31.4C35 32.2 35 33.4 34.2 34.2C33.4 35 32.2 35 31.4 34.2L24.2 27L27 24.2Z" fill="#FFFFFF"/>
   <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
   <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
-</svg> <span>IPL Auction Studio <strong>v10.6</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
+</svg> <span>IPL Auction Studio <strong>v10.7</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
@@ -1071,7 +1029,7 @@
       <div class="modal-head">
         <div>
           <h3>Terms &amp; Conditions and Fair Play Policy</h3>
-          <p class="muted tiny">IPL Auction Studio v10.6 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
+          <p class="muted tiny">IPL Auction Studio v10.7 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
         </div>
         <button id="closeTermsModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
@@ -1282,6 +1240,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=10.6"></script>
+  <script src="/app.js?v=10.7"></script>
 </body>
 </html>

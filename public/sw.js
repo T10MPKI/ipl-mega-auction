@@ -1,5 +1,5 @@
-const CACHE_NAME = 'ipl-studio-v10.6';
-const STATIC_ASSETS = ['/room', '/style.css?v=10.6', '/app.js?v=10.6', '/manifest.json', '/icon-192.png'];
+const CACHE_NAME = 'ipl-studio-v10.7';
+const STATIC_ASSETS = ['/room', '/style.css?v=10.7', '/app.js?v=10.7', '/manifest.json', '/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(STATIC_ASSETS)).catch(() => {}));

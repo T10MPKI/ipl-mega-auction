@@ -544,7 +544,6 @@ document.querySelectorAll('#iplStatsTabs .ist-tab').forEach(btn => {
 
 function renderHomeCommandCenter() {
   loadPublicRooms();
-  renderHomeOfficialStats(activeHomeStatsTab);
   loadPastGames();
 
   if (!homeMarqueeLoaded) {
