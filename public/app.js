@@ -578,7 +578,7 @@ function renderLobby() {
       <h4>${t.name}</h4>
       <p class="muted mono" style="margin-top:6px;">Purse: ${fmtLakhs(t.purseLakhs)}</p>
       <p class="team-claim-status ${isMine ? 'is-mine' : claimed ? 'is-claimed' : 'is-open'}">
-        ${isMine ? '✓ Your Franchise' : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Tap to Claim Franchise'}
+        ${isMine ? 'Your Franchise' : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Tap to Claim Franchise'}
       </p>
     `;
     div.onclick = () => {
@@ -618,7 +618,7 @@ function renderArena() {
 
   const p = state.currentPlayer;
   if (p) {
-    $('setBadge').textContent = state.isAccelerated ? '⚡ Accelerated Round' : (state.setNames[p.set] || `Set ${p.set}`);
+    $('setBadge').textContent = state.isAccelerated ? 'Accelerated Round' : (state.setNames[p.set] || `Set ${p.set}`);
     $('queueProgress').textContent = `PLAYER ${state.currentIndex + 1} / ${state.totalInQueue}`;
     if ($('arenaSoldCount')) $('arenaSoldCount').textContent = String(state.soldCount || 0);
     if ($('arenaUnsoldCount')) $('arenaUnsoldCount').textContent = String(state.unsoldCount || 0);
@@ -710,7 +710,7 @@ function renderArena() {
         : isTempOut
         ? `Temporarily passed on ${p.name}. Tap Rejoin & Bid to jump back in.`
         : state.highestBidder === myTeamId
-        ? `✓ ${myTeamId} holds the highest bid!`
+        ? `${myTeamId} holds the highest bid!`
         : exceedsSafeMax
         ? `Reserve Guard active: ₹${(myTeam.reservedLakhs/100).toFixed(2)} Cr locked for ${Math.max(0, myTeam.slotsToMin - 1)} remaining min-18 slots`
         : `Bidding as ${myTeamId} • Purse: ${fmtLakhs(myTeam.purseLakhs)}`;
@@ -789,7 +789,7 @@ function renderArena() {
             <span class="mono gold tiny">OVR ${u.ovr}</span>
           </div>
           <div class="upcoming-chip-sub">
-            <span>${u.role} • ${escapeHtml(u.country)}${u.overseas ? ' ✈' : ''}</span>
+            <span>${u.role} • ${escapeHtml(u.country)}${u.overseas ? ' · OS' : ''}</span>
             <span class="mono">Base ${fmtLakhs(u.basePrice)}</span>
           </div>
         </div>
@@ -941,42 +941,47 @@ function renderRatings() {
 
   const aw = r.awards;
   $('awardsGrid').innerHTML = `
-    <div class="award-card"><div class="muted tiny">#1 PLAYING XII RATING</div><h3>${aw.bestPlaying12Team ? `${aw.bestPlaying12Team.teamId} (${aw.bestPlaying12Team.score}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">#1 FULL SQUAD RATING</div><h3>${aw.bestBenchTeam ? `${aw.bestBenchTeam.teamId} (${aw.bestBenchTeam.score}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">COMBINED CHAMPION</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">MOST EXPENSIVE BUY</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} — ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">TOP PLAYING XII</div><h3>${aw.bestPlaying12Team ? `${aw.bestPlaying12Team.teamId} (${aw.bestPlaying12Team.score}/100)` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">TOP SQUAD DEPTH</div><h3>${aw.bestBenchTeam ? `${aw.bestBenchTeam.teamId} (${aw.bestBenchTeam.score}/100)` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">OVERALL LEADER</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">HIGHEST SIGNING</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} — ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
   `;
 
   $('btnResetAIRankings')?.classList.toggle('hidden', !(isHost && r.hostReordered));
 
-  // Single unified AI Power Rankings view
   const list = [...r.rankings];
 
   $('rankingsList').innerHTML = list.map((t, idx) => {
     const bc = t.backupChecklist || {};
     const displayRank = idx + 1;
+    const rankPad = String(displayRank).padStart(2, '0');
     const minReq = t.minSquadRequired || 18;
+    const rep = t.aiReport || null;
     const reorderBtns = isHost ? `
       <span class="host-reorder-ctrls">
         <button type="button" class="btn btn-ghost btn-xs" onclick="hostMoveRank('${t.teamId}', 'up')" ${idx === 0 ? 'disabled' : ''} title="Move team up">&uarr;</button>
         <button type="button" class="btn btn-ghost btn-xs" onclick="hostMoveRank('${t.teamId}', 'down')" ${idx === list.length - 1 ? 'disabled' : ''} title="Move team down">&darr;</button>
       </span>
     ` : '';
+
     return `
-    <div class="rank-card ${displayRank === 1 ? 'champ' : ''}">
+    <article class="rank-card ${displayRank === 1 ? 'champ' : ''}" style="--team-accent:${t.color || 'var(--primary)'}">
       <div class="rank-head">
-        <div>
-          <div class="rank-title-row">
-            <h3>#${displayRank} ${escapeHtml(t.teamName)} (${t.teamId})</h3>
-            ${reorderBtns}
+        <div class="rank-title-wrap">
+          <div class="rank-num-badge">${rankPad}</div>
+          <div>
+            <div class="rank-title-row">
+              <h3>${escapeHtml(t.teamName)} (${t.teamId})</h3>
+              ${reorderBtns}
+            </div>
+            <p class="muted tiny" style="margin-top:2px;">${escapeHtml(t.ownerName)} &middot; ${t.squadCount}/25 Players (BAT ${t.roleSplit.BAT} / WK ${t.roleSplit.WK} / AR ${t.roleSplit.AR} / BOWL ${t.roleSplit.BOWL}) &middot; OS ${t.overseasCount}/8 &middot; Spent ${fmtLakhs(t.spentLakhs)}</p>
           </div>
-          <p class="muted">${escapeHtml(t.ownerName)} • ${t.squadCount}/25 Players (BAT ${t.roleSplit.BAT} | WK ${t.roleSplit.WK} | AR ${t.roleSplit.AR} | BOWL ${t.roleSplit.BOWL}) • OS ${t.overseasCount}/8 • Spent ${fmtLakhs(t.spentLakhs)}</p>
         </div>
         <div class="dual-rating-boxes">
           <div class="rating-box primary">
-            <span class="rbox-lbl">AI POWER RATING</span>
+            <span class="rbox-lbl">COMPOSITE RATING</span>
             <div class="rbox-val"><strong class="mono">${t.overall}/100</strong> <span class="rbox-grade">${t.grade}</span></div>
-            <small class="tiny muted">AI Rank #${displayRank}</small>
+            <small class="tiny muted">Rank #${displayRank} of ${list.length}</small>
           </div>
           <div class="rating-box">
             <span class="rbox-lbl">XII &middot; SQUAD DEPTH</span>
@@ -990,45 +995,67 @@ function renderRatings() {
         ${Object.entries({
           'XII Batting': t.metrics.batting,
           'XII Bowling': t.metrics.bowling,
-          'XII All-Round': t.metrics.allRound,
-          'XII Balance': t.metrics.balance,
-          '2026 Form': t.metrics.formStars,
+          'All-Round': t.metrics.allRound,
+          'Tactical Balance': t.metrics.balance,
+          'Recent Form': t.metrics.formStars,
           'Backup Cover': t.metrics.backupCoverage,
           'Bench Quality': t.metrics.benchQuality,
           'Purse Value': t.metrics.value
         }).map(([k, v]) => `
           <div>
-            <div style="display:flex;justify-content:space-between;font-size:12px;"><span>${k}</span><strong class="mono">${v}</strong></div>
+            <div style="display:flex;justify-content:space-between;font-size:11.5px;"><span>${k}</span><strong class="mono">${v}</strong></div>
             <div class="bar-bg"><div class="bar-fg" style="width:${v}%"></div></div>
           </div>
         `).join('')}
       </div>
 
       <div class="backup-check-row">
-        <span class="bcheck ${t.meetsMinSquad ? 'ok' : 'miss'}">${t.meetsMinSquad ? `✅ ${t.squadCount}/${minReq}+ Squad Min Met` : `⚠️ Under ${minReq}-Player Min (${t.squadCount}/${minReq})`}</span>
-        <span class="bcheck ${bc.backupWK ? 'ok' : 'miss'}">${bc.backupWK ? '✅' : '⚠️'} Backup WK</span>
-        <span class="bcheck ${bc.backupBat ? 'ok' : 'miss'}">${bc.backupBat ? '✅' : '⚠️'} Backup Batter</span>
-        <span class="bcheck ${bc.backupAR ? 'ok' : 'miss'}">${bc.backupAR ? '✅' : '⚠️'} Backup AR</span>
-        <span class="bcheck ${bc.backupBowl ? 'ok' : 'miss'}">${bc.backupBowl ? '✅' : '⚠️'} 2+ Backup Bowlers</span>
-        <span class="bcheck ${bc.backupOS ? 'ok' : 'miss'}">${bc.backupOS ? '✅' : '⚠️'} Overseas Cover</span>
+        <span class="bcheck ${t.meetsMinSquad ? 'ok' : 'miss'}">${t.meetsMinSquad ? `Min ${minReq} Met (${t.squadCount})` : `Under Min (${t.squadCount}/${minReq})`}</span>
+        <span class="bcheck ${bc.backupWK ? 'ok' : 'miss'}">${bc.backupWK ? 'Backup WK' : 'No Backup WK'}</span>
+        <span class="bcheck ${bc.backupBat ? 'ok' : 'miss'}">${bc.backupBat ? 'Backup Batter' : 'No Backup Batter'}</span>
+        <span class="bcheck ${bc.backupAR ? 'ok' : 'miss'}">${bc.backupAR ? 'Backup AR' : 'No Backup AR'}</span>
+        <span class="bcheck ${bc.backupBowl ? 'ok' : 'miss'}">${bc.backupBowl ? '2+ Backup Bowlers' : 'Thin Bowl Bench'}</span>
+        <span class="bcheck ${bc.backupOS ? 'ok' : 'miss'}">${bc.backupOS ? 'OS Reserve' : 'No OS Reserve'}</span>
       </div>
 
-      <p class="tiny text-success" style="margin-top:8px;"><strong>Strengths:</strong> ${t.strengths.map(escapeHtml).join(' • ')}</p>
-      <p class="tiny text-danger" style="margin-top:4px;"><strong>Gaps:</strong> ${t.gaps.map(escapeHtml).join(' • ')}</p>
-
-      ${t.aiExplanation ? `
-        <div class="ai-verdict-box">
-          <div class="ai-verdict-head">
-            <span class="ai-verdict-title">AI Official Verdict &middot; Ranked #${displayRank} (${t.overall}/100 &middot; Grade ${t.grade})</span>
+      ${rep ? `
+        <div class="eval-report-box">
+          <div class="eval-report-head">
+            <span class="eval-report-title">Evaluation Report &middot; #${displayRank} (${t.overall}/100, Grade ${t.grade})</span>
+            <span class="eval-formula-pill mono">60% XII (${t.playing12Rating}) + 40% Squad (${t.squadDepthRating}) = ${t.overall}</span>
           </div>
-          <p class="ai-verdict-text">${escapeHtml(t.aiExplanation)}</p>
+          <div class="eval-report-body">
+            <p class="eval-lead">${escapeHtml(rep.headline)}</p>
+            <div class="eval-pillars-grid">
+              <div class="eval-subblock">
+                <div class="eval-subblock-head"><span>Batting Order Assessment</span><span class="mono gold">${t.metrics.batting}/100</span></div>
+                <p>${escapeHtml(rep.batting)}</p>
+              </div>
+              <div class="eval-subblock">
+                <div class="eval-subblock-head"><span>Bowling &amp; Phase Plan</span><span class="mono gold">${t.metrics.bowling}/100</span></div>
+                <p>${escapeHtml(rep.bowling)}</p>
+              </div>
+              <div class="eval-subblock">
+                <div class="eval-subblock-head"><span>Squad Depth &amp; Purse Value</span><span class="mono gold">${t.squadDepthRating}/100</span></div>
+                <p>${escapeHtml(rep.depth)}</p>
+              </div>
+            </div>
+            <div class="eval-takeaway"><strong>Summary:</strong> ${escapeHtml(rep.takeaway)}</div>
+          </div>
         </div>
-      ` : ''}
+      ` : (t.aiExplanation ? `
+        <div class="eval-report-box">
+          <div class="eval-report-head">
+            <span class="eval-report-title">Evaluation Report &middot; #${displayRank} (${t.overall}/100, Grade ${t.grade})</span>
+          </div>
+          <div class="eval-report-body"><p class="eval-lead">${escapeHtml(t.aiExplanation)}</p></div>
+        </div>
+      ` : '')}
 
       <div style="margin-top:12px;"><strong class="tiny muted">BATTING ORDER (#1–#${t.bestXI.length}) + IMPACT PLAYERS (${(t.impactSubs || []).length}):</strong></div>
       <div class="xi-grid">
-        ${t.bestXI.map((p, bi) => `<span class="xi-chip"><strong class="mono">#${bi + 1}</strong> ${escapeHtml(p.name)} (${p.role}${p.overseas ? ' ✈' : ''}) • <strong class="mono gold">${p.ovr}</strong></span>`).join('')}
-        ${(t.impactSubs && t.impactSubs.length ? t.impactSubs : (t.impactSub ? [t.impactSub] : [])).map(p => `<span class="xi-chip impact-chip">IMP: ${escapeHtml(p.name)} (${p.role}${p.overseas ? ' ✈' : ''}) • <strong class="mono">${p.ovr}</strong></span>`).join('')}
+        ${t.bestXI.map((p, bi) => `<span class="xi-chip"><strong class="mono">#${bi + 1}</strong> ${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''}) &middot; <strong class="mono gold">${p.ovr}</strong></span>`).join('')}
+        ${(t.impactSubs && t.impactSubs.length ? t.impactSubs : (t.impactSub ? [t.impactSub] : [])).map(p => `<span class="xi-chip impact-chip">IMP ${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''}) &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
       </div>
       ${t.bowlingPlan ? `
         <div class="bowl-phase-summary">
@@ -1039,12 +1066,12 @@ function renderRatings() {
       ` : ''}
 
       ${t.bench && t.bench.length ? `
-        <div style="margin-top:10px;"><strong class="tiny muted">BENCH &amp; BACKUPS (${t.bench.length}):</strong></div>
+        <div style="margin-top:10px;"><strong class="tiny muted">BENCH RESERVES (${t.bench.length}):</strong></div>
         <div class="xi-grid">
-          ${t.bench.map(p => `<span class="xi-chip">${escapeHtml(p.name)} (${p.role}${p.overseas ? ' ✈' : ''}) • <strong class="mono">${p.ovr}</strong></span>`).join('')}
+          ${t.bench.map(p => `<span class="xi-chip">${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''}) &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
         </div>
       ` : ''}
-    </div>
+    </article>
   `;
   }).join('');
 }
@@ -1401,7 +1428,7 @@ function renderSelectXI() {
   const xiSet = new Set(pickedXIOrder);
 
   if (myTeam.xiLocked) {
-    $('xiCounters').textContent = '✓ Match Sheet Locked In! Waiting for other managers...';
+    $('xiCounters').textContent = 'Match Sheet locked in. Waiting for other managers...';
     $('btnLockXI').disabled = true;
     $('btnLockXI').textContent = 'Starting XI + 4 Impact Locked In';
   } else {
@@ -1755,13 +1782,13 @@ function populateTradePlayers() {
   const reqSel = $('tradeRequestPlayer');
   const prevReq = reqSel.value;
   reqSel.innerHTML = targetTeam
-    ? targetTeam.squad.map(p => `<option value="${p.id}" ${String(p.id) === prevReq ? 'selected' : ''}>${escapeHtml(p.name)} (${p.role}${p.overseas ? ' ✈' : ''} • OVR ${p.ovr} • Bought ${fmtLakhs(p.soldPrice)})</option>`).join('')
+    ? targetTeam.squad.map(p => `<option value="${p.id}" ${String(p.id) === prevReq ? 'selected' : ''}>${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''} • OVR ${p.ovr} • Bought ${fmtLakhs(p.soldPrice)})</option>`).join('')
     : '<option value="">No players</option>';
 
   const offSel = $('tradeOfferPlayer');
   const prevOff = offSel.value;
   offSel.innerHTML = '<option value="">None (All-Cash Trade using remaining purse)</option>' +
-    (myTeam ? myTeam.squad.map(p => `<option value="${p.id}" ${String(p.id) === prevOff ? 'selected' : ''}>${escapeHtml(p.name)} (${p.role}${p.overseas ? ' ✈' : ''} • OVR ${p.ovr})</option>`).join('') : '');
+    (myTeam ? myTeam.squad.map(p => `<option value="${p.id}" ${String(p.id) === prevOff ? 'selected' : ''}>${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''} • OVR ${p.ovr})</option>`).join('') : '');
 }
 
 $('tradeTargetTeam').onchange = populateTradePlayers;
@@ -1776,7 +1803,7 @@ $('btnProposeTrade').onclick = () => {
       showToast(res?.error || 'Trade could not be sent', 'err');
       return;
     }
-    showToast(res.autoAccepted ? `🤝 Trade ACCEPTED by ${toTeamId} (AI)!` : `📩 Trade offer sent to ${toTeamId}!`, 'ok');
+    showToast(res.autoAccepted ? `Trade accepted by ${toTeamId} (AI)!` : `Trade offer sent to ${toTeamId}!`, 'ok');
     $('tradeCashLakhs').value = '0';
   });
 };

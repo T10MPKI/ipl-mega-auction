@@ -1231,7 +1231,7 @@ function finalizeCurrentPlayer(room) {
     const bought = { ...player, soldPrice: room.currentBid, soldTo: team.id };
     team.squad.push(bought);
     room.soldHistory.push(bought);
-    pushSystemMsg(room, `🔨 SOLD! ${player.name} joins ${team.id} for ₹${(room.currentBid / 100).toFixed(2)} Cr`);
+    pushSystemMsg(room, `SOLD: ${player.name} joins ${team.id} for ₹${(room.currentBid / 100).toFixed(2)} Cr`);
     io.to(room.code).emit('auction:result', {
       status: 'SOLD',
       player: bought,
@@ -1241,7 +1241,7 @@ function finalizeCurrentPlayer(room) {
     });
   } else {
     room.unsold.push(player);
-    pushSystemMsg(room, `❌ UNSOLD: ${player.name} moves to Accelerated pool`);
+    pushSystemMsg(room, `UNSOLD: ${player.name} moves to Accelerated pool`);
     io.to(room.code).emit('auction:result', {
       status: 'UNSOLD',
       player
@@ -1409,64 +1409,216 @@ function scoreToGradeGlobal(s) {
     s >= 45 ? 'C' : 'D';
 }
 
-function buildAIExplanation(t, rank, totalTeams, neighborAbove, neighborBelow) {
-  const parts = [];
-  const strongestUnit = [
-    ['batting lineup', t.metrics.batting],
-    ['bowling attack', t.metrics.bowling],
-    ['all-round core', t.metrics.allRound],
-    ['tactical balance', t.metrics.balance]
-  ].sort((a, b) => b[1] - a[1])[0];
+function clampScore(v, lo = 35, hi = 98) {
+  return Math.max(lo, Math.min(hi, Math.round(v)));
+}
 
-  const topStar = t.bestXI && t.bestXI.length ? t.bestXI[0] : null;
-  const starNote = topStar ? ` led by ${topStar.name} (OVR ${topStar.ovr})` : '';
-  const impactNote = t.impactSub ? ` and tactical Impact Player ${t.impactSub.name} (${t.impactSub.role}, OVR ${t.impactSub.ovr})` : '';
+function buildStrengthsAndGaps(t) {
+  const strengths = [];
+  const gaps = [];
+  const m = t.metrics;
+  const targetSquad = t.minSquadRequired || 18;
+  const bc = t.backupChecklist || {};
 
+  if (m.batting >= 82) strengths.push(`High-ceiling Playing XII batting unit (${m.batting}/100)`);
+  else if (m.batting >= 74) strengths.push(`Reliable Playing XII batting core (${m.batting}/100)`);
+
+  if (m.bowling >= 82) strengths.push(`Incisive Playing XII bowling attack (${m.bowling}/100)`);
+  else if (m.bowling >= 74) strengths.push(`Balanced bowling options across phases (${m.bowling}/100)`);
+
+  if (m.allRound >= 78) strengths.push(`Strong all-round flexibility (${m.allRound}/100)`);
+  if (t.impactSub) strengths.push(`Impact option ${t.impactSub.name} (${t.impactSub.role}, OVR ${t.impactSub.ovr}) enhances tactical depth`);
+  if (t.meetsMinSquad) strengths.push(`Meets mandatory ${targetSquad}-player minimum (${t.squadCount}/25 signed)`);
+  if (m.backupCoverage >= 80) strengths.push(`Comprehensive bench & injury cover (${m.backupCoverage}/100)`);
+  if (m.benchQuality >= 80) strengths.push(`Strong reserve bench (${t.benchCount} backups, quality ${m.benchQuality}/100)`);
+  if (m.formStars >= 82) strengths.push(`Sharp recent T20 form across starters (${m.formStars}/100)`);
+  if (m.value >= 80) strengths.push(`Efficient purse deployment (${m.value}/100 value index)`);
+
+  if (!t.meetsMinSquad) gaps.push(`Below mandatory ${targetSquad}-player minimum (${t.squadCount}/${targetSquad} signed, incurring a -12 squad penalty)`);
+  if (m.batting < 74) gaps.push(`Playing XII batting firepower (${m.batting}/100) trails top contenders`);
+  if (m.bowling < 74) gaps.push(`Bowling penetration (${m.bowling}/100) leaves middle/death overs vulnerable`);
+  if (m.allRound < 68) gaps.push(`Limited all-round depth (${m.allRound}/100) restricts match-day flexibility`);
+  if (t.roleSplit && t.roleSplit.WK === 0) gaps.push('No specialist wicketkeeper signed');
+  else if (!bc.backupWK) gaps.push('No backup wicketkeeper on the bench');
+  if (!bc.backupBowl) gaps.push('Thin specialist bowling reserves on the bench');
+  if (!bc.backupOS) gaps.push('No overseas reserve cover on the bench');
+  if (!t.impactSub && t.squadCount >= 12) gaps.push('No Impact Player named');
+
+  if (strengths.length === 0 && t.squadCount > 0) strengths.push('Balanced developmental roster with upside');
+  if (gaps.length === 0 && t.squadCount > 0) gaps.push('No major structural or backup weaknesses identified');
+
+  t.strengths = strengths.slice(0, 5);
+  t.gaps = gaps.slice(0, 4);
+}
+
+function buildDetailedAIReport(t, rank, totalTeams, neighborAbove, neighborBelow) {
+  const m = t.metrics;
+  const xi = t.bestXI || [];
+  const bench = t.bench || [];
+  const bp = t.bowlingPlan || { powerplay: [], middle: [], death: [] };
+  const spentCr = ((t.spentLakhs || 0) / 100).toFixed(2);
+  const leftCr = ((t.purseLeftLakhs || 0) / 100).toFixed(2);
+
+  // Exact weighted contribution breakdown so math visibly equals overall
+  const p12Contrib = (t.playing12Rating * 0.60).toFixed(1);
+  const sqContrib = (t.squadDepthRating * 0.40).toFixed(1);
+
+  const openers = xi.slice(0, 2).map(p => `${p.name} (${p.ovr})`).join(' and ');
+  const oneDown = xi[2] ? `${xi[2].name} (${xi[2].ovr})` : null;
+  const middle = xi.slice(3, 5).map(p => `${p.name} (${p.ovr})`).join(' and ');
+  const finishers = xi.slice(5, 7).map(p => `${p.name} (${p.ovr})`).join(' and ');
+
+  const ppNames = (bp.powerplay || []).map(b => b.name).join(', ') || 'not explicitly assigned';
+  const midNames = (bp.middle || []).map(b => b.name).join(', ') || 'not explicitly assigned';
+  const deathNames = (bp.death || []).map(b => b.name).join(', ') || 'not explicitly assigned';
+
+  const topReserves = [...bench].sort((a, b) => b.ovr - a.ovr).slice(0, 3).map(p => `${p.name} (${p.role}, ${p.ovr})`).join(', ');
+
+  const units = [
+    { name: 'Playing XII Batting', val: m.batting },
+    { name: 'Playing XII Bowling', val: m.bowling },
+    { name: 'All-Round Core', val: m.allRound },
+    { name: 'Tactical Balance', val: m.balance },
+    { name: 'Recent Form', val: m.formStars }
+  ].sort((a, b) => b.val - a.val);
+  const bestUnit = units[0];
+  const lowestUnit = units[units.length - 1];
+
+  // 1. Score Derivation & Ranking Rationale
+  let tierDesc = '';
   if (rank === 1) {
-    parts.push(`AI crowned ${t.teamId} #1 Overall (${t.overall}/100, Grade ${t.grade}), citing the strongest championship-ready combination of match-day firepower and strategic versatility.`);
-    parts.push(`Their ${strongestUnit[0]} (${strongestUnit[1]}/100)${starNote}${impactNote} gives them a decisive matchup edge${neighborBelow ? ` over #2 ${neighborBelow.teamId}` : ''}.`);
+    const lead = neighborBelow ? Math.max(0, t.overall - neighborBelow.overall) : 0;
+    const edgeText = neighborBelow
+      ? (lead > 0
+        ? `edging out #2 ${neighborBelow.teamId} (${neighborBelow.overall}/100) by ${lead} rating point${lead === 1 ? '' : 's'}`
+        : `taking the #1 tie-breaker over #2 ${neighborBelow.teamId} (${neighborBelow.overall}/100) on stronger match-day balance`)
+      : 'leading the entire table';
+    tierDesc = `${t.teamName} (${t.teamId}) earned #1 overall with a composite rating of ${t.overall}/100 (Grade ${t.grade}), ${edgeText}. The score comes directly from 60% Playing XII Strength (${t.playing12Rating}/100 → ${p12Contrib} pts) plus 40% Full Squad Depth (${t.squadDepthRating}/100 → ${sqContrib} pts). Their highest-scoring pillar is ${bestUnit.name} (${bestUnit.val}/100), giving them the most complete title-ready blueprint in this auction.`;
   } else if (rank <= 3) {
-    parts.push(`AI placed ${t.teamId} in the Top 3 at #${rank} (${t.overall}/100, Grade ${t.grade}) as a prime playoff and title contender.`);
-    parts.push(`Driven by a high-impact ${strongestUnit[0]} (${strongestUnit[1]}/100)${starNote}${impactNote}, they carry strong 2026 form (${t.metrics.formStars}/100)${neighborAbove ? ` and sit just behind #${rank - 1} ${neighborAbove.teamId} on overall matchup balance` : ''}.`);
+    const behind = neighborAbove ? Math.max(0, neighborAbove.overall - t.overall) : 0;
+    const ahead = neighborBelow ? Math.max(0, t.overall - neighborBelow.overall) : 0;
+    tierDesc = `${t.teamName} (${t.teamId}) finished #${rank} overall at ${t.overall}/100 (Grade ${t.grade}), firmly in the playoff contender tier. Their rating combines 60% Playing XII (${t.playing12Rating}/100 → ${p12Contrib} pts) and 40% Full Squad Depth (${t.squadDepthRating}/100 → ${sqContrib} pts). They sit ${behind === 0 ? 'level on points with' : `${behind} point${behind === 1 ? '' : 's'} behind`} #${rank - 1} ${neighborAbove ? neighborAbove.teamId : ''} primarily due to ${lowestUnit.name.toLowerCase()} (${lowestUnit.val}/100)${neighborBelow ? `, while holding a ${ahead}-point cushion over #${rank + 1} ${neighborBelow.teamId}` : ''}.`;
   } else if (rank <= Math.max(4, totalTeams - 2)) {
-    parts.push(`AI ranked ${t.teamId} #${rank} overall (${t.overall}/100, Grade ${t.grade}) in the competitive mid-table pack.`);
-    parts.push(`Their biggest asset is their ${strongestUnit[0]} (${strongestUnit[1]}/100)${starNote}${impactNote}, paired with a Playing XII score of ${t.playing12Rating}/100 and Full Squad Depth of ${t.squadDepthRating}/100.`);
+    const behind = neighborAbove ? Math.max(0, neighborAbove.overall - t.overall) : 0;
+    tierDesc = `${t.teamName} (${t.teamId}) placed #${rank} overall with ${t.overall}/100 (Grade ${t.grade}), derived from 60% Playing XII (${t.playing12Rating}/100 → ${p12Contrib} pts) and 40% Squad Depth (${t.squadDepthRating}/100 → ${sqContrib} pts). While ${bestUnit.name} (${bestUnit.val}/100) keeps them competitive in any single fixture, finishing ${behind} point${behind === 1 ? '' : 's'} behind #${rank - 1} ${neighborAbove ? neighborAbove.teamId : ''} reflects lower consistency in ${lowestUnit.name.toLowerCase()} (${lowestUnit.val}/100) and bench margins.`;
   } else {
-    parts.push(`AI placed ${t.teamId} at #${rank} overall (${t.overall}/100, Grade ${t.grade}), reflecting tighter squad margins compared to the top contenders.`);
-    parts.push(`While their ${strongestUnit[0]} (${strongestUnit[1]}/100)${starNote} offers bright spots, overall matchup depth and balance trailed the teams above them.`);
+    const behind = neighborAbove ? Math.max(0, neighborAbove.overall - t.overall) : 0;
+    tierDesc = `${t.teamName} (${t.teamId}) ranked #${rank} overall at ${t.overall}/100 (Grade ${t.grade}), calculated from 60% Playing XII (${t.playing12Rating}/100 → ${p12Contrib} pts) and 40% Squad Depth (${t.squadDepthRating}/100 → ${sqContrib} pts). Although ${bestUnit.name} (${bestUnit.val}/100) gives them a competitive foundation, trailing #${rank - 1} ${neighborAbove ? neighborAbove.teamId : ''} by ${behind} point${behind === 1 ? '' : 's'} stems from thinner margins in ${lowestUnit.name.toLowerCase()} (${lowestUnit.val}/100) and overall roster balance.`;
   }
 
-  if (!t.meetsMinSquad) {
-    parts.push(`A -12 squad penalty was applied for finishing below the mandatory ${t.minSquadRequired}-player minimum (${t.squadCount}/${t.minSquadRequired} signed).`);
-  } else if (t.metrics.backupCoverage >= 80) {
-    parts.push(`They satisfied the ${t.minSquadRequired}-player minimum (${t.squadCount}/25) with reliable bench and injury cover (${t.metrics.backupCoverage}/100 backup coverage).`);
-  } else {
-    parts.push(`They met the ${t.minSquadRequired}-player rule (${t.squadCount}/25), with bench backup coverage rated at ${t.metrics.backupCoverage}/100.`);
-  }
+  // 2. Batting Order Assessment
+  const battingTone = m.batting >= 84 ? 'explosive, match-winning' : m.batting >= 76 ? 'well-structured, dependable' : m.batting >= 68 ? 'functional but slightly top-heavy' : 'fragile and underpowered';
+  const battingDetail = xi.length >= 7
+    ? `Rated ${m.batting}/100 for Playing XII Batting (28% of XII score) — a ${battingTone} order. The innings is set up by openers ${openers}${oneDown ? `, anchored at #3 by ${oneDown}` : ''}, supported through the middle overs by ${middle}, and closed out by finishers ${finishers}. Combined with a Recent Form score of ${m.formStars}/100, this batting spine directly explains their Playing XII output.`
+    : `Rated ${m.batting}/100 for Playing XII Batting based on the ${xi.length} selected starters (${xi.map(p => p.name).join(', ') || 'none'}).`;
 
-  if (rank > 1 && t.gaps && t.gaps.length && !t.gaps[0].startsWith('Zero')) {
-    parts.push(`Primary factor keeping them from climbing higher: ${t.gaps[0]}.`);
-  } else if (rank === 1) {
-    parts.push(`Across Playing XII strength (${t.playing12Rating}/100) and squad value efficiency (${t.metrics.value}/100), AI projects ${t.teamId} as the benchmark roster of this auction.`);
-  } else {
-    parts.push(`Zero major structural weaknesses were flagged in their final match sheet.`);
-  }
+  // 3. Bowling Attack & Phase Plan
+  const bowlingTone = m.bowling >= 84 ? 'high-impact, wicket-taking' : m.bowling >= 76 ? 'disciplined, multi-phase' : m.bowling >= 68 ? 'serviceable but light on strike options' : 'exposed under pressure';
+  const impactPhrase = t.impactSub
+    ? `Naming ${t.impactSub.name} (${t.impactSub.role}, OVR ${t.impactSub.ovr}) as the primary Impact Player adds crucial tactical flexibility, lifting Tactical Balance to ${m.balance}/100.`
+    : `Without a high-impact substitute option, Tactical Balance sits at ${m.balance}/100.`;
+  const bowlingDetail = `Rated ${m.bowling}/100 for Playing XII Bowling (28% of XII score) with an All-Round rating of ${m.allRound}/100 — a ${bowlingTone} unit. Phase assignments cover Powerplay (1–6): ${ppNames}; Middle Overs (7–15): ${midNames}; and Death Overs (16–20): ${deathNames}. ${impactPhrase}`;
 
-  return parts.join(' ');
+  // 4. Squad Depth, Bench & Purse Value
+  const missingBackups = [];
+  if (t.backupChecklist) {
+    if (!t.backupChecklist.backupWK) missingBackups.push('backup wicketkeeper');
+    if (!t.backupChecklist.backupBat) missingBackups.push('reserve batter');
+    if (!t.backupChecklist.backupAR) missingBackups.push('reserve all-rounder');
+    if (!t.backupChecklist.backupBowl) missingBackups.push('2+ reserve bowlers');
+    if (!t.backupChecklist.backupOS) missingBackups.push('overseas backup');
+  }
+  const complianceText = t.meetsMinSquad
+    ? `They cleared the mandatory ${t.minSquadRequired}-player minimum (${t.squadCount}/25 players, ${t.overseasCount}/8 OS) with ₹${spentCr} Cr spent and ₹${leftCr} Cr left in purse (Value Efficiency: ${m.value}/100).`
+    : `A -12 squad penalty reduced their depth score because only ${t.squadCount} of the mandatory ${t.minSquadRequired} players were signed (₹${spentCr} Cr spent, ₹${leftCr} Cr left; Value Efficiency: ${m.value}/100).`;
+  const benchText = bench.length > 0
+    ? `Backup Coverage scored ${m.backupCoverage}/100 and Bench Quality scored ${m.benchQuality}/100${topReserves ? `, headlined by reserves ${topReserves}` : ''}.${missingBackups.length ? ` Missing bench cover: ${missingBackups.join(', ')}.` : ' Every role has direct injury cover on the bench.'}`
+    : `No bench reserves were available beyond the Starting XII, capping Squad Depth at ${t.squadDepthRating}/100.`;
+  const depthDetail = `Full Squad Depth scored ${t.squadDepthRating}/100 (Grade ${t.squadGrade}, 40% of overall score). ${complianceText} ${benchText}`;
+
+  // 5. Verdict Summary
+  const keyTakeaway = (t.gaps && t.gaps.length && !t.gaps[0].startsWith('No major'))
+    ? `What earned ${t.overall}/100: ${t.strengths[0] || bestUnit.name}. What prevented an even higher score: ${t.gaps[0]}.`
+    : `What earned ${t.overall}/100: ${t.strengths.slice(0, 2).join('; ')} with no critical roster vulnerabilities.`;
+
+  return {
+    headline: tierDesc,
+    batting: battingDetail,
+    bowling: bowlingDetail,
+    depth: depthDetail,
+    takeaway: keyTakeaway
+  };
+}
+
+function buildAIExplanation(t, rank, totalTeams, neighborAbove, neighborBelow) {
+  const rep = buildDetailedAIReport(t, rank, totalTeams, neighborAbove, neighborBelow);
+  t.aiReport = rep;
+  return `${rep.headline} ${rep.takeaway}`;
 }
 
 function recalculateReorderedScores(list) {
-  // Start from original AI overall scores and ensure strict/monotonic consistency with the current order
+  // Preserve original score ladder sorted descending so #1 >= #2 >= #3...
   const baseScores = list.map(t => t.origOverall ?? t.overall);
   const sortedDesc = [...baseScores].sort((a, b) => b - a);
+
   list.forEach((t, i) => {
     t.rank = i + 1;
     t.aiRank = i + 1;
-    // Blend the slot's natural score tier with the team's own score so numbers stay realistic & strictly ordered
-    const slotScore = sortedDesc[i];
-    t.overall = slotScore;
+    const targetOverall = sortedDesc[i];
+    const origOverall = t.origOverall ?? t.overall;
+    const origP12 = t.origPlaying12Rating ?? t.playing12Rating;
+    const origSq = t.origSquadDepthRating ?? t.squadDepthRating;
+    const origM = t.origMetrics || t.metrics;
+
+    const delta = targetOverall - origOverall;
+
+    // Shift Playing XII and Squad Depth proportionally so 0.60*XII + 0.40*Squad == targetOverall
+    let newP12 = clampScore(origP12 + delta, 35, 98);
+    let newSq = clampScore(origSq + delta, 35, 98);
+    // Exact integer reconciliation so displayed math always equals targetOverall
+    let calc = Math.round(newP12 * 0.60 + newSq * 0.40);
+    let guard = 0;
+    while (calc !== targetOverall && guard < 25) {
+      if (calc < targetOverall) {
+        if (newP12 < 98) newP12 += 1;
+        else if (newSq < 98) newSq += 1;
+        else break;
+      } else {
+        if (newP12 > 35) newP12 -= 1;
+        else if (newSq > 35) newSq -= 1;
+        else break;
+      }
+      calc = Math.round(newP12 * 0.60 + newSq * 0.40);
+      guard++;
+    }
+
+    t.playing12Rating = newP12;
+    t.playing12Grade = scoreToGradeGlobal(newP12);
+    t.squadDepthRating = newSq;
+    t.squadGrade = scoreToGradeGlobal(newSq);
+    t.overall = Math.round(newP12 * 0.60 + newSq * 0.40);
     t.grade = scoreToGradeGlobal(t.overall);
+
+    // Calibrate the 8 sub-metrics smoothly so bars match the updated XII & Squad scores
+    const p12Shift = newP12 - origP12;
+    const sqShift = newSq - origSq;
+    t.metrics = {
+      batting: clampScore(origM.batting + p12Shift, 35, 98),
+      bowling: clampScore(origM.bowling + p12Shift, 35, 98),
+      allRound: clampScore(origM.allRound + p12Shift, 35, 98),
+      balance: clampScore(origM.balance + Math.round(p12Shift * 0.8), 35, 98),
+      formStars: clampScore(origM.formStars + p12Shift, 35, 98),
+      backupCoverage: clampScore(origM.backupCoverage + Math.round(sqShift * 0.85), 30, 100),
+      benchQuality: clampScore(origM.benchQuality + sqShift, 35, 98),
+      value: clampScore(origM.value + Math.round(sqShift * 0.9), 35, 98)
+    };
+    buildStrengthsAndGaps(t);
   });
+
+  // Recompute Playing XII & Squad sub-ranks
+  [...list].sort((a, b) => b.playing12Rating - a.playing12Rating).forEach((t, i) => { t.playing12Rank = i + 1; });
+  [...list].sort((a, b) => b.squadDepthRating - a.squadDepthRating).forEach((t, i) => { t.squadRank = i + 1; });
+
   list.forEach((t, i) => {
     t.aiExplanation = buildAIExplanation(t, i + 1, list.length, list[i - 1] || null, list[i + 1] || null);
   });
@@ -1674,6 +1826,10 @@ function calculateTeamRatings(room) {
     t.origAiRank = i + 1;
     t.origOverall = t.overall;
     t.origGrade = t.grade;
+    t.origPlaying12Rating = t.playing12Rating;
+    t.origSquadDepthRating = t.squadDepthRating;
+    t.origMetrics = { ...t.metrics };
+    buildStrengthsAndGaps(t);
   });
   scored.forEach((t, i) => {
     t.aiExplanation = buildAIExplanation(t, i + 1, scored.length, scored[i - 1] || null, scored[i + 1] || null);
@@ -1748,7 +1904,7 @@ function startSelectXI(room) {
   }
 
   room.status = 'SELECT_XI';
-  pushSystemMsg(room, '🏏 Trade Window closed! Managers: select and lock in your Playing XII (11 + Impact Player).');
+  pushSystemMsg(room, 'Trade Window closed. Managers: select and lock in your Playing XII (11 + Impact Player).');
   broadcastRoom(room);
 }
 
@@ -1759,7 +1915,7 @@ function finishAuction(room) {
   room.currentPlayer = null;
   room.phase = 'IDLE';
   room.status = 'TRADE_WINDOW';
-  pushSystemMsg(room, '🤝 Auction complete! Post-Auction Trade Window is now OPEN — swap players or buy with remaining purse before Playing XII & Ratings.');
+  pushSystemMsg(room, 'Auction complete. Post-Auction Trade Window is now OPEN — swap players or buy with remaining purse before Playing XII & Ratings.');
   broadcastRoom(room);
 }
 
@@ -1802,7 +1958,7 @@ function validateAndExecuteTrade(room, tr, execute = false) {
     const desc = offerP
       ? `${fromT.id} traded ${offerP.name}${cash > 0 ? ` + ₹${(cash/100).toFixed(2)} Cr` : ''} to ${toT.id} for ${reqP.name}`
       : `${fromT.id} bought ${reqP.name} from ${toT.id} for ₹${(cash/100).toFixed(2)} Cr (All-Cash Trade)`;
-    pushSystemMsg(room, `🤝 TRADE COMPLETED: ${desc}`);
+    pushSystemMsg(room, `TRADE COMPLETED: ${desc}`);
   }
   return { ok: true, offerP, reqP, cash };
 }
@@ -1861,7 +2017,7 @@ io.on('connection', (socket) => {
         t.online = true;
         t.isBot = false;
       }
-      pushSystemMsg(room, `🔄 ${displayName} rejoined${existing.teamId ? ` (${existing.teamId})` : ''}`);
+      pushSystemMsg(room, `${displayName} rejoined${existing.teamId ? ` (${existing.teamId})` : ''}`);
       broadcastRoom(room);
       return cb?.({ ok: true, code: room.code, sessionId: sid, room: serializeRoom(room), reconnected: true });
     }
@@ -1874,7 +2030,7 @@ io.on('connection', (socket) => {
       online: true,
       disconnectTimer: null
     };
-    pushSystemMsg(room, `👋 ${displayName} joined the room`);
+    pushSystemMsg(room, `${displayName} joined the room`);
     broadcastRoom(room);
     cb?.({ ok: true, code: room.code, sessionId: sid, room: serializeRoom(room), reconnected: false });
   });
@@ -1917,13 +2073,13 @@ io.on('connection', (socket) => {
         return cb?.({ ok: true, autoAccepted: true });
       } else {
         tr.status = 'DECLINED';
-        pushSystemMsg(room, `🤖 ${toTeamId} (AI) declined ${fromTeamId}'s trade offer for ${check.reqP.name} (offer too low)`);
+        pushSystemMsg(room, `${toTeamId} (AI) declined ${fromTeamId}'s trade offer for ${check.reqP.name} (offer too low)`);
         broadcastRoom(room);
         return cb?.({ ok: false, error: `${toTeamId} (AI) declined — offer higher OVR player or add cash.` });
       }
     }
 
-    pushSystemMsg(room, `📩 ${fromTeamId} sent a trade offer to ${toTeamId} for ${check.reqP.name}`);
+    pushSystemMsg(room, `${fromTeamId} sent a trade offer to ${toTeamId} for ${check.reqP.name}`);
     broadcastRoom(room);
     cb?.({ ok: true });
   });
@@ -1944,7 +2100,7 @@ io.on('connection', (socket) => {
 
     if (!accept) {
       tr.status = 'DECLINED';
-      pushSystemMsg(room, `❌ ${myTeamId} declined ${tr.fromTeam}'s trade offer for ${tr.requestPlayerName}`);
+      pushSystemMsg(room, `${myTeamId} declined ${tr.fromTeam}'s trade offer for ${tr.requestPlayerName}`);
       broadcastRoom(room);
       return cb?.({ ok: true });
     }
@@ -2011,7 +2167,7 @@ io.on('connection', (socket) => {
       ? parsedPlan
       : buildDefaultBowlingPlan(chosen, chosenImp);
     team.xiLocked = true;
-    pushSystemMsg(room, `✅ ${team.id} (${team.ownerName}) locked in their Starting XI + ${chosenImp.length} Impact Players!`);
+    pushSystemMsg(room, `${team.id} (${team.ownerName}) locked in their Starting XI + ${chosenImp.length} Impact Players!`);
 
     const allLocked = Object.values(room.teams).every(t => t.xiLocked || t.squad.length === 0 || !t.ownerSessionId);
     if (allLocked) {
@@ -2092,7 +2248,7 @@ io.on('connection', (socket) => {
     room.queue = buildQueue(room.settings.poolMode);
     room.currentIndex = -1;
     room.status = 'LIVE';
-    pushSystemMsg(room, `🚀 IPL Mega Auction LIVE! (${room.queue.length} players in pool)`);
+    pushSystemMsg(room, `IPL Mega Auction is LIVE (${room.queue.length} players in pool)`);
     startTimer(room);
     loadNextPlayer(room);
     cb?.({ ok: true });
@@ -2308,7 +2464,7 @@ io.on('connection', (socket) => {
     room.highestBidder = prev ? prev.teamId : null;
     room.currentBid = prev ? prev.amount : 0;
     room.timeLeft = room.settings.timerSec;
-    pushSystemMsg(room, `↩️ Host undid ${removed.teamId}'s ₹${(removed.amount / 100).toFixed(2)} Cr bid`);
+    pushSystemMsg(room, `Host undid ${removed.teamId}'s ₹${(removed.amount / 100).toFixed(2)} Cr bid`);
     broadcastRoom(room);
     scheduleBotBid(room);
     cb?.({ ok: true });
@@ -2320,10 +2476,10 @@ io.on('connection', (socket) => {
     if (room.status === 'LIVE') {
       room.status = 'PAUSED';
       if (room.botTimeout) clearTimeout(room.botTimeout);
-      pushSystemMsg(room, '⏸ Auction paused by Host');
+      pushSystemMsg(room, 'Auction paused by Host');
     } else if (room.status === 'PAUSED') {
       room.status = 'LIVE';
-      pushSystemMsg(room, '▶ Auction resumed by Host');
+      pushSystemMsg(room, 'Auction resumed by Host');
       scheduleBotBid(room);
     }
     broadcastRoom(room);
@@ -2359,7 +2515,7 @@ io.on('connection', (socket) => {
       if (room.botTimeout) clearTimeout(room.botTimeout);
       if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
       room.currentIndex = idx - 1;
-      pushSystemMsg(room, `⏩ Host jumped to ${SET_NAMES[Number(setNum)] || 'Set ' + setNum}`);
+      pushSystemMsg(room, `Host jumped to ${SET_NAMES[Number(setNum)] || 'Set ' + setNum}`);
       loadNextPlayer(room);
     }
   });
@@ -2479,12 +2635,26 @@ io.on('connection', (socket) => {
         t.aiRank = i + 1;
         t.overall = t.origOverall ?? t.overall;
         t.grade = t.origGrade ?? t.grade;
+        t.playing12Rating = t.origPlaying12Rating ?? t.playing12Rating;
+        t.playing12Grade = scoreToGradeGlobal(t.playing12Rating);
+        t.squadDepthRating = t.origSquadDepthRating ?? t.squadDepthRating;
+        t.squadGrade = scoreToGradeGlobal(t.squadDepthRating);
+        if (t.origMetrics) t.metrics = { ...t.origMetrics };
+        buildStrengthsAndGaps(t);
       });
+      [...list].sort((a, b) => b.playing12Rating - a.playing12Rating).forEach((t, i) => { t.playing12Rank = i + 1; });
+      [...list].sort((a, b) => b.squadDepthRating - a.squadDepthRating).forEach((t, i) => { t.squadRank = i + 1; });
       list.forEach((t, i) => {
         t.aiExplanation = buildAIExplanation(t, i + 1, list.length, list[i - 1] || null, list[i + 1] || null);
       });
       room.ratings.hostReordered = false;
-      if (room.ratings.awards) room.ratings.awards.champion = list[0] || null;
+      if (room.ratings.awards) {
+        const bestP12 = [...list].sort((a, b) => b.playing12Rating - a.playing12Rating)[0];
+        const bestSq = [...list].sort((a, b) => b.squadDepthRating - a.squadDepthRating)[0];
+        room.ratings.awards.champion = list[0] || null;
+        room.ratings.awards.bestPlaying12Team = bestP12 ? { teamId: bestP12.teamId, score: bestP12.playing12Rating } : null;
+        room.ratings.awards.bestBenchTeam = bestSq ? { teamId: bestSq.teamId, score: bestSq.squadDepthRating } : null;
+      }
       broadcastRoom(room);
       return cb?.({ ok: true });
     }
@@ -2500,7 +2670,13 @@ io.on('connection', (socket) => {
     list.splice(targetIdx, 0, moved);
     recalculateReorderedScores(list);
     room.ratings.hostReordered = list.some((t, i) => (t.origAiRank || i + 1) !== i + 1);
-    if (room.ratings.awards) room.ratings.awards.champion = list[0] || null;
+    if (room.ratings.awards) {
+      const bestP12 = [...list].sort((a, b) => b.playing12Rating - a.playing12Rating)[0];
+      const bestSq = [...list].sort((a, b) => b.squadDepthRating - a.squadDepthRating)[0];
+      room.ratings.awards.champion = list[0] || null;
+      room.ratings.awards.bestPlaying12Team = bestP12 ? { teamId: bestP12.teamId, score: bestP12.playing12Rating } : null;
+      room.ratings.awards.bestBenchTeam = bestSq ? { teamId: bestSq.teamId, score: bestSq.squadDepthRating } : null;
+    }
     broadcastRoom(room);
     cb?.({ ok: true });
   });
@@ -2612,14 +2788,14 @@ io.on('connection', (socket) => {
         if (room.status === 'LIVE' && room.settings.aiBots) {
           room.teams[part.teamId].isBot = true;
           room.teams[part.teamId].ownerName = `${part.name} (AI Standby)`;
-          pushSystemMsg(room, `🤖 AI Standby activated for ${part.teamId} while ${part.name} is offline`);
+          pushSystemMsg(room, `AI Standby activated for ${part.teamId} while ${part.name} is offline`);
         }
       }
       if (room.hostSessionId === currentSessionId) {
         const nextOnline = Object.values(room.participants).find(p => p.online);
         if (nextOnline) {
           room.hostSessionId = nextOnline.sessionId;
-          pushSystemMsg(room, `👑 Host controls transferred to ${nextOnline.name}`);
+          pushSystemMsg(room, `Host controls transferred to ${nextOnline.name}`);
         }
       }
       broadcastRoom(room);
