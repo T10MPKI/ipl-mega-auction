@@ -268,7 +268,7 @@ function snapshotRoomForStorage(room) {
       isBot: Boolean(t.isBot),
       purseLakhs: t.purseLakhs,
       startingPurseLakhs: t.startingPurseLakhs,
-      squad: (t.squad || []).map(p => ({ id: p.id, soldPrice: p.soldPrice, soldTo: p.soldTo })),
+      squad: (t.squad || []).map(p => ({ id: p.id, soldPrice: p.soldPrice, soldTo: p.soldTo, isRetained: Boolean(p.isRetained) })),
       selectedXIIds: (t.selectedXI || []).map(p => p.id),
       selectedImpactSubIds: (t.selectedImpactSubs || []).map(p => p.id),
       bowlingPlan: t.bowlingPlan || { powerplay: [], middle: [], death: [] },
@@ -337,7 +337,7 @@ function hydrateRoomFromSnapshot(snap) {
   const hydrateSold = (entry) => {
     const base = hydratePlayer(entry?.id);
     if (!base) return null;
-    return { ...base, soldPrice: entry.soldPrice, soldTo: entry.soldTo };
+    return { ...base, soldPrice: entry.soldPrice, soldTo: entry.soldTo, isRetained: Boolean(entry.isRetained) };
   };
 
   const teams = {};
@@ -565,13 +565,23 @@ function verifyToken(token) {
   }
 }
 
+function getLightweightAvatarUrl(u) {
+  if (!u || !u.picture) return null;
+  if (/^https?:\/\//i.test(u.picture)) return u.picture;
+  if (/^data:image\//i.test(u.picture)) {
+    const tag = crypto.createHash('md5').update(u.picture.slice(0, 128) + u.picture.length).digest('hex').slice(0, 8);
+    return `/api/avatar/${encodeURIComponent(u.id)}?v=${tag}`;
+  }
+  return u.picture;
+}
+
 function publicUser(u) {
   return {
     id: u.id,
     name: u.name,
     email: u.email,
     provider: u.provider || 'email',
-    picture: u.picture || null,
+    picture: getLightweightAvatarUrl(u),
     tagline: u.tagline || '',
     favoriteTeam: u.favoriteTeam || '',
     profileCompleted: Boolean(u.profileCompleted),
@@ -597,14 +607,14 @@ function syncUserProfileIntoActiveRooms(user) {
     const part = room.participants[user.id];
     if (part) {
       part.name = user.name;
-      part.picture = user.picture || null;
+      part.picture = getLightweightAvatarUrl(user);
       part.tagline = user.tagline || '';
       changed = true;
     }
     Object.values(room.teams).forEach(t => {
       if (t.ownerSessionId === user.id && !t.isBot) {
         t.ownerName = user.name;
-        t.ownerPicture = user.picture || null;
+        t.ownerPicture = getLightweightAvatarUrl(user);
         t.ownerTagline = user.tagline || '';
         changed = true;
       }
@@ -614,7 +624,7 @@ function syncUserProfileIntoActiveRooms(user) {
         const team = room.teams[rt.teamId];
         if (team && team.ownerSessionId === user.id && !team.isBot) {
           rt.ownerName = user.name;
-          rt.ownerPicture = user.picture || null;
+          rt.ownerPicture = getLightweightAvatarUrl(user);
           rt.ownerTagline = user.tagline || '';
           changed = true;
         }
@@ -626,6 +636,25 @@ function syncUserProfileIntoActiveRooms(user) {
 
 app.get('/api/auth/config', (req, res) => {
   res.json({ googleClientId: GOOGLE_CLIENT_ID, persistentAuth: Boolean(dbPool) });
+});
+
+app.get('/api/avatar/:userId', async (req, res) => {
+  const uid = String(req.params.userId || '').trim();
+  if (!uid) return res.status(404).end();
+  try {
+    const user = usersById.get(uid) || await findUserById(uid);
+    const pic = user?.picture;
+    if (!pic) return res.status(404).end();
+    if (/^https?:\/\//i.test(pic)) return res.redirect(pic);
+    const m = pic.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
+    if (!m) return res.status(404).end();
+    const buf = Buffer.from(m[2], 'base64');
+    res.set('Content-Type', m[1]);
+    res.set('Cache-Control', 'public, max-age=86400');
+    return res.send(buf);
+  } catch {
+    return res.status(404).end();
+  }
 });
 
 app.get('/api/auth/me', async (req, res) => {
@@ -894,6 +923,122 @@ app.get('/api/player-bio', async (req, res) => {
   }
 });
 
+
+// REST API: Fast Batch Player Portrait Photos Proxy (Wikipedia PageImages + In-Memory Cache)
+const photoUrlCache = new Map();
+const WIKI_PHOTO_OVERRIDES = {
+  'KL Rahul': 'KL Rahul',
+  'MS Dhoni': 'MS Dhoni',
+  'AB de Villiers': 'AB de Villiers',
+  'Shubman Gill': 'Shubman Gill',
+  'Sai Sudharsan': 'Sai Sudharsan',
+  'Vaibhav Sooryavanshi': 'Vaibhav Suryavanshi',
+  'Suryakumar Yadav': 'Suryakumar Yadav',
+  'Yuzvendra Chahal': 'Yuzvendra Chahal',
+  'Bhuvneshwar Kumar': 'Bhuvneshwar Kumar',
+  'Sunil Narine': 'Sunil Narine',
+  'Jasprit Bumrah': 'Jasprit Bumrah',
+  'Ravindra Jadeja': 'Ravindra Jadeja',
+  'Rashid Khan': 'Rashid Khan (cricketer)',
+  'Kagiso Rabada': 'Kagiso Rabada',
+  'Jofra Archer': 'Jofra Archer',
+  'Virat Kohli': 'Virat Kohli',
+  'Rohit Sharma': 'Rohit Sharma',
+  'Shikhar Dhawan': 'Shikhar Dhawan',
+  'David Warner': 'David Warner (cricketer)',
+  'Suresh Raina': 'Suresh Raina',
+  'Ajinkya Rahane': 'Ajinkya Rahane',
+  'Sanju Samson': 'Sanju Samson',
+  'Jos Buttler': 'Jos Buttler',
+  'Heinrich Klaasen': 'Heinrich Klaasen',
+  'Ishan Kishan': 'Ishan Kishan',
+  'Abhishek Sharma': 'Abhishek Sharma (cricketer)',
+  'Chris Gayle': 'Chris Gayle',
+  'Piyush Chawla': 'Piyush Chawla',
+  'Ravichandran Ashwin': 'Ravichandran Ashwin',
+  'Dwayne Bravo': 'Dwayne Bravo',
+  'Lasith Malinga': 'Lasith Malinga',
+  'Mohammed Siraj': 'Mohammed Siraj',
+  'Anshul Kamboj': 'Anshul Kamboj',
+  'Eshan Malinga': 'Eshan Malinga',
+  'Rasikh Dar': 'Rasikh Salam'
+};
+
+app.get('/api/player-photos', async (req, res) => {
+  const raw = String(req.query.names || '').trim();
+  if (!raw) return res.json({ photos: {} });
+  const names = Array.from(new Set(raw.split(',').map(s => s.trim()).filter(Boolean))).slice(0, 30);
+  const photos = {};
+  const missing = [];
+
+  names.forEach(name => {
+    const key = name.toLowerCase();
+    if (photoUrlCache.has(key)) {
+      photos[name] = photoUrlCache.get(key);
+    } else if (bioCache.has(name) && bioCache.get(name)?.thumbnail) {
+      photos[name] = bioCache.get(name).thumbnail;
+      photoUrlCache.set(key, photos[name]);
+    } else if (fullStatsCache.has(key) && fullStatsCache.get(key)?.data?.bio?.thumbnail) {
+      photos[name] = fullStatsCache.get(key).data.bio.thumbnail;
+      photoUrlCache.set(key, photos[name]);
+    } else {
+      missing.push(name);
+    }
+  });
+
+  if (missing.length > 0) {
+    try {
+      const titleToOriginal = new Map();
+      const titles = missing.map(n => {
+        const t = WIKI_PHOTO_OVERRIDES[n] || n;
+        titleToOriginal.set(t.toLowerCase(), n);
+        return t;
+      });
+      const url = `https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&pithumbsize=320&redirects=1&format=json&formatversion=2&titles=${encodeURIComponent(titles.join('|'))}`;
+      const data = await fetchJsonWithTimeout(url, { 'User-Agent': 'IPLMegaAuctionPro/10.1' }, 5000);
+      if (data?.query) {
+        const redirectMap = new Map();
+        (data.query.normalized || []).forEach(n => redirectMap.set(n.to.toLowerCase(), n.from.toLowerCase()));
+        (data.query.redirects || []).forEach(r => {
+          const orig = redirectMap.get(r.from.toLowerCase()) || r.from.toLowerCase();
+          redirectMap.set(r.to.toLowerCase(), orig);
+        });
+        (data.query.pages || []).forEach(pg => {
+          const thumb = pg?.thumbnail?.source || null;
+          if (!thumb || !pg.title) return;
+          const tLow = pg.title.toLowerCase();
+          const mappedFrom = redirectMap.get(tLow) || tLow;
+          const origName = titleToOriginal.get(mappedFrom) || titleToOriginal.get(tLow);
+          if (origName) {
+            photos[origName] = thumb;
+            photoUrlCache.set(origName.toLowerCase(), thumb);
+          }
+        });
+      }
+      // Second pass for any cricketer not resolved by plain title -> try "(cricketer)"
+      const stillMissing = missing.filter(n => !photos[n] && !WIKI_PHOTO_OVERRIDES[n]);
+      if (stillMissing.length > 0) {
+        const altTitles = stillMissing.map(n => `${n} (cricketer)`);
+        const altUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&pithumbsize=320&redirects=1&format=json&formatversion=2&titles=${encodeURIComponent(altTitles.join('|'))}`;
+        const altData = await fetchJsonWithTimeout(altUrl, { 'User-Agent': 'IPLMegaAuctionPro/10.1' }, 4500);
+        if (altData?.query?.pages) {
+          altData.query.pages.forEach(pg => {
+            const thumb = pg?.thumbnail?.source || null;
+            if (!thumb || !pg.title) return;
+            const base = pg.title.replace(/\s*\(cricketer\)\s*$/i, '').toLowerCase();
+            const match = stillMissing.find(n => n.toLowerCase() === base);
+            if (match) {
+              photos[match] = thumb;
+              photoUrlCache.set(match.toLowerCase(), thumb);
+            }
+          });
+        }
+      }
+    } catch {}
+  }
+
+  res.json({ photos });
+});
 
 // REST API: Live Cricbuzz + ESPNcricinfo + Wikipedia Career Stats Engine (v5.16)
 const fullStatsCache = new Map();
@@ -1567,7 +1712,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
   const room = {
     code,
     hostSessionId,
-    status: 'LOBBY',       // LOBBY | LIVE | PAUSED | ENDED
+    status: 'LOBBY',       // LOBBY | LIVE | PAUSED | ACCEL_NOMINATE | TRADE_WINDOW | SELECT_XI | ENDED
     phase: 'IDLE',         // IDLE | BIDDING | TRANSITION
     settings: { purseCr, timerSec, minSquad, maxSquad, maxOverseas, aiBots, poolMode },
     participants: {},      // sessionId -> { sessionId, socketId, name, teamId, online, disconnectTimer }
@@ -1626,7 +1771,7 @@ function serializeRoom(room) {
   Object.values(room.participants).forEach(p => {
     safeParticipants[p.sessionId] = {
       name: p.name,
-      picture: p.picture || null,
+      picture: (p.picture && /^data:image\//i.test(p.picture)) ? `/api/avatar/${encodeURIComponent(p.sessionId)}` : (p.picture || null),
       tagline: p.tagline || '',
       teamId: p.teamId,
       online: p.online
@@ -1638,8 +1783,12 @@ function serializeRoom(room) {
   Object.values(room.teams).forEach(t => {
     const slotsToMin = Math.max(0, minReq - t.squad.length);
     const reservedLakhs = Math.max(0, slotsToMin - 1) * MIN_BASE_PRICE_LAKHS;
+    const lightOwnerPic = (t.ownerPicture && /^data:image\//i.test(t.ownerPicture) && t.ownerSessionId)
+      ? `/api/avatar/${encodeURIComponent(t.ownerSessionId)}`
+      : (t.ownerPicture || null);
     safeTeams[t.id] = {
       ...t,
+      ownerPicture: lightOwnerPic,
       maxAllowedBid: getMaxAllowedBid(room, t),
       reservedLakhs,
       slotsToMin,
@@ -2654,6 +2803,7 @@ function validateAndExecuteTrade(room, tr, execute = false) {
   const newToSq = toT.squad.filter(p => p.id !== reqP.id).concat(offerP ? [offerP] : []);
 
   if (newFromSq.length > maxSq) return { ok: false, error: `${fromT.id} would exceed the ${maxSq}-player squad limit.` };
+  if (newToSq.length > maxSq) return { ok: false, error: `${toT.id} would exceed the ${maxSq}-player squad limit.` };
   if (newToSq.length < minReq && newToSq.length < toT.squad.length) return { ok: false, error: `${toT.id} cannot drop below the mandatory ${minReq}-player minimum (offer a player swap instead of all-cash).` };
   if (newFromSq.length < minReq && newFromSq.length < fromT.squad.length) return { ok: false, error: `${fromT.id} cannot drop below the mandatory ${minReq}-player minimum.` };
 
@@ -2693,7 +2843,7 @@ io.on('connection', (socket) => {
     const displayName = cleanName(name || fullUser.name, 'Host');
     const room = createRoomState(sid, socket.id, displayName, null, settings);
     if (room.participants[sid]) {
-      room.participants[sid].picture = fullUser.picture || null;
+      room.participants[sid].picture = getLightweightAvatarUrl(fullUser);
       room.participants[sid].tagline = fullUser.tagline || '';
     }
     currentRoomCode = room.code;
@@ -2723,7 +2873,7 @@ io.on('connection', (socket) => {
     const fullUser = (await findUserById(authUser.id).catch(() => null)) || usersById.get(authUser.id) || authUser;
     const sid = fullUser.id;
     const displayName = cleanName(fullUser.name, 'Manager');
-    const userPic = fullUser.picture || null;
+    const userPic = getLightweightAvatarUrl(fullUser);
     const userTag = fullUser.tagline || '';
     currentRoomCode = room.code;
     currentSessionId = sid;
@@ -2932,9 +3082,13 @@ io.on('connection', (socket) => {
     if (!room || room.hostSessionId !== currentSessionId || room.status !== 'ENDED' || !room.ratings) {
       return cb?.({ ok: false, error: 'Host only — ratings must be generated first.' });
     }
+    if (room.ratingsPublished) {
+      return cb?.({ ok: true, alreadyPublished: true });
+    }
     room.ratingsPublished = true;
-    pushSystemMsg(room, 'Official AI Franchise Power Rankings are now LIVE for all managers!');
+    pushSystemMsg(room, 'Official AI Franchise Power Rankings are now LIVE and permanently locked!');
     broadcastRoom(room);
+    if (!room.isDemoMode) persistRoomNow(room).catch(() => {});
     cb?.({ ok: true });
   });
 
@@ -2977,7 +3131,9 @@ io.on('connection', (socket) => {
   socket.on('host:start', (_, cb) => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.hostSessionId !== currentSessionId) return cb?.({ ok: false, error: 'Host only' });
-    if (room.status !== 'LOBBY') return cb?.({ ok: false, error: 'Auction already started' });
+    if (room.status !== 'LOBBY') {
+      return cb?.({ ok: false, error: 'Auction already started' });
+    }
 
     const humanClaimed = Object.values(room.teams).filter(t => t.ownerSessionId).length;
     if (humanClaimed === 0 && !room.settings.aiBots) {
@@ -3040,6 +3196,7 @@ io.on('connection', (socket) => {
     // Build balanced 18-player demo squads from the 333-player pool
     const pool = shuffleArray(PLAYERS);
     const usedIds = new Set();
+    teamList.forEach(t => (t.squad || []).forEach(p => usedIds.add(p.id)));
     const minReq = Math.max(18, room.settings.minSquad || 18);
     room.soldHistory = [];
 
@@ -3379,6 +3536,9 @@ io.on('connection', (socket) => {
     if (!room || room.hostSessionId !== currentSessionId || room.status !== 'ENDED' || !room.ratings) {
       return cb?.({ ok: false, error: 'Host only.' });
     }
+    if (room.ratingsPublished) {
+      return cb?.({ ok: false, error: 'Final standings are already published and permanently locked.' });
+    }
     const list = room.ratings.rankings;
     const byId = new Map(list.map(t => [t.teamId, t]));
 
@@ -3693,7 +3853,7 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`IPL Auction Studio v9.0 running on http://localhost:${PORT}/room (storage: ${dbPool ? 'PostgreSQL (accounts + rooms)' : 'local JSON'})`);
+  console.log(`IPL Auction Studio v10.1 running on http://localhost:${PORT}/room (storage: ${dbPool ? 'PostgreSQL (accounts + rooms)' : 'local JSON'})`);
 });
 
 let shuttingDown = false;

@@ -29,11 +29,115 @@ let lastOnlineRenderKey = '';
 let lastRatingsRenderKey = '';
 let renderScheduled = false;
 let allPlayersCache = [];
-let ipl2027PursesCache = {
-  CSK: 2805, DC: 3950, GT: 875, KKR: 4165, LSG: 4745,
-  MI: 3025, PBKS: 1860, RCB: 1415, RR: 2705, SRH: 4015
+let activeHomeStatsTab = 'allTimeRuns';
+const statsPlayerPhotoCache = new Map();
+
+// Official IPL Trophy Leaderboard (2008–2026 · 19 Seasons)
+const IPL_TROPHY_LEADERBOARD = [
+  { id: 'CSK',  name: 'Chennai Super Kings',         titles: 5, years: ['2010', '2011', '2018', '2021', '2023'], runnersUp: 5, played: 267, won: 148, winPct: 55.84, note: 'Joint-Most Titles' },
+  { id: 'MI',   name: 'Mumbai Indians',              titles: 5, years: ['2013', '2015', '2017', '2019', '2020'], runnersUp: 1, played: 291, won: 155, winPct: 53.95, note: 'Most Match Wins' },
+  { id: 'KKR',  name: 'Kolkata Knight Riders',       titles: 3, years: ['2012', '2014', '2024'],                 runnersUp: 1, played: 279, won: 140, winPct: 51.44, note: '3× Champions' },
+  { id: 'RCB',  name: 'Royal Challengers Bengaluru', titles: 2, years: ['2025', '2026'],                         runnersUp: 3, played: 287, won: 143, winPct: 51.23, note: 'Defending Champions', defending: true },
+  { id: 'GT',   name: 'Gujarat Titans',              titles: 1, years: ['2022'],                                 runnersUp: 2, played: 77,  won: 47,  winPct: 61.03, note: 'Highest Win %' },
+  { id: 'RR',   name: 'Rajasthan Royals',            titles: 1, years: ['2008'],                                 runnersUp: 1, played: 252, won: 123, winPct: 50.20, note: 'Inaugural Champions' },
+  { id: 'SRH',  name: 'Sunrisers Hyderabad',         titles: 1, years: ['2016'],                                 runnersUp: 2, played: 211, won: 102, winPct: 49.04, note: '2016 Champions' },
+  { id: 'PBKS', name: 'Punjab Kings',                titles: 0, years: [],                                       runnersUp: 2, played: 277, won: 126, winPct: 46.90, note: '2014 & 2025 Finalists' },
+  { id: 'DC',   name: 'Delhi Capitals',              titles: 0, years: [],                                       runnersUp: 1, played: 280, won: 125, winPct: 46.57, note: '2020 Finalists' },
+  { id: 'LSG',  name: 'Lucknow Super Giants',        titles: 0, years: [],                                       runnersUp: 0, played: 72,  won: 34,  winPct: 47.88, note: '2× Playoffs' }
+];
+
+// Official IPL Stats Center Data (Through IPL 2026 Final — iplt20.com / Official Records)
+const IPL_OFFICIAL_STATS = {
+  allTimeRuns: {
+    theme: 'orange',
+    capLabel: 'All-Time Orange Cap',
+    subtitle: 'Most Career Runs in IPL History (2008–2026)',
+    metricLabel: 'Runs',
+    cols: ['Mat', 'Avg', 'SR', '100 / 50', 'HS'],
+    players: [
+      { name: 'Virat Kohli',      team: 'RCB',  val: '9,336', sub: 'RCB · 2008–2026',      c1: '283', c2: '40.42', c3: '134.80', c4: '9 / 68',  c5: '113' },
+      { name: 'Rohit Sharma',     team: 'MI',   val: '7,329', sub: 'MI / DEC · 2008–2026', c1: '281', c2: '29.91', c3: '132.92', c4: '2 / 49',  c5: '109*' },
+      { name: 'Shikhar Dhawan',   team: 'PBKS', val: '6,769', sub: 'PBKS / DC / SRH',      c1: '222', c2: '35.25', c3: '127.14', c4: '2 / 51',  c5: '106*' },
+      { name: 'David Warner',     team: 'SRH',  val: '6,565', sub: 'SRH / DC · 3× Cap',    c1: '184', c2: '40.52', c3: '139.77', c4: '4 / 62',  c5: '126' },
+      { name: 'KL Rahul',         team: 'DC',   val: '5,815', sub: 'DC / LSG / PBKS',      c1: '159', c2: '46.15', c3: '136.40', c4: '6 / 45',  c5: '152*' },
+      { name: 'Suresh Raina',     team: 'CSK',  val: '5,528', sub: 'CSK / GL · Mr. IPL',   c1: '205', c2: '32.51', c3: '136.73', c4: '1 / 39',  c5: '100*' },
+      { name: 'MS Dhoni',         team: 'CSK',  val: '5,439', sub: 'CSK · 5× Champion',    c1: '278', c2: '38.30', c3: '137.50', c4: '0 / 24',  c5: '84*' },
+      { name: 'Ajinkya Rahane',   team: 'KKR',  val: '5,367', sub: 'KKR / RR / CSK',       c1: '212', c2: '30.15', c3: '125.40', c4: '2 / 35',  c5: '105*' },
+      { name: 'Sanju Samson',     team: 'CSK',  val: '5,181', sub: 'CSK / RR / DC',        c1: '191', c2: '31.79', c3: '140.20', c4: '5 / 27',  c5: '119' },
+      { name: 'Jos Buttler',      team: 'GT',   val: '4,646', sub: 'GT / RR / MI',         c1: '138', c2: '39.71', c3: '148.50', c4: '7 / 28',  c5: '124' }
+    ]
+  },
+  allTimeWkts: {
+    theme: 'purple',
+    capLabel: 'All-Time Purple Cap',
+    subtitle: 'Most Career Wickets in IPL History (2008–2026)',
+    metricLabel: 'Wkts',
+    cols: ['Mat', 'Avg', 'Econ', 'BBI', '4W / 5W'],
+    players: [
+      { name: 'Yuzvendra Chahal',    team: 'PBKS', val: '233', sub: 'PBKS / RR / RCB',   c1: '188', c2: '23.25', c3: '8.05', c4: '5/40', c5: '8 / 1' },
+      { name: 'Bhuvneshwar Kumar',   team: 'RCB',  val: '226', sub: 'RCB / SRH · 2× Cap', c1: '206', c2: '26.16', c3: '7.71', c4: '5/19', c5: '4 / 2' },
+      { name: 'Sunil Narine',        team: 'KKR',  val: '207', sub: 'KKR · 2012–2026',    c1: '201', c2: '25.42', c3: '6.80', c4: '5/19', c5: '7 / 1' },
+      { name: 'Piyush Chawla',       team: 'MI',   val: '192', sub: 'MI / KKR / PBKS',    c1: '192', c2: '26.60', c3: '7.96', c4: '4/17', c5: '2 / 0' },
+      { name: 'Jasprit Bumrah',      team: 'MI',   val: '187', sub: 'MI · 2013–2026',     c1: '158', c2: '23.74', c3: '7.34', c4: '5/10', c5: '3 / 2' },
+      { name: 'Ravichandran Ashwin', team: 'CSK',  val: '187', sub: 'CSK / RR / PBKS',    c1: '221', c2: '30.22', c3: '7.20', c4: '4/34', c5: '1 / 0' },
+      { name: 'Dwayne Bravo',        team: 'CSK',  val: '183', sub: 'CSK / MI · 2× Cap',  c1: '161', c2: '23.82', c3: '8.38', c4: '4/22', c5: '2 / 0' },
+      { name: 'Ravindra Jadeja',     team: 'RR',   val: '180', sub: 'RR / CSK · 2008–26', c1: '268', c2: '30.36', c3: '7.71', c4: '5/16', c5: '3 / 1' },
+      { name: 'Rashid Khan',         team: 'GT',   val: '179', sub: 'GT / SRH · 2017–26', c1: '153', c2: '23.92', c3: '7.28', c4: '4/24', c5: '3 / 0' },
+      { name: 'Lasith Malinga',      team: 'MI',   val: '170', sub: 'MI · 2009–2019',     c1: '122', c2: '19.79', c3: '7.14', c4: '5/13', c5: '6 / 1' }
+    ]
+  },
+  runs2026: {
+    theme: 'orange',
+    capLabel: 'IPL 2026 Orange Cap',
+    subtitle: 'Official TATA IPL 2026 Leading Run Scorers',
+    metricLabel: 'Runs',
+    cols: ['Mat', 'Avg', 'SR', '6s', 'HS'],
+    players: [
+      { name: 'Vaibhav Sooryavanshi', team: 'RR',   val: '776', sub: 'RR · MVP & Orange Cap', c1: '16', c2: '48.50', c3: '237.30', c4: '72', c5: '103' },
+      { name: 'Shubman Gill',         team: 'GT',   val: '732', sub: 'GT · 2026 Finalist',    c1: '16', c2: '45.75', c3: '163.02', c4: '33', c5: '104' },
+      { name: 'Sai Sudharsan',        team: 'GT',   val: '722', sub: 'GT · 75 Fours (Most)',  c1: '17', c2: '45.13', c3: '157.98', c4: '30', c5: '100' },
+      { name: 'Virat Kohli',          team: 'RCB',  val: '675', sub: 'RCB · Final POTM',      c1: '16', c2: '56.25', c3: '165.84', c4: '25', c5: '105*' },
+      { name: 'Heinrich Klaasen',     team: 'SRH',  val: '624', sub: 'SRH · 6×50s',           c1: '15', c2: '48.00', c3: '160.00', c4: '31', c5: '69' },
+      { name: 'Ishan Kishan',         team: 'SRH',  val: '602', sub: 'SRH · 60 Fours',        c1: '15', c2: '40.13', c3: '168.15', c4: '32', c5: '94' },
+      { name: 'KL Rahul',             team: 'DC',   val: '593', sub: 'DC · Highest 152*',     c1: '14', c2: '45.62', c3: '154.42', c4: '31', c5: '152*' },
+      { name: 'Abhishek Sharma',      team: 'SRH',  val: '563', sub: 'SRH · 43 Sixes',        c1: '15', c2: '37.53', c3: '188.29', c4: '43', c5: '135*' }
+    ]
+  },
+  wkts2026: {
+    theme: 'purple',
+    capLabel: 'IPL 2026 Purple Cap',
+    subtitle: 'Official TATA IPL 2026 Leading Wicket Takers',
+    metricLabel: 'Wkts',
+    cols: ['Mat', 'Avg', 'Econ', 'BBI', 'Team'],
+    players: [
+      { name: 'Kagiso Rabada',     team: 'GT',  val: '29', sub: 'GT · Purple Cap Winner', c1: '17', c2: '21.58', c3: '9.68',  c4: '3/25', c5: 'GT' },
+      { name: 'Bhuvneshwar Kumar', team: 'RCB', val: '28', sub: 'RCB · Champion Pace',    c1: '16', c2: '17.89', c3: '7.95',  c4: '4/23', c5: 'RCB' },
+      { name: 'Jofra Archer',      team: 'RR',  val: '25', sub: 'RR · Express Pace',      c1: '16', c2: '22.36', c3: '9.31',  c4: '3/17', c5: 'RR' },
+      { name: 'Rashid Khan',       team: 'GT',  val: '21', sub: 'GT · Leg-Spin',          c1: '17', c2: '24.57', c3: '9.07',  c4: '4/33', c5: 'GT' },
+      { name: 'Anshul Kamboj',     team: 'CSK', val: '21', sub: 'CSK · Seam Breakout',    c1: '14', c2: '25.23', c3: '10.52', c4: '3/22', c5: 'CSK' },
+      { name: 'Eshan Malinga',     team: 'SRH', val: '20', sub: 'SRH · Death Bowling',    c1: '15', c2: '22.80', c3: '8.75',  c4: '4/32', c5: 'SRH' },
+      { name: 'Mohammed Siraj',    team: 'GT',  val: '19', sub: 'GT · Most Dot Balls',    c1: '17', c2: '26.10', c3: '8.85',  c4: '3/24', c5: 'GT' },
+      { name: 'Rasikh Dar',        team: 'RCB', val: '19', sub: 'RCB · Slower Balls',     c1: '14', c2: '21.32', c3: '8.90',  c4: '4/24', c5: 'RCB' }
+    ]
+  },
+  sixesRecords: {
+    theme: 'emerald',
+    capLabel: 'All-Time Super Sixes',
+    subtitle: 'Most Career Sixes & Iconic IPL Records (2008–2026)',
+    metricLabel: 'Sixes',
+    cols: ['Career Runs', 'HS', 'Avg', 'SR', 'Role'],
+    players: [
+      { name: 'Chris Gayle',    team: 'RCB', val: '357', sub: 'RCB / PBKS / KKR · Universe Boss', c1: '4,965', c2: '175*', c3: '39.72', c4: '148.96', c5: 'BAT' },
+      { name: 'Rohit Sharma',   team: 'MI',  val: '323', sub: 'MI / DEC · Most by Indian',        c1: '7,329', c2: '109*', c3: '29.91', c4: '132.92', c5: 'BAT' },
+      { name: 'Virat Kohli',    team: 'RCB', val: '316', sub: 'RCB · 973 Runs in 2016',           c1: '9,336', c2: '113',  c3: '40.42', c4: '134.80', c5: 'BAT' },
+      { name: 'MS Dhoni',       team: 'CSK', val: '264', sub: 'CSK · Ultimate Finisher',          c1: '5,439', c2: '84*',  c3: '38.30', c4: '137.50', c5: 'WK' },
+      { name: 'AB de Villiers', team: 'RCB', val: '251', sub: 'RCB / DC · Mr. 360',               c1: '5,162', c2: '133*', c3: '39.70', c4: '151.68', c5: 'BAT' },
+      { name: 'Sanju Samson',   team: 'CSK', val: '243', sub: 'CSK / RR · Clean Striker',         c1: '5,181', c2: '119',  c3: '31.79', c4: '140.20', c5: 'WK' },
+      { name: 'KL Rahul',       team: 'DC',  val: '239', sub: 'DC / LSG · 152* in 2026',          c1: '5,815', c2: '152*', c3: '46.15', c4: '136.40', c5: 'WK' },
+      { name: 'David Warner',   team: 'SRH', val: '236', sub: 'SRH / DC · 3× Orange Cap',         c1: '6,565', c2: '126',  c3: '40.52', c4: '139.77', c5: 'BAT' }
+    ]
+  }
 };
-let selectedHomeRetentionTeam = 'CSK';
 
 function scheduleRenderAll() {
   if (renderScheduled) return;
@@ -243,82 +347,186 @@ function updateUserUI(user) {
   }
 }
 
-window.selectHomeRetentionTeam = (teamId) => {
-  selectedHomeRetentionTeam = teamId;
-  document.querySelectorAll('#homeFranchiseStrip .home-franchise-tab').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.team === teamId);
-  });
-  renderHomeRetentionBoard(teamId);
-};
+const SVG_TROPHY_SM = '<svg class="trophy-ico-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 4h2a1 1 0 0 1 1 1v2a5 5 0 0 1-4.12 4.92A6.01 6.01 0 0 1 13 15.92V19h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-3.08a6.01 6.01 0 0 1-3.88-4A5 5 0 0 1 3 7V5a1 1 0 0 1 1-1h2V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1ZM5 6v1a3 3 0 0 0 2.13 2.87A6 6 0 0 1 7 8V6H5Zm14 0h-2v2a6 6 0 0 1-.13 1.87A3 3 0 0 0 19 7V6Z"/></svg>';
 
-function renderHomeRetentionBoard(teamId) {
-  const board = $('homeRetentionBoard');
-  if (!board) return;
-  const f = FRANCHISE_MAP[teamId] || FRANCHISE_DIRECTORY[0];
-  const roster = allPlayersCache
-    .filter(p => p.retainedBy === f.id)
-    .sort((a, b) => (b.retentionPrice || 0) - (a.retentionPrice || 0) || b.ovr - a.ovr);
-  const purse = ipl2027PursesCache[f.id] ?? 3000;
-  const osCount = roster.filter(p => p.overseas).length;
-  const slotsLeft = Math.max(0, 25 - roster.length);
-  const osLeft = Math.max(0, 8 - osCount);
+function renderHomeTrophyLeaderboard() {
+  const el = $('homeTrophyLeaderboard');
+  if (!el || el.dataset.built) return;
+  el.dataset.built = '1';
 
-  if (roster.length === 0) {
-    board.innerHTML = '<div class="muted tiny">Loading official retained roster...</div>';
-    return;
-  }
-
-  board.innerHTML = `
-    <div class="ret-board-head" style="--team-accent:${f.color};">
-      <div class="ret-head-left">
-        ${renderFranchiseCrest(f.id, 'lg')}
-        <div>
-          <h4 style="font-size:19px;font-weight:800;letter-spacing:-0.02em;">${escapeHtml(f.name)} (${f.id})</h4>
-          <p class="tiny muted">Official TATA IPL 2027 Retained Squad &middot; Tap any player for full Batting &amp; Bowling stats</p>
-        </div>
-      </div>
-      <div class="ret-head-stats">
-        <div class="ret-stat-col"><span>Purse Left</span><strong class="mono" style="color:var(--accent);">${fmtLakhs(purse)}</strong></div>
-        <div class="ret-stat-col"><span>Retained</span><strong class="mono">${roster.length} / 25</strong></div>
-        <div class="ret-stat-col"><span>Overseas</span><strong class="mono">${osCount} / 8</strong></div>
-        <div class="ret-stat-col"><span>Slots Open</span><strong class="mono">${slotsLeft} (${osLeft} OS)</strong></div>
-      </div>
+  el.innerHTML = `
+    <div class="trophy-table-head">
+      <span>Rank &amp; Franchise</span>
+      <span>IPL Titles</span>
+      <span>Winning Seasons</span>
+      <span class="th-num">Finals (RU)</span>
+      <span class="th-num">Played / Won</span>
+      <span class="th-num">Win %</span>
     </div>
-    <div class="ret-roster-grid">
-      ${roster.map(p => `
-        <button type="button" class="ret-player-row" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
-          <div class="ret-p-left">
-            <span class="ret-role-tag ${p.role}">${p.role}</span>
-            <div class="ret-p-name">
-              <strong>${escapeHtml(p.name)}</strong>
-              <span>${escapeHtml(p.country)}${p.overseas ? ' &middot; OS' : ''} &middot; OVR ${p.ovr}</span>
+    <div class="trophy-table-body">
+      ${IPL_TROPHY_LEADERBOARD.map((t, idx) => {
+        const f = FRANCHISE_MAP[t.id] || { color: '#1a73e8', text: '#fff' };
+        const cups = t.titles > 0
+          ? `<div class="trophy-cups-row">${Array.from({ length: t.titles }).map(() => SVG_TROPHY_SM).join('')}<strong class="mono trophy-num">${t.titles}</strong></div>`
+          : `<span class="muted mono" style="font-weight:700;">0</span>`;
+        const yrs = t.years.length
+          ? t.years.map(y => `<span class="yr-chip ${y === '2026' ? 'yr-latest' : ''}">${y}</span>`).join('')
+          : `<span class="tiny muted">${escapeHtml(t.note)}</span>`;
+        return `
+          <div class="trophy-row ${t.defending ? 'defending-row' : ''}" style="--team-color:${f.color};">
+            <div class="tr-team-cell">
+              <span class="tr-rank mono">${String(idx + 1).padStart(2, '0')}</span>
+              ${renderFranchiseCrest(t.id, 'md')}
+              <div class="tr-team-info">
+                <div class="tr-name-line">
+                  <strong>${escapeHtml(t.name)}</strong>
+                  ${t.defending ? '<span class="defending-pill">Defending Champions</span>' : ''}
+                </div>
+                <span class="tiny muted">${t.id} &middot; ${escapeHtml(t.note)}</span>
+              </div>
+            </div>
+            <div class="tr-titles-cell">${cups}</div>
+            <div class="tr-years-cell">${yrs}</div>
+            <div class="tr-num-cell mono">${t.titles + t.runnersUp} <span class="tiny muted">(${t.runnersUp} RU)</span></div>
+            <div class="tr-num-cell mono">${t.played} / <strong>${t.won}</strong></div>
+            <div class="tr-win-cell">
+              <span class="mono"><strong>${t.winPct.toFixed(2)}%</strong></span>
+              <div class="tr-win-track"><div class="tr-win-fill" style="width:${Math.min(100, t.winPct)}%;background:${f.color};"></div></div>
             </div>
           </div>
-          <span class="ret-price mono">${fmtLakhs(p.retentionPrice || p.basePrice)}</span>
-        </button>
-      `).join('')}
+        `;
+      }).join('')}
     </div>
   `;
 }
 
-function renderHomeCommandCenter() {
-  const strip = $('homeFranchiseStrip');
-  if (strip && !strip.dataset.built) {
-    strip.dataset.built = '1';
-    strip.innerHTML = FRANCHISE_DIRECTORY.map(f => {
-      const purse = ipl2027PursesCache[f.id] ?? 3000;
-      const isAct = f.id === selectedHomeRetentionTeam;
-      return `
-        <button type="button" class="home-franchise-tab ${isAct ? 'active' : ''}" data-team="${f.id}" style="--team-accent:${f.color};" onclick="selectHomeRetentionTeam('${f.id}')">
-          ${renderFranchiseCrest(f.id, 'sm')}
-          <div class="hft-meta">
-            <strong>${f.id}</strong>
-            <span class="mono">${fmtLakhs(purse)}</span>
-          </div>
-        </button>
-      `;
-    }).join('');
+async function hydrateStatsPlayerPhotos(names) {
+  const unique = Array.from(new Set(names)).filter(n => !statsPlayerPhotoCache.has(n));
+  if (unique.length > 0) {
+    try {
+      const r = await fetch(`/api/player-photos?names=${encodeURIComponent(unique.join(','))}`);
+      const d = await r.json();
+      if (d?.photos) {
+        Object.entries(d.photos).forEach(([k, url]) => {
+          if (url) statsPlayerPhotoCache.set(k, url);
+        });
+      }
+    } catch {}
   }
+
+  document.querySelectorAll('[data-stat-photo]').forEach(container => {
+    const name = container.getAttribute('data-stat-photo');
+    const url = statsPlayerPhotoCache.get(name);
+    if (!url || container.querySelector('img')) return;
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = name;
+    img.loading = 'lazy';
+    img.onload = () => {
+      container.innerHTML = '';
+      container.appendChild(img);
+    };
+  });
+}
+
+function renderHomeOfficialStats(tabKey = activeHomeStatsTab) {
+  activeHomeStatsTab = tabKey;
+  const hub = $('homeOfficialStatsHub');
+  if (!hub) return;
+
+  document.querySelectorAll('#iplStatsTabs .ist-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.istat === tabKey);
+  });
+
+  const cat = IPL_OFFICIAL_STATS[tabKey] || IPL_OFFICIAL_STATS.allTimeRuns;
+  const leader = cat.players[0];
+  const leaderTeam = FRANCHISE_MAP[leader.team] || { color: '#1a73e8', text: '#fff' };
+  const leaderPhoto = statsPlayerPhotoCache.get(leader.name);
+
+  hub.innerHTML = `
+    <!-- #1 Official Cap Holder Hero Banner -->
+    <div class="stat-leader-hero theme-${cat.theme}" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(leader.name)}'))">
+      <div class="slh-left">
+        <div class="slh-portrait" data-stat-photo="${escapeHtml(leader.name)}">
+          ${leaderPhoto ? `<img src="${escapeHtml(leaderPhoto)}" alt="${escapeHtml(leader.name)}" />` : `<span>${escapeHtml(getInitials(leader.name))}</span>`}
+        </div>
+        <div class="slh-copy">
+          <div class="slh-badges">
+            <span class="cap-pill ${cat.theme}">#1 &middot; ${escapeHtml(cat.capLabel)}</span>
+            <span class="buy-team-tag" style="background:${leaderTeam.color};color:${leaderTeam.text}">${leader.team}</span>
+          </div>
+          <h4>${escapeHtml(leader.name)}</h4>
+          <p class="tiny muted">${escapeHtml(cat.subtitle)} &middot; ${escapeHtml(leader.sub)}</p>
+        </div>
+      </div>
+
+      <div class="slh-right">
+        <div class="slh-big-stat">
+          <strong class="mono">${escapeHtml(leader.val)}</strong>
+          <span>${escapeHtml(cat.metricLabel)}</span>
+        </div>
+        <div class="slh-mini-cols">
+          <div><span>${escapeHtml(cat.cols[0])}</span><strong class="mono">${escapeHtml(leader.c1)}</strong></div>
+          <div><span>${escapeHtml(cat.cols[1])}</span><strong class="mono">${escapeHtml(leader.c2)}</strong></div>
+          <div><span>${escapeHtml(cat.cols[2])}</span><strong class="mono">${escapeHtml(leader.c3)}</strong></div>
+          <div><span>${escapeHtml(cat.cols[4])}</span><strong class="mono">${escapeHtml(leader.c5)}</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full-Width Player Leaderboard with Portrait Avatars -->
+    <div class="ipl-stat-table-wrap">
+      <div class="ipl-stat-head">
+        <span>Rank &amp; Player</span>
+        <span class="th-num">${escapeHtml(cat.metricLabel)}</span>
+        <span class="th-num">${escapeHtml(cat.cols[0])}</span>
+        <span class="th-num">${escapeHtml(cat.cols[1])}</span>
+        <span class="th-num">${escapeHtml(cat.cols[2])}</span>
+        <span class="th-num">${escapeHtml(cat.cols[3])}</span>
+        <span class="th-num">${escapeHtml(cat.cols[4])}</span>
+      </div>
+      <div class="ipl-stat-rows">
+        ${cat.players.map((p, idx) => {
+          const tf = FRANCHISE_MAP[p.team] || { color: '#334155', text: '#fff' };
+          const photo = statsPlayerPhotoCache.get(p.name);
+          return `
+            <button type="button" class="ipl-stat-row ${idx === 0 ? 'is-leader' : ''}" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
+              <div class="isr-player">
+                <span class="isr-rank mono">${String(idx + 1).padStart(2, '0')}</span>
+                <span class="isr-avatar" data-stat-photo="${escapeHtml(p.name)}">
+                  ${photo ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(p.name)}" loading="lazy" />` : `<span>${escapeHtml(getInitials(p.name))}</span>`}
+                </span>
+                <div class="isr-meta">
+                  <div class="isr-name-row">
+                    <strong>${escapeHtml(p.name)}</strong>
+                    <span class="buy-team-tag" style="background:${tf.color};color:${tf.text}">${p.team}</span>
+                  </div>
+                  <span class="tiny muted">${escapeHtml(p.sub)}</span>
+                </div>
+              </div>
+              <div class="isr-val mono theme-${cat.theme}">${escapeHtml(p.val)}</div>
+              <div class="isr-num mono">${escapeHtml(p.c1)}</div>
+              <div class="isr-num mono">${escapeHtml(p.c2)}</div>
+              <div class="isr-num mono">${escapeHtml(p.c3)}</div>
+              <div class="isr-num mono">${escapeHtml(p.c4)}</div>
+              <div class="isr-num mono">${escapeHtml(p.c5)}</div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  hydrateStatsPlayerPhotos(cat.players.map(p => p.name));
+}
+
+document.querySelectorAll('#iplStatsTabs .ist-tab').forEach(btn => {
+  btn.onclick = () => renderHomeOfficialStats(btn.dataset.istat || 'allTimeRuns');
+});
+
+function renderHomeCommandCenter() {
+  renderHomeTrophyLeaderboard();
+  renderHomeOfficialStats(activeHomeStatsTab);
 
   if (!homeMarqueeLoaded) {
     homeMarqueeLoaded = true;
@@ -328,63 +536,11 @@ function renderHomeCommandCenter() {
           const r = await fetch('/api/players');
           const d = await r.json();
           allPlayersCache = d.players || [];
-          if (d.ipl2027Purses) ipl2027PursesCache = d.ipl2027Purses;
         }
-        renderHomeRetentionBoard(selectedHomeRetentionTeam);
-        const grid = $('homeMarqueeGrid');
-        if (!grid) return;
-        // Showcase top Released Stars entering the 2027 Mini Auction + Marquee Icons
-        const releasedStars = [...allPlayersCache]
-          .filter(p => !p.retainedBy)
-          .sort((a, b) => b.ovr - a.ovr)
-          .slice(0, 4);
-        const marqueeIcons = [...allPlayersCache]
-          .filter(p => p.retainedBy && p.ovr >= 94)
-          .sort((a, b) => b.ovr - a.ovr)
-          .slice(0, 4);
-        const featured = [...releasedStars, ...marqueeIcons];
-        grid.innerHTML = featured.map(p => {
-          const ipl = p.stats?.ipl || {};
-          const isBowl = p.role === 'BOWL';
-          const statusBadge = p.retainedBy
-            ? `<span class="spot-badge retained">Retained ${p.retainedBy}</span>`
-            : `<span class="spot-badge released">2027 Auction Pool</span>`;
-          return `
-            <div class="marquee-spot-card" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
-              <div class="msc-top">
-                <div>
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <strong style="font-size:15.5px;">${escapeHtml(p.name)}</strong>
-                    ${statusBadge}
-                  </div>
-                  <div class="tiny muted">${escapeHtml(p.country)} &middot; ${p.role} &middot; Base ${fmtLakhs(p.basePrice)}</div>
-                </div>
-                <span class="msc-ovr mono">OVR ${p.ovr}</span>
-              </div>
-              <div class="msc-stats">
-                ${isBowl ? `
-                  <div class="msc-stat"><span>IPL Wkts</span><strong class="mono">${ipl.wkts ?? 0}</strong></div>
-                  <div class="msc-stat"><span>Econ</span><strong class="mono">${ipl.econ ?? '—'}</strong></div>
-                  <div class="msc-stat"><span>BBI</span><strong class="mono">${escapeHtml(ipl.bbi || '—')}</strong></div>
-                ` : `
-                  <div class="msc-stat"><span>IPL Runs</span><strong class="mono">${ipl.runs ?? 0}</strong></div>
-                  <div class="msc-stat"><span>Strike Rate</span><strong class="mono">${ipl.sr ?? '—'}</strong></div>
-                  <div class="msc-stat"><span>High Score</span><strong class="mono">${escapeHtml(ipl.hs || '—')}</strong></div>
-                `}
-              </div>
-              <div class="tiny muted" style="display:flex;justify-content:space-between;align-items:center;">
-                <span>2026: ${escapeHtml((ipl.season2026 || 'Marquee Star').slice(0, 38))}</span>
-                <span style="color:var(--accent);font-weight:700;">Career Stats &rsaquo;</span>
-              </div>
-            </div>
-          `;
-        }).join('');
       } catch {
         homeMarqueeLoaded = false;
       }
     })();
-  } else {
-    renderHomeRetentionBoard(selectedHomeRetentionTeam);
   }
 }
 
@@ -624,40 +780,11 @@ $('btnSignOut').onclick = () => {
   } catch {}
 })();
 
-// Auction Format Selector (IPL 2027 Mini Auction vs Full Mega Auction)
-function setCreateAuctionMode(mode) {
-  const isMini = mode === 'mini2027';
-  if ($('createMode')) $('createMode').value = isMini ? 'mini2027' : 'mega';
-  document.querySelectorAll('#modeSelectorRow .mode-option').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.mode === (isMini ? 'mini2027' : 'mega'));
-  });
-  if ($('createPurse')) {
-    $('createPurse').value = isMini ? '130' : '120';
-    $('createPurse').disabled = isMini;
-  }
-  if ($('modeHintText')) {
-    $('modeHintText').textContent = isMini
-      ? 'IPL 2027 Mode pre-loads all 184 real retained players & official purses (₹8.75 Cr – ₹47.45 Cr), and lets you open a Pre-Auction Trade Window after claiming franchises.'
-      : 'Mega Auction Mode unlocks all 344 players with fresh ₹60–₹200 Cr purses so every franchise builds from zero.';
-  }
-  if ($('btnCreateRoom')) {
-    $('btnCreateRoom').textContent = isMini
-      ? 'Create IPL 2027 Mini Auction Room'
-      : 'Create Full Mega Auction Room';
-  }
-}
-
-document.querySelectorAll('#modeSelectorRow .mode-option').forEach(btn => {
-  btn.onclick = () => setCreateAuctionMode(btn.dataset.mode);
-});
-
 // Create Room
 $('btnCreateRoom').onclick = () => {
   const name = $('createName').value.trim() || CURRENT_USER?.name || 'Host';
-  const auctionMode = $('createMode')?.value || 'mini2027';
   const settings = {
-    auctionMode,
-    purseCr: auctionMode === 'mini2027' ? 130 : (Number($('createPurse').value) || 120),
+    purseCr: Number($('createPurse').value) || 120,
     timerSec: Number($('createTimer').value) || 15,
     minSquad: Number($('createMinSquad').value) || 18,
     poolMode: $('createPool').value,
@@ -756,20 +883,6 @@ $('btnStartAuction').onclick = () => {
     if (!res?.ok && res?.error) showToast(res.error, 'err');
   });
 };
-
-$('btnOpenPreTrades')?.addEventListener('click', () => {
-  socket.emit('host:openPreTrades', {}, (res) => {
-    if (!res?.ok && res?.error) return showToast(res.error, 'err');
-    showToast('IPL 2027 Pre-Auction Trade Window is now OPEN!', 'ok');
-  });
-});
-
-$('btnBackToLobbyTrades')?.addEventListener('click', () => {
-  socket.emit('host:backToLobbyFromPreTrades', {}, (res) => {
-    if (!res?.ok && res?.error) return showToast(res.error, 'err');
-    showToast('Returned to Franchise Selection Lobby.', 'info');
-  });
-});
 
 $('btnPreviewDemo')?.addEventListener('click', () => {
   if (!confirm('Launch Post-Auction Preview Mode? This creates sample 18-player squads so you can test the Trade Window, Match Sheet (11 + 4), and AI Rankings, then return to a fresh Lobby.')) return;
@@ -987,21 +1100,15 @@ function renderAll() {
   $('viewArena').classList.toggle('hidden', !inArena);
   $('viewArena').setAttribute('data-mview', activeMobileView);
   $('mobileBottomNav')?.classList.toggle('hidden', !inArena);
-  const inTrades = (state.status === 'TRADE_WINDOW' || state.status === 'PRE_TRADE_WINDOW');
   $('viewAccelNominate').classList.toggle('hidden', state.status !== 'ACCEL_NOMINATE');
-  $('viewTrades').classList.toggle('hidden', !inTrades);
+  $('viewTrades').classList.toggle('hidden', state.status !== 'TRADE_WINDOW');
   $('viewSelectXI').classList.toggle('hidden', state.status !== 'SELECT_XI');
   $('viewRatings').classList.toggle('hidden', state.status !== 'ENDED');
 
   if (state.status === 'LOBBY') {
-    const isMini2027 = state.settings?.auctionMode === 'mini2027';
     $('hostLobbyControls').classList.toggle('hidden', !isHost);
-    $('btnOpenPreTrades')?.classList.toggle('hidden', !(isHost && isMini2027));
-    if ($('lobbyModeBadge')) $('lobbyModeBadge').textContent = isMini2027 ? 'IPL 2027 Mini Auction · Official Retentions' : 'IPL Mega Auction · All 344 Unlocked';
-    if ($('lobbyModeSub')) $('lobbyModeSub').textContent = isMini2027
-      ? 'Claim your franchise with its real Nov 2026 retained squad & remaining purse. Open the Pre-Auction Trade Window to swap players before bidding starts.'
-      : 'Select an IPL franchise crest below. Unclaimed teams can be managed automatically.';
-    if ($('lobbyFormatText')) $('lobbyFormatText').textContent = isMini2027 ? 'IPL 2027 Mini Auction (184 Retained)' : 'Full Mega Auction (344 Unlocked)';
+    if ($('lobbyModeBadge')) $('lobbyModeBadge').textContent = 'Franchise Selection · Mega Auction';
+    if ($('lobbyModeSub')) $('lobbyModeSub').textContent = 'Select an IPL franchise crest below. Unclaimed teams can be managed automatically.';
     $('lobbyPurse').textContent = `₹${state.settings.purseCr} Cr`;
     $('lobbyTimer').textContent = `${state.settings.timerSec}s`;
     $('lobbySquad').textContent = `${state.settings.minSquad}–${state.settings.maxSquad}`;
@@ -1027,7 +1134,7 @@ function renderAll() {
     $('hostAccelCtrls').classList.toggle('hidden', !isHost);
     $('btnUndoAccel')?.classList.toggle('hidden', !state.hasPreAccelSnapshot);
     renderAccelNominate();
-  } else if (state.status === 'TRADE_WINDOW' || state.status === 'PRE_TRADE_WINDOW') {
+  } else if (state.status === 'TRADE_WINDOW') {
     $('hostTradeCtrls').classList.toggle('hidden', !isHost);
     renderTradeWindow();
   } else if (state.status === 'SELECT_XI') {
@@ -1044,9 +1151,8 @@ function renderAll() {
 
 function renderLobby() {
   const myTeamId = state.participants[SESSION_ID]?.teamId || '';
-  const isMini2027 = state.settings?.auctionMode === 'mini2027';
   const teamsArr = Object.values(state.teams);
-  const lobbyKey = (isMini2027 ? 'M|' : 'F|') + myTeamId + '|' + teamsArr.map(t => `${t.id}:${t.ownerSessionId || ''}:${t.ownerName || ''}:${t.ownerPicture || ''}:${t.purseLakhs}:${t.squad.length}`).join('|');
+  const lobbyKey = myTeamId + '|' + teamsArr.map(t => `${t.id}:${t.ownerSessionId || ''}:${t.ownerName || ''}:${t.ownerPicture || ''}:${t.purseLakhs}`).join('|');
   if (lobbyKey === lastLobbyRenderKey) return;
   lastLobbyRenderKey = lobbyKey;
 
@@ -1056,21 +1162,16 @@ function renderLobby() {
     const div = document.createElement('div');
     const isMine = t.id === myTeamId;
     const claimed = Boolean(t.ownerSessionId);
-    const osCnt = t.overseasCount ?? t.squad.filter(p => p.overseas).length;
     div.className = `team-card ${isMine ? 'mine' : claimed ? 'claimed' : ''}`;
     div.style.setProperty('--team-color', t.color);
     div.innerHTML = `
       <div class="team-card-head">
         ${renderFranchiseCrest(t.id, 'lg')}
-        <div style="display:flex;align-items:center;gap:6px;">
-          ${isMini2027 && t.squad.length > 0 ? `<button type="button" class="btn-inspect-mini" onclick="event.stopPropagation();inspectTeamById('${t.id}')">Squad (${t.squad.length})</button>` : ''}
-          <span class="team-badge" style="background:${t.color};color:${t.text}">${t.id}</span>
-        </div>
+        <span class="team-badge" style="background:${t.color};color:${t.text}">${t.id}</span>
       </div>
       <h4>${t.name}</h4>
       <div class="lobby-team-stats">
         <span class="mono"><strong>${fmtLakhs(t.purseLakhs)}</strong> purse</span>
-        ${isMini2027 ? `<span class="tiny muted">${t.squad.length}/25 retained &middot; ${osCnt}/8 OS</span>` : ''}
       </div>
       <div class="team-claim-row ${isMine ? 'is-mine' : claimed ? 'is-claimed' : 'is-open'}">
         ${claimed ? renderAvatarHtml(t.ownerName, t.ownerPicture, 'mgr-avatar-sm') : ''}
@@ -1838,7 +1939,7 @@ function renderRegisterList() {
       <div class="reg-row clickable" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
         <div>
           <strong>${escapeHtml(p.name)}</strong> <span class="muted">(${p.country} • ${p.role} • Set ${p.set})</span>
-          ${p.retainedBy ? `<span class="spot-badge retained">Retained ${p.retainedBy} (${fmtLakhs(p.retentionPrice || p.basePrice)})</span>` : `<span class="spot-badge released">2027 Pool</span>`}
+          ${p.retainedBy ? `<span class="tag">Ex-${p.retainedBy}</span>` : ''}
           <div class="tiny muted">IPL 2026: ${escapeHtml(p.stats.ipl.season2026)} <span class="gold">• Tap for full web stats →</span></div>
         </div>
         <div style="text-align:right">
@@ -2429,11 +2530,7 @@ function renderScoutBrief(p) {
 // PRO-DESIGNER POST-AUCTION TRADE WINDOW UI (v8.0)
 // =========================================================
 $('btnCloseTrades').onclick = () => {
-  const isPre = state?.status === 'PRE_TRADE_WINDOW';
-  const msg = isPre
-    ? 'Close the Pre-Auction Trade Window and launch the live IPL 2027 Mini Auction now?'
-    : 'Close the Post-Auction Trade Window and move all managers to Match Sheet selection?';
-  if (confirm(msg)) {
+  if (confirm('Close the Trade Window and move all managers to Match Sheet selection?')) {
     socket.emit('host:closeTrades');
   }
 };
@@ -2510,18 +2607,11 @@ function renderTradeDealPreview() {
 
 function renderTradeWindow() {
   if (!state) return;
-  const isPre = state.status === 'PRE_TRADE_WINDOW';
-  const isHost = state.hostSessionId === SESSION_ID;
-  if ($('tradeWindowEyebrow')) $('tradeWindowEyebrow').textContent = isPre ? 'IPL 2027 Pre-Auction Desk' : 'Post-Auction Desk';
-  if ($('tradeWindowTitle')) $('tradeWindowTitle').textContent = isPre ? 'Pre-Auction Trade Window' : 'Post-Auction Trade Window';
-  if ($('tradeWindowSub')) $('tradeWindowSub').textContent = isPre
-    ? 'Trade retained players or complete all-cash deals across franchises before the IPL 2027 Mini Auction begins.'
-    : 'Swap players, make all-cash bids from remaining purse, or bundle player + cash before locking Match Sheets.';
-  if ($('tradeRulesNote')) $('tradeRulesNote').textContent = isPre
-    ? 'Pre-Auction mode: 25-player cap, 8-overseas limit, and available purse are validated live (min-18 enforced after auction).'
-    : 'All deals validate the 18-player minimum, 25-player cap, 8-overseas limit, and available purse.';
-  if ($('btnCloseTrades')) $('btnCloseTrades').textContent = isPre ? 'Start IPL 2027 Mini Auction ›' : 'Proceed to Match Sheet ›';
-  $('btnBackToLobbyTrades')?.classList.toggle('hidden', !(isHost && isPre));
+  if ($('tradeWindowEyebrow')) $('tradeWindowEyebrow').textContent = 'Post-Auction Desk';
+  if ($('tradeWindowTitle')) $('tradeWindowTitle').textContent = 'Post-Auction Trade Window';
+  if ($('tradeWindowSub')) $('tradeWindowSub').textContent = 'Swap players, make all-cash bids from remaining purse, or bundle player + cash before locking Match Sheets.';
+  if ($('tradeRulesNote')) $('tradeRulesNote').textContent = 'All deals validate the 18-player minimum, 25-player cap, 8-overseas limit, and available purse.';
+  if ($('btnCloseTrades')) $('btnCloseTrades').textContent = 'Proceed to Match Sheet ›';
 
   const myTeamId = state.participants[SESSION_ID]?.teamId;
   const myTeam = myTeamId ? state.teams[myTeamId] : null;

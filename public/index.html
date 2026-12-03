@@ -8,11 +8,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 3L42 10.5V23.5C42 34.4 34.2 41.8 24 45C13.8 41.8 6 34.4 6 23.5V10.5L24 3Z' fill='%231A73E8'/%3E%3Cpath d='M21 13.5L31.5 24L27.4 28L17 17.6Z' fill='%23F59E0B'/%3E%3Crect x='13' y='33.5' width='14' height='3.2' rx='1.6' fill='%23FDE68A'/%3E%3C/svg%3E" />
-  <title>IPL Auction Studio v10.0 — 2027 Mini &amp; Mega Auction</title>
+  <title>IPL Auction Studio v10.1 — Mega Auction &amp; IPL Records</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=10.0" />
+  <link rel="stylesheet" href="/style.css?v=10.1" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -44,7 +44,7 @@
         <div class="brand-title">
           <div class="brand-wordmark">
             <h1>IPL Auction Studio</h1>
-            <span class="brand-sub-tag">2027 &middot; v10.0</span>
+            <span class="brand-sub-tag">Mega Auction &middot; v10.1</span>
           </div>
         </div>
       </div>
@@ -118,13 +118,13 @@
   <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
   <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
 </svg></div>
-        <div class="dev-hero-pill light"><span class="dev-pill-dot gold-dot"></span><strong>v10.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
+        <div class="dev-hero-pill light"><span class="dev-pill-dot gold-dot"></span><strong>v10.1</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
         <h2 class="hero-display light">IPL Auction Studio.</h2>
-        <p class="hero-sub light">Play the official <strong>IPL 2027 Mini Auction</strong> with all 184 real retentions, official purses &amp; pre-auction trading — or unlock all 344 players for a full Mega Auction.</p>
+        <p class="hero-sub light">Build a championship franchise from <strong>344 unlocked IPL stars</strong>. Live bid clock, official increment slabs, IPL Trophy Leaderboard, post-auction trading, and 3-tier AI standings.</p>
         <div class="auth-highlight-strip">
-          <div><strong class="mono">184</strong><span>Official 2027 Retentions</span></div>
-          <div><strong class="mono">160</strong><span>Released Auction Pool</span></div>
-          <div><strong class="mono">Pre + Post</strong><span>Live Trade Windows</span></div>
+          <div><strong class="mono">344</strong><span>Unlocked IPL Players</span></div>
+          <div><strong class="mono">19 Seasons</strong><span>Official IPL Records</span></div>
+          <div><strong class="mono">3 Boards</strong><span>XII · Squad · Combined</span></div>
         </div>
       </div>
     </section>
@@ -176,14 +176,14 @@
     </section>
   </main>
 
-  <!-- VIEW 1: FULL-BLEED DYNAMIC BROADCAST COMMAND CENTER (POST SIGN-IN) -->
+  <!-- VIEW 1: FULL-BLEED BROADCAST COMMAND CENTER (POST SIGN-IN) -->
   <main id="viewLanding" class="landing-full hidden" data-mhome="play" data-mplay="host">
     <!-- Mobile Android App Home Section Switcher -->
     <div class="mobile-home-tabs-wrap">
       <div class="mobile-home-tabs" id="mobileHomeTabs" role="tablist" aria-label="Home Sections">
         <button type="button" class="mhome-tab active" data-mhome="play">Play</button>
-        <button type="button" class="mhome-tab" data-mhome="scout">2027 Rosters</button>
-        <button type="button" class="mhome-tab" data-mhome="guide">Marquee</button>
+        <button type="button" class="mhome-tab" data-mhome="trophies">Trophies</button>
+        <button type="button" class="mhome-tab" data-mhome="stats">IPL Stats</button>
       </div>
     </div>
 
@@ -193,11 +193,11 @@
         <div class="home-banner-top">
           <div class="home-banner-brand">
             <div class="banner-kicker-row">
-              <span class="live-season-pill"><span class="pulse-dot gold-dot"></span>TATA IPL 2027 MINI AUCTION READY</span>
-              <span class="ver-chip">v10.0 &middot; T-10MPKI &middot; Made in India</span>
+              <span class="live-season-pill"><span class="pulse-dot gold-dot"></span>IPL MEGA AUCTION STUDIO</span>
+              <span class="ver-chip">v10.1 &middot; T-10MPKI &middot; Made in India</span>
             </div>
-            <h2 class="hero-display light">Command the 2027 Auction Room.</h2>
-            <p class="hero-sub light">Choose official <strong>IPL 2027 Mini Auction</strong> mode with all 184 retained players, real remaining purses &amp; Pre-Auction trading — or launch an open 344-player <strong>Mega Auction</strong>.</p>
+            <h2 class="hero-display light">Build Your Championship Franchise.</h2>
+            <p class="hero-sub light">Draft from <strong>344 unlocked IPL players</strong> with live bidding timers, official increment slabs, post-auction trades, Match Sheet tactics, and official IPL records through the 2026 season.</p>
           </div>
 
           <div id="homeManagerCard" class="home-manager-inline">
@@ -218,10 +218,10 @@
 
         <!-- Edge-to-Edge Telemetry Ribbon -->
         <div class="banner-telemetry-bar">
-          <div class="bt-item"><strong class="mono">184</strong><span>Official 2027 Retained</span></div>
-          <div class="bt-item"><strong class="mono">₹297.95 Cr</strong><span>Combined 2027 Purse</span></div>
-          <div class="bt-item"><strong class="mono">Pre &amp; Post</strong><span>Trade Windows</span></div>
-          <div class="bt-item"><strong class="mono">344</strong><span>Full Player Register</span></div>
+          <div class="bt-item"><strong class="mono">344</strong><span>Unlocked Players</span></div>
+          <div class="bt-item"><strong class="mono">₹120 Cr</strong><span>Standard Mega Purse</span></div>
+          <div class="bt-item"><strong class="mono">19 Seasons</strong><span>2008–2026 Trophy Table</span></div>
+          <div class="bt-item"><strong class="mono">11 + 4 + C</strong><span>Match Sheet &amp; Captain</span></div>
           <div class="bt-item"><strong class="mono">3 Boards</strong><span>XII · Squad · Combined</span></div>
         </div>
       </div>
@@ -237,37 +237,25 @@
         </div>
 
         <div class="launch-split">
-          <!-- LEFT: HOST A ROOM -->
+          <!-- LEFT: HOST A MEGA AUCTION ROOM -->
           <div class="launch-pane launch-host-pane">
             <div class="pane-kicker-row">
               <span class="eyebrow-pill">Host an Auction Room</span>
-              <span class="tiny muted">Instant 6-character invite code</span>
+              <span class="tiny muted">All 344 players unlocked &middot; 6-char invite code</span>
             </div>
-
-            <!-- Interactive Mode Selector (IPL 2027 Mini Auction vs Mega Auction) -->
-            <div class="mode-selector-row" id="modeSelectorRow">
-              <button type="button" class="mode-option active" data-mode="mini2027">
-                <div class="mode-opt-top">
-                  <strong>IPL 2027 Mini Auction</strong>
-                  <span class="mode-badge gold">OFFICIAL</span>
-                </div>
-                <span>All 184 real retentions · Official purses · Pre &amp; Post Trade Window</span>
-              </button>
-              <button type="button" class="mode-option" data-mode="mega">
-                <div class="mode-opt-top">
-                  <strong>IPL Mega Auction</strong>
-                  <span class="mode-badge blue">OPEN</span>
-                </div>
-                <span>All 344 players unlocked · Fresh ₹120 Cr squads from scratch</span>
-              </button>
-            </div>
-            <input type="hidden" id="createMode" value="mini2027" />
 
             <div class="form-row">
               <div class="form-group">
                 <label for="createName">Host Display Name</label>
                 <input id="createName" type="text" placeholder="Your name" maxlength="20" />
               </div>
+              <div class="form-group">
+                <label for="createPurse">Franchise Purse (₹ Cr)</label>
+                <input id="createPurse" type="number" value="120" min="60" max="200" />
+              </div>
+            </div>
+
+            <div class="form-row">
               <div class="form-group">
                 <label for="createTimer">Bid Timer</label>
                 <select id="createTimer">
@@ -276,17 +264,10 @@
                   <option value="20">20 seconds</option>
                 </select>
               </div>
-            </div>
-
-            <div class="form-row" id="megaOnlyRow">
-              <div class="form-group">
-                <label for="createPurse">Purse (₹ Cr)</label>
-                <input id="createPurse" type="number" value="130" min="60" max="200" disabled />
-              </div>
               <div class="form-group">
                 <label for="createPool">Player Pool</label>
                 <select id="createPool">
-                  <option value="full333" selected>Full Register (160 Released / 344 Total)</option>
+                  <option value="full333" selected>Full 344-Player Register</option>
                   <option value="top120">Top 120 Players</option>
                   <option value="blitz60">Quick 60-Player Blitz</option>
                 </select>
@@ -309,9 +290,7 @@
               </div>
             </div>
 
-            <p id="modeHintText" class="tiny muted" style="margin-bottom:10px;">IPL 2027 Mode pre-loads each team's real retained roster &amp; remaining purse (₹8.75 Cr – ₹47.45 Cr) and lets you open a Pre-Auction Trade Window after claiming franchises.</p>
-
-            <button id="btnCreateRoom" class="btn btn-primary btn-lg btn-full">Create IPL 2027 Mini Auction Room</button>
+            <button id="btnCreateRoom" class="btn btn-primary btn-lg btn-full">Create Mega Auction Room</button>
           </div>
 
           <!-- RIGHT: JOIN OR RESUME ROOM -->
@@ -333,13 +312,13 @@
 
             <div class="quick-rules-open">
               <div class="qr-head">
-                <strong>2027 Mini Auction Highlights</strong>
+                <strong>Mega Auction Snapshot</strong>
                 <button class="link-btn" onclick="openRulesModal()">Full Rulebook &rsaquo;</button>
               </div>
               <ul>
-                <li><strong>Pre &amp; Post Trades:</strong> Trade retained players right after claiming franchises, and again after the auction.</li>
-                <li><strong>Official Purse Cap:</strong> ₹130 Cr total cap; teams enter with real Nov 2026 remaining budgets.</li>
-                <li><strong>Slabs &amp; Limits:</strong> +5L / +10L / +20L / +25L increments · 18–25 squad · max 8 Overseas.</li>
+                <li><strong>Bid Slabs:</strong> +5L (&lt;1 Cr), +10L (1–2 Cr), +20L (2–5 Cr), +25L (5 Cr+).</li>
+                <li><strong>Squad &amp; Guard:</strong> 18–25 squad, max 8 Overseas (4 in XI), ₹30L reserve guard per open slot.</li>
+                <li><strong>Post-Auction Flow:</strong> Live Trade Desk &rarr; Match Sheet (11 + 4 + C) &rarr; 3-Tier AI Standings.</li>
               </ul>
             </div>
           </div>
@@ -347,63 +326,47 @@
       </div>
     </section>
 
-    <!-- FULL-WIDTH INTERACTIVE IPL 2027 RETENTION EXPLORER (ZERO BORING SPACE!) -->
-    <section class="fluid-band tinted-band home-sec-scout">
+    <!-- FULL-WIDTH OFFICIAL IPL TROPHY LEADERBOARD (2008–2026) -->
+    <section class="fluid-band tinted-band home-sec-trophies">
       <div class="fluid-inner">
         <div class="home-section-head">
           <div>
-            <span class="eyebrow-pill amber">Official Nov 2026 BCCI / IPL List</span>
-            <h3 class="section-title" style="font-size:26px;">IPL 2027 Franchise Retentions &amp; Purses</h3>
+            <span class="eyebrow-pill amber">Official IPL Roll of Honour (2008–2026)</span>
+            <h3 class="section-title" style="font-size:26px;">IPL Overall Trophy Leaderboard</h3>
+          </div>
+          <span class="tiny muted">Updated through IPL 2026 Final &middot; Defending Champions: <strong>RCB (2025, 2026)</strong></span>
+        </div>
+
+        <div id="homeTrophyLeaderboard" class="trophy-board-wrap">
+          <div class="muted tiny">Loading IPL Trophy Leaderboard...</div>
+        </div>
+        <p class="tiny muted" style="margin-top:12px;">Note: Defunct franchise <strong>Deccan Chargers</strong> won 1 IPL title in 2009 (75 matches, 29 wins, 38.66% win rate).</p>
+      </div>
+    </section>
+
+    <!-- FULL-WIDTH OFFICIAL IPL STATS CENTER (WITH PLAYER PORTRAIT IMAGES!) -->
+    <section class="fluid-band home-sec-stats">
+      <div class="fluid-inner">
+        <div class="home-section-head">
+          <div>
+            <span class="eyebrow-pill violet">Official IPL Records &amp; 2026 Leaders</span>
+            <h3 class="section-title" style="font-size:26px;">IPL Stats Center</h3>
           </div>
           <button type="button" class="link-btn" onclick="$('btnRegister').click()">Browse All 344 Players &rsaquo;</button>
         </div>
 
-        <!-- Clickable 10-Franchise Crest Selector Strip -->
-        <div id="homeFranchiseStrip" class="home-franchise-bar"></div>
-
-        <!-- Live Interactive Retained Roster Drawer for the Selected Franchise -->
-        <div id="homeRetentionBoard" class="home-retention-board">
-          <div class="muted tiny">Loading official IPL 2027 retention lists...</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- FULL-WIDTH 2027 RELEASED & MARQUEE SPOTLIGHT -->
-    <section class="fluid-band home-sec-guide">
-      <div class="fluid-inner">
-        <div class="home-section-head">
-          <div>
-            <span class="eyebrow-pill violet">2027 Mini Auction Pool &amp; Icons</span>
-            <h3 class="section-title" style="font-size:26px;">Headline Released Stars &amp; Marquee Icons</h3>
-          </div>
-          <span class="tiny muted">Tap any player for full Batting &amp; Bowling career breakdown</span>
-        </div>
-        <div id="homeMarqueeGrid" class="home-marquee-grid">
-          <div class="muted tiny">Loading player spotlight...</div>
+        <!-- iplt20.com-style Stats Category Tabs -->
+        <div class="ipl-stats-tabs" id="iplStatsTabs" role="tablist">
+          <button type="button" class="ist-tab active" data-istat="allTimeRuns">All-Time Orange Cap</button>
+          <button type="button" class="ist-tab" data-istat="allTimeWkts">All-Time Purple Cap</button>
+          <button type="button" class="ist-tab" data-istat="runs2026">IPL 2026 Orange Cap</button>
+          <button type="button" class="ist-tab" data-istat="wkts2026">IPL 2026 Purple Cap</button>
+          <button type="button" class="ist-tab" data-istat="sixesRecords">Most Sixes &amp; Records</button>
         </div>
 
-        <!-- Open 4-Step Editorial Journey -->
-        <div class="journey-grid" style="margin-top:36px;padding-top:28px;border-top:1px solid var(--hairline);">
-          <div class="journey-card blue">
-            <span class="journey-step mono">01</span>
-            <h4>Claim &amp; Pre-Trade</h4>
-            <p class="tiny muted">Pick your franchise crest with real 2027 retentions and negotiate pre-auction trades immediately.</p>
-          </div>
-          <div class="journey-card emerald">
-            <span class="journey-step mono">02</span>
-            <h4>Live Auction Stage</h4>
-            <p class="tiny muted">60fps real-time bidding, IPL slabs, instant dual career stats, and two-option withdraw.</p>
-          </div>
-          <div class="journey-card amber">
-            <span class="journey-step mono">03</span>
-            <h4>Post-Trade &amp; Match Sheet</h4>
-            <p class="tiny muted">Complete final swaps, lock 11 Starters + 4 Impact subs, bowling phases, and your Captain (C).</p>
-          </div>
-          <div class="journey-card violet">
-            <span class="journey-step mono">04</span>
-            <h4>3-Tier AI Standings</h4>
-            <p class="tiny muted">Championship podiums and scouting reports across Combined (60/40), Playing XII, and Squad Depth.</p>
-          </div>
+        <!-- #1 Leader Spotlight + Full Player Leaderboard with Portraits -->
+        <div id="homeOfficialStatsHub" class="ipl-stats-hub">
+          <div class="muted tiny">Loading official IPL stats &amp; player portraits...</div>
         </div>
       </div>
     </section>
@@ -420,7 +383,6 @@
       <div class="lobby-actions">
         <button class="btn btn-secondary" onclick="openRulesModal()">Rules</button>
         <div id="hostLobbyControls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button id="btnOpenPreTrades" class="btn btn-emerald hidden">Open Pre-Auction Trades</button>
           <button id="btnPreviewDemo" class="btn btn-outline">Preview Post-Auction</button>
           <button id="btnStartAuction" class="btn btn-primary">Start Auction</button>
         </div>
@@ -428,8 +390,8 @@
     </div>
 
     <div class="rules-strip">
-      <div class="rule-pill">Format <strong id="lobbyFormatText">IPL 2027 Mini Auction</strong></div>
-      <div class="rule-pill">Purse Cap <strong id="lobbyPurse">₹130 Cr</strong></div>
+      <div class="rule-pill">Pool <strong>All 344 Players Unlocked</strong></div>
+      <div class="rule-pill">Purse <strong id="lobbyPurse">₹120 Cr</strong></div>
       <div class="rule-pill">Timer <strong id="lobbyTimer">15s</strong></div>
       <div class="rule-pill">Squad <strong id="lobbySquad">18–25</strong> (Max 8 OS)</div>
       <div class="rule-pill">Reserve Guard <strong>₹30L / slot</strong></div>
@@ -727,7 +689,6 @@
         <p class="muted" id="tradeWindowSub">Swap players, make all-cash bids from remaining purse, or bundle player + cash before locking Match Sheets.</p>
       </div>
       <div id="hostTradeCtrls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <button type="button" id="btnBackToLobbyTrades" class="btn btn-secondary btn-sm hidden">&lsaquo; Back to Lobby</button>
         <button type="button" class="btn btn-secondary btn-sm btn-exit-demo hidden">Exit Demo</button>
         <button id="btnCloseTrades" class="btn btn-primary">Proceed to Match Sheet &rsaquo;</button>
       </div>
@@ -951,7 +912,7 @@
   <path d="M27 24.2L34.2 31.4C35 32.2 35 33.4 34.2 34.2C33.4 35 32.2 35 31.4 34.2L24.2 27L27 24.2Z" fill="#FFFFFF"/>
   <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
   <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
-</svg> <span>IPL Auction Studio <strong>v10.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
+</svg> <span>IPL Auction Studio <strong>v10.1</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
@@ -1032,7 +993,7 @@
       <div class="modal-head">
         <div>
           <h3>Terms &amp; Conditions and Fair Play Policy</h3>
-          <p class="muted tiny">IPL Auction Studio v10.0 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
+          <p class="muted tiny">IPL Auction Studio v10.1 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
         </div>
         <button id="closeTermsModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
@@ -1083,10 +1044,10 @@
       <div class="modal-body rules-body">
         <div class="rules-grid">
           <div class="rule-card">
-            <h4>1. IPL 2027 Mini Auction &amp; Mega Auction Modes</h4>
+            <h4>1. Purse, Squad Minimum &amp; Overseas Rules</h4>
             <ul>
-              <li><strong>IPL 2027 Mini Auction:</strong> Pre-loads all 184 official November 2026 retained players and real remaining purses under the ₹130 Cr cap (LSG ₹47.45 Cr to GT ₹8.75 Cr). Only released &amp; unretained players enter the auction pool.</li>
-              <li><strong>Mega Auction Mode:</strong> Unlocks all 344 players with configurable ₹60–₹200 Cr fresh purses (₹120 Cr standard).</li>
+              <li><strong>Auction Purse:</strong> ₹120 Cr mega-auction default (configurable ₹60–₹200 Cr).</li>
+              <li><strong>Full Player Pool:</strong> All 344 IPL &amp; international players unlocked across 8 sets.</li>
               <li><strong>Squad Size &amp; Reserve Guard:</strong> 18–25 players (max 8 Overseas, 4 OS in XI). Automatically reserves ₹30L per open slot up to 18.</li>
             </ul>
           </div>
@@ -1105,10 +1066,10 @@
           </div>
 
           <div class="rule-card">
-            <h4>3. Pre-Auction &amp; Post-Auction Trade Windows</h4>
+            <h4>3. Bidding, Post-Auction Trades &amp; Resume</h4>
             <ul>
-              <li><strong>Pre-Auction Trade Desk (2027 Mini Mode):</strong> Immediately after claiming franchises in the Lobby, managers can trade retained players (swaps, all-cash, or player + cash) before the Mini Auction starts.</li>
-              <li><strong>Post-Auction Trade Desk:</strong> Opens again after the gavel falls so franchises can finalize roster balance before locking Match Sheets.</li>
+              <li><strong>Post-Auction Trade Desk:</strong> Opens after the gavel falls so franchises can swap players or complete all-cash deals before locking Match Sheets.</li>
+              <li><strong>Two-Option Withdraw:</strong> Pass temporarily or withdraw permanently on any player.</li>
               <li><strong>Accelerated &amp; Multi-Day Resume:</strong> Up to 10 unsold nominations per team, plus automatic room pause &amp; 14-day resume.</li>
             </ul>
           </div>
@@ -1180,11 +1141,11 @@
   <div id="registerModal" class="modal hidden">
     <div class="modal-card modal-wide">
       <div class="modal-head">
-        <h3>344-Player Register (2027 Retentions &amp; Pool)</h3>
+        <h3>344-Player Register</h3>
         <button id="closeRegisterModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
       <div class="filter-bar">
-        <input id="regSearch" type="text" placeholder="Search player, country, or IPL 2027 team..." />
+        <input id="regSearch" type="text" placeholder="Search player, country, or team..." />
         <select id="regSet">
           <option value="">All 8 Sets</option>
           <option value="1">Set 1: Marquee</option>
@@ -1242,6 +1203,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=10.0"></script>
+  <script src="/app.js?v=10.1"></script>
 </body>
 </html>
