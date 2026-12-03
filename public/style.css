@@ -2429,3 +2429,375 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px v
   .hero-wave-wrap { height: 42px; }
   .home-stadium-banner { padding-bottom: 50px; }
 }
+
+/* ============================================================================
+   v10.9 COMPACT ZERO-SCROLL BIDDING TABLE (DESKTOP + MOBILE 100dvh LOCK)
+   ============================================================================ */
+body.in-live-arena {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden !important;
+}
+body.in-live-arena .site-footer {
+  display: none !important;
+}
+body.in-live-arena .topbar-inner {
+  min-height: 46px;
+  padding: 4px var(--gutter);
+}
+body.in-live-arena .room-status-bar {
+  padding: 4px var(--gutter);
+}
+
+@media (min-width: 769px) {
+  body.in-live-arena #viewArena:not(.hidden) {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 256px minmax(0, 1fr) 296px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding: 0 var(--gutter) 8px;
+  }
+
+  /* Compact Top & Bottom Broadcast Ticker Strips */
+  body.in-live-arena .top-broadcast-deck {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 6px 0;
+  }
+  body.in-live-arena .lower-broadcast-deck {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    padding: 6px 0 0;
+    margin-top: 0;
+  }
+  body.in-live-arena .ticker-head {
+    margin-bottom: 4px;
+  }
+  body.in-live-arena .buy-chip,
+  body.in-live-arena .upcoming-chip {
+    padding: 5px 10px;
+    min-width: 158px;
+    gap: 1px;
+  }
+  body.in-live-arena .buy-chip-top,
+  body.in-live-arena .upcoming-chip-top {
+    font-size: 11.5px;
+  }
+  body.in-live-arena .buy-chip-sub,
+  body.in-live-arena .upcoming-chip-sub {
+    font-size: 10.5px;
+  }
+
+  /* Left Rail: All 10 Franchises Fit Without Page Scroll */
+  body.in-live-arena .sidebar-left {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 8px 14px 8px 0;
+    border-top: none;
+    border-right: 1px solid var(--hairline);
+  }
+  body.in-live-arena .sidebar-head {
+    margin-bottom: 6px;
+    flex-shrink: 0;
+  }
+  body.in-live-arena .purse-list {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: repeat(10, minmax(0, 1fr));
+    gap: 2px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  body.in-live-arena .purse-item {
+    padding: 4px 8px;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  body.in-live-arena .purse-top {
+    font-size: 11.5px;
+  }
+  body.in-live-arena .purse-code {
+    font-size: 11.5px;
+  }
+  body.in-live-arena .purse-item .tiny {
+    font-size: 10px;
+    margin-top: 1px !important;
+  }
+  body.in-live-arena .mini-bar {
+    margin-top: 3px;
+    height: 2.5px;
+  }
+
+  /* Center Stage: Tight, Zero-Scroll Broadcast Bidding Table */
+  body.in-live-arena .stage-center {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 8px clamp(14px, 2vw, 28px);
+  }
+  body.in-live-arena .host-bar {
+    padding: 4px 0 6px;
+    margin-bottom: 6px;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  body.in-live-arena .player-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-top: 8px;
+  }
+  body.in-live-arena .stage-meta {
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+  }
+  body.in-live-arena .player-hero {
+    gap: 14px;
+    align-items: center;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  body.in-live-arena .avatar-box {
+    width: 78px;
+    height: 78px;
+    border-radius: 14px;
+  }
+  body.in-live-arena .initials {
+    font-size: 24px;
+  }
+  body.in-live-arena .name-row h2 {
+    font-size: 24px;
+    line-height: 1.08;
+  }
+  body.in-live-arena .player-sub {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  body.in-live-arena .player-meta-chips {
+    margin-top: 4px;
+    gap: 5px;
+  }
+  body.in-live-arena .tag-row {
+    margin-top: 4px;
+    gap: 4px;
+  }
+  body.in-live-arena .tag {
+    font-size: 10.5px;
+    padding: 2px 8px;
+  }
+  body.in-live-arena .bio-text {
+    margin-top: 4px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  body.in-live-arena .web-links-wrap {
+    margin-top: 4px;
+  }
+
+  /* Compact Scout Brief */
+  body.in-live-arena .scout-brief-box {
+    margin-top: 8px;
+    padding: 2px 0 2px 10px;
+    flex-shrink: 0;
+  }
+  body.in-live-arena .scout-verdict-text {
+    font-size: 11.5px;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Compact Career Stats Grid */
+  body.in-live-arena .stats-panel {
+    margin-top: 8px;
+    padding-top: 8px;
+    flex-shrink: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  body.in-live-arena .stats-tabs {
+    margin-bottom: 6px;
+    padding: 2px;
+  }
+  body.in-live-arena .tab-btn {
+    padding: 3px 11px;
+    font-size: 11px;
+  }
+  body.in-live-arena .dual-stats-stack {
+    gap: 6px;
+  }
+  body.in-live-arena .stat-group-head {
+    font-size: 10.5px;
+    margin-bottom: 4px;
+  }
+  body.in-live-arena .stats-grid {
+    padding: 5px 0;
+  }
+  body.in-live-arena .stat-box .k {
+    font-size: 9.5px;
+  }
+  body.in-live-arena .stat-box .v {
+    font-size: 13.5px;
+    margin-top: 1px;
+  }
+
+  /* Compact Auctioneer Ticker */
+  body.in-live-arena .auctioneer-ticker {
+    margin-top: 8px;
+    padding: 5px 10px;
+    min-height: 30px;
+    flex-shrink: 0;
+  }
+  body.in-live-arena .auct-line {
+    font-size: 12px;
+  }
+
+  /* Compact Bottom-Anchored Bid Console */
+  body.in-live-arena .bid-panel {
+    margin-top: auto;
+    padding-top: 8px;
+    flex-shrink: 0;
+  }
+  body.in-live-arena .bid-readout {
+    padding: 0 0 4px;
+    gap: 10px;
+  }
+  body.in-live-arena .bid-amount,
+  body.in-live-arena .timer-num {
+    font-size: 26px;
+  }
+  body.in-live-arena .bidder-badge {
+    font-size: 12px;
+    padding: 4px 11px;
+  }
+  body.in-live-arena .timer-track {
+    margin: 6px 0;
+    height: 4px;
+  }
+  body.in-live-arena .bid-tape {
+    margin-bottom: 6px;
+    min-height: 22px;
+  }
+  body.in-live-arena .btn-bid {
+    padding: 11px 18px;
+    font-size: 14.5px;
+  }
+  body.in-live-arena .btn-withdraw {
+    padding: 0 16px;
+    font-size: 12.5px;
+  }
+  body.in-live-arena .bid-footer-row {
+    margin-top: 4px;
+  }
+  body.in-live-arena .bid-footer-row p {
+    font-size: 11px;
+  }
+
+  /* Right Rail: Full-Height Chat Without Overflow */
+  body.in-live-arena .sidebar-right {
+    grid-column: 3;
+    grid-row: 2;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    padding: 8px 0 8px 14px;
+    border-top: none;
+    border-left: 1px solid var(--hairline);
+  }
+  body.in-live-arena .chat-box {
+    flex: 1;
+    min-height: 0;
+    margin: 6px 0;
+  }
+  body.in-live-arena .chat-msg {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  body.in-live-arena .emoji-comm-bar {
+    margin-top: 6px;
+    padding-top: 6px;
+    flex-shrink: 0;
+  }
+  body.in-live-arena .emoji-lbl {
+    display: none;
+  }
+  body.in-live-arena .emoji-send-btn {
+    height: 24px;
+    font-size: 13px;
+  }
+}
+
+/* Compact Laptop Short-Height Fallback (<= 820px height) */
+@media (min-width: 769px) and (max-height: 820px) {
+  body.in-live-arena .bio-text,
+  body.in-live-arena .tag-row {
+    display: none;
+  }
+  body.in-live-arena .avatar-box {
+    width: 64px;
+    height: 64px;
+  }
+  body.in-live-arena .name-row h2 {
+    font-size: 21px;
+  }
+  body.in-live-arena .dual-stats-stack .stat-group:nth-child(2) {
+    display: none;
+  }
+  body.in-live-arena .top-broadcast-deck,
+  body.in-live-arena .lower-broadcast-deck {
+    padding: 4px 0;
+  }
+}
+
+/* Mobile Compact Tightening for Zero Scroll on Short Phones */
+@media (max-width: 768px) {
+  body.in-live-arena .avatar-box {
+    width: 56px;
+    height: 56px;
+  }
+  body.in-live-arena .name-row h2 {
+    font-size: 18px;
+  }
+  body.in-live-arena .mobile-quick-stats {
+    padding: 6px 8px;
+    margin-top: 6px;
+  }
+  body.in-live-arena .scout-brief-box {
+    margin-top: 6px;
+  }
+  body.in-live-arena .auctioneer-ticker {
+    margin-top: 6px;
+    padding: 5px 8px;
+    min-height: 28px;
+  }
+  body.in-live-arena .arena-layout[data-mview="stage"] .bid-panel {
+    padding: 8px 12px;
+  }
+  body.in-live-arena .arena-layout[data-mview="stage"] .btn-bid,
+  body.in-live-arena .btn-withdraw {
+    min-height: 44px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+}
