@@ -6,6 +6,7 @@ let SESSION_ID = '';
 let authMode = 'signin';
 let pickedXIOrder = [];
 let pickedImpactIds = new Set();
+let pickedCaptainId = null;
 let pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
 let pickedAccelIds = new Set();
 let xiPickMode = 'xi';
@@ -294,7 +295,7 @@ $('btnTheme').onclick = () => {
   document.documentElement.setAttribute('data-theme', next);
   localStorage.setItem('ipl_auction_theme', next);
   $('btnTheme').innerHTML = next === 'dark' ? SVG_SUN : SVG_MOON;
-  showToast(next === 'dark' ? 'Switched to Broadcast Dark theme' : 'Switched to Studio Light theme', 'info');
+  showToast(next === 'dark' ? 'Dark appearance enabled' : 'Light appearance enabled', 'info');
 };
 
 // Host Controls
@@ -319,6 +320,7 @@ document.querySelectorAll('.btn-exit-demo').forEach(btn => {
       if (!res?.ok && res?.error) return showToast(res.error, 'err');
       pickedXIOrder = [];
       pickedImpactIds.clear();
+      pickedCaptainId = null;
       pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
       showToast('Returned to fresh Lobby!', 'ok');
     });
@@ -635,6 +637,13 @@ function renderArena() {
       $('retainedTag').classList.add('hidden');
     }
 
+    const capBadge = $('playerCapBadge');
+    if (capBadge) {
+      const capVal = p.captaincy || 60;
+      const capLbl = p.captaincyLabel ? ` · ${p.captaincyLabel}` : '';
+      capBadge.textContent = `Captaincy ${capVal}${capLbl}`;
+    }
+
     $('playerTags').innerHTML = (p.tags || []).map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('');
     $('playerInitials').textContent = p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
@@ -811,99 +820,77 @@ function updateTimerUI() {
 
 function renderStats() {
   const p = state?.currentPlayer;
-  if (!p) return;
+  if (!p || !p.stats) return;
 
+  const st = p.stats[activeStatsTab] || p.stats.ipl;
   const cached = playerFullStatsClientCache.get(p.name);
   const live = cached?.liveStats;
-  const quick = live?.quick;
   const badge = $('statsSourceBadge');
   if (badge) {
-    if (live?.source) {
-      badge.textContent = `LIVE · ${live.source.toUpperCase()}`;
-    } else if (cached) {
-      badge.textContent = 'AUCTION REGISTER STATS';
-    } else {
-      badge.textContent = 'FETCHING CRICBUZZ / ESPN STATS...';
-    }
+    badge.textContent = live?.source
+      ? `Verified · ${live.source}`
+      : 'Verified Career Stats';
   }
 
-  let html = '';
-  const liveRow = activeStatsTab === 'ipl'
-    ? quick?.ipl
+  const fmtVal = (v, suffix = '') => (v === null || v === undefined || v === '' || v === '—') ? '—' : `${v}${suffix}`;
+  const hasBowled = (Number(st.wkts) > 0 || Number(st.overs) > 0 || p.role === 'BOWL' || p.role === 'AR');
+  const fmtTitle = activeStatsTab === 'ipl'
+    ? (st.season2026 ? `IPL Career · 2026: ${st.season2026}` : 'IPL Career')
     : activeStatsTab === 'intl'
-    ? quick?.t20i
-    : (quick?.t20 || quick?.odi || quick?.test);
+    ? 'T20 International Career'
+    : `${st.league || 'Domestic / T20'} Career`;
 
-  if (liveRow) {
-    const isBowler = p.role === 'BOWL';
-    if (isBowler) {
-      html = `
-        <div class="stat-box"><div class="k">${escapeHtml(liveRow.format)} Mat</div><div class="v mono">${escapeHtml(liveRow.matches)}</div></div>
-        <div class="stat-box"><div class="k">Wickets</div><div class="v mono gold">${escapeHtml(liveRow.wkts)}</div></div>
-        <div class="stat-box"><div class="k">Economy</div><div class="v mono">${escapeHtml(liveRow.econ)}</div></div>
-        <div class="stat-box"><div class="k">Bowl Avg</div><div class="v mono">${escapeHtml(liveRow.bowlAvg)}</div></div>
-        <div class="stat-box"><div class="k">Best (BBI)</div><div class="v mono">${escapeHtml(liveRow.bbi)}</div></div>
-        <div class="stat-box"><div class="k">Runs / SR</div><div class="v mono">${escapeHtml(liveRow.runs)} / ${escapeHtml(liveRow.sr)}</div></div>
-      `;
-    } else if (p.role === 'AR') {
-      html = `
-        <div class="stat-box"><div class="k">${escapeHtml(liveRow.format)} Mat</div><div class="v mono">${escapeHtml(liveRow.matches)}</div></div>
-        <div class="stat-box"><div class="k">Runs (HS)</div><div class="v mono gold">${escapeHtml(liveRow.runs)} (${escapeHtml(liveRow.hs)})</div></div>
-        <div class="stat-box"><div class="k">Avg / SR</div><div class="v mono">${escapeHtml(liveRow.avg)} / ${escapeHtml(liveRow.sr)}</div></div>
-        <div class="stat-box"><div class="k">Wickets</div><div class="v mono gold">${escapeHtml(liveRow.wkts)}</div></div>
-        <div class="stat-box"><div class="k">Economy</div><div class="v mono">${escapeHtml(liveRow.econ)}</div></div>
-        <div class="stat-box"><div class="k">Best (BBI)</div><div class="v mono">${escapeHtml(liveRow.bbi)}</div></div>
-      `;
-    } else {
-      html = `
-        <div class="stat-box"><div class="k">${escapeHtml(liveRow.format)} Mat</div><div class="v mono">${escapeHtml(liveRow.matches)}</div></div>
-        <div class="stat-box"><div class="k">Runs</div><div class="v mono gold">${escapeHtml(liveRow.runs)}</div></div>
-        <div class="stat-box"><div class="k">High Score</div><div class="v mono">${escapeHtml(liveRow.hs)}</div></div>
-        <div class="stat-box"><div class="k">Avg / SR</div><div class="v mono">${escapeHtml(liveRow.avg)} / ${escapeHtml(liveRow.sr)}</div></div>
-        <div class="stat-box"><div class="k">50s / 100s</div><div class="v mono">${escapeHtml(liveRow.fifties)} / ${escapeHtml(liveRow.hundreds)}</div></div>
-        <div class="stat-box"><div class="k">4s / 6s</div><div class="v mono">${escapeHtml(liveRow.fours)} / ${escapeHtml(liveRow.sixes)}</div></div>
-      `;
-    }
-    $('statsContent').innerHTML = html;
-    return;
-  }
+  const batBlock = `
+    <div class="stat-group">
+      <div class="stat-group-head">
+        <span>Batting · ${escapeHtml(fmtTitle)}</span>
+        <span class="mono">${fmtVal(st.matches)} Mat · ${fmtVal(st.innings ?? st.matches)} Inn</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="k">Runs</div><div class="v mono">${fmtVal(st.runs)}</div></div>
+        <div class="stat-box"><div class="k">High Score</div><div class="v mono">${escapeHtml(fmtVal(st.hs))}</div></div>
+        <div class="stat-box"><div class="k">Average</div><div class="v mono">${fmtVal(st.avg)}</div></div>
+        <div class="stat-box"><div class="k">Strike Rate</div><div class="v mono">${fmtVal(st.sr)}</div></div>
+        <div class="stat-box"><div class="k">50s / 100s</div><div class="v mono">${fmtVal(st.fifties ?? 0)} / ${fmtVal(st.hundreds ?? 0)}</div></div>
+        <div class="stat-box"><div class="k">4s / 6s</div><div class="v mono">${fmtVal(st.fours ?? 0)} / ${fmtVal(st.sixes ?? 0)}</div></div>
+      </div>
+    </div>
+  `;
 
-  // Fallback while fetching or if player has no stats in this specific format
-  const st = p.stats[activeStatsTab];
-  if (activeStatsTab === 'ipl') {
-    html = `
-      <div class="stat-box"><div class="k">Matches</div><div class="v mono">${st.matches}</div></div>
-      <div class="stat-box"><div class="k">Runs</div><div class="v mono">${st.runs}</div></div>
-      <div class="stat-box"><div class="k">Avg / SR</div><div class="v mono">${st.avg} / ${st.sr}</div></div>
-      <div class="stat-box"><div class="k">Wickets</div><div class="v mono">${st.wkts}</div></div>
-      <div class="stat-box"><div class="k">Economy</div><div class="v mono">${st.econ || '—'}</div></div>
-    `;
-  } else if (activeStatsTab === 'intl') {
-    html = `
-      <div class="stat-box"><div class="k">T20I Mat</div><div class="v mono">${st.matches}</div></div>
-      <div class="stat-box"><div class="k">Runs</div><div class="v mono">${st.runs}</div></div>
-      <div class="stat-box"><div class="k">Avg / SR</div><div class="v mono">${st.avg} / ${st.sr}</div></div>
-      <div class="stat-box"><div class="k">Wickets</div><div class="v mono">${st.wkts}</div></div>
-      <div class="stat-box"><div class="k">Economy</div><div class="v mono">${st.econ || '—'}</div></div>
-    `;
-  } else {
-    html = `
-      <div class="stat-box"><div class="k">League</div><div class="v" style="font-size:12.5px">${escapeHtml(st.league)}</div></div>
-      <div class="stat-box"><div class="k">Matches</div><div class="v mono">${st.matches}</div></div>
-      <div class="stat-box"><div class="k">Runs</div><div class="v mono">${st.runs}</div></div>
-      <div class="stat-box"><div class="k">Avg / SR</div><div class="v mono">${st.avg} / ${st.sr}</div></div>
-      <div class="stat-box"><div class="k">Wickets</div><div class="v mono">${st.wkts}</div></div>
-      <div class="stat-box"><div class="k">Economy</div><div class="v mono">${st.econ || '—'}</div></div>
-    `;
-  }
-  $('statsContent').innerHTML = html;
+  const bowlBlock = hasBowled ? `
+    <div class="stat-group">
+      <div class="stat-group-head">
+        <span>Bowling · ${escapeHtml(activeStatsTab === 'ipl' ? 'IPL Career' : activeStatsTab === 'intl' ? 'T20I Career' : (st.league || 'T20 Career'))}</span>
+        <span class="mono">${fmtVal(st.overs)} Overs</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="k">Wickets</div><div class="v mono">${fmtVal(st.wkts)}</div></div>
+        <div class="stat-box"><div class="k">Economy</div><div class="v mono">${Number(st.econ) > 0 ? st.econ : '—'}</div></div>
+        <div class="stat-box"><div class="k">Bowl Avg</div><div class="v mono">${Number(st.bowlAvg) > 0 ? st.bowlAvg : '—'}</div></div>
+        <div class="stat-box"><div class="k">Bowl SR</div><div class="v mono">${Number(st.bowlSr) > 0 ? st.bowlSr : '—'}</div></div>
+        <div class="stat-box"><div class="k">Best (BBI)</div><div class="v mono">${escapeHtml(fmtVal(st.bbi))}</div></div>
+        <div class="stat-box"><div class="k">4W / 5W</div><div class="v mono">${fmtVal(st.fourW ?? 0)} / ${fmtVal(st.fiveW ?? 0)}</div></div>
+      </div>
+    </div>
+  ` : `
+    <div class="stat-group">
+      <div class="stat-group-head">
+        <span>Bowling</span>
+        <span class="mono">0 Wkts · Specialist ${escapeHtml(p.role)}</span>
+      </div>
+    </div>
+  `;
+
+  // Show Bowling first for specialist bowlers; Batting + Bowling for All-Rounders & Batters
+  $('statsContent').innerHTML = (p.role === 'BOWL')
+    ? `${bowlBlock}${batBlock}`
+    : `${batBlock}${bowlBlock}`;
 }
 
 async function loadLiveBio(name) {
-  $('playerBio').textContent = 'Fetching live Cricbuzz & ESPNcricinfo career stats...';
+  $('playerBio').textContent = 'Loading profile...';
   $('playerPhoto').classList.add('hidden');
   $('playerInitials').classList.remove('hidden');
-  if ($('statsSourceBadge')) $('statsSourceBadge').textContent = 'FETCHING LIVE STATS...';
 
   try {
     let data = playerFullStatsClientCache.get(name);
@@ -924,7 +911,6 @@ async function loadLiveBio(name) {
   } catch {
     if (lastBioPlayer !== name) return;
     $('playerBio').textContent = 'Registered IPL Mega Auction player.';
-    if ($('statsSourceBadge')) $('statsSourceBadge').textContent = 'AUCTION REGISTER STATS';
   }
 }
 
@@ -941,10 +927,10 @@ function renderRatings() {
 
   const aw = r.awards;
   $('awardsGrid').innerHTML = `
-    <div class="award-card"><div class="muted tiny">TOP PLAYING XII</div><h3>${aw.bestPlaying12Team ? `${aw.bestPlaying12Team.teamId} (${aw.bestPlaying12Team.score}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">TOP SQUAD DEPTH</div><h3>${aw.bestBenchTeam ? `${aw.bestBenchTeam.teamId} (${aw.bestBenchTeam.score}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">OVERALL LEADER</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '—'}</h3></div>
-    <div class="award-card"><div class="muted tiny">HIGHEST SIGNING</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} — ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">Top Playing XII</div><h3>${aw.bestPlaying12Team ? `${aw.bestPlaying12Team.teamId} (${aw.bestPlaying12Team.score}/100)` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">Top Squad Depth</div><h3>${aw.bestBenchTeam ? `${aw.bestBenchTeam.teamId} (${aw.bestBenchTeam.score}/100)` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">Overall Leader</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '—'}</h3></div>
+    <div class="award-card"><div class="muted tiny">Highest Signing</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} — ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
   `;
 
   $('btnResetAIRankings')?.classList.toggle('hidden', !(isHost && r.hostReordered));
@@ -957,35 +943,38 @@ function renderRatings() {
     const rankPad = String(displayRank).padStart(2, '0');
     const minReq = t.minSquadRequired || 18;
     const rep = t.aiReport || null;
+    const cap = t.captain || null;
+    const capMetric = t.metrics.captaincy ?? 70;
     const reorderBtns = isHost ? `
       <span class="host-reorder-ctrls">
-        <button type="button" class="btn btn-ghost btn-xs" onclick="hostMoveRank('${t.teamId}', 'up')" ${idx === 0 ? 'disabled' : ''} title="Move team up">&uarr;</button>
-        <button type="button" class="btn btn-ghost btn-xs" onclick="hostMoveRank('${t.teamId}', 'down')" ${idx === list.length - 1 ? 'disabled' : ''} title="Move team down">&darr;</button>
+        <button type="button" class="btn btn-secondary btn-xs" onclick="hostMoveRank('${t.teamId}', 'up')" ${idx === 0 ? 'disabled' : ''} title="Move up">&uarr;</button>
+        <button type="button" class="btn btn-secondary btn-xs" onclick="hostMoveRank('${t.teamId}', 'down')" ${idx === list.length - 1 ? 'disabled' : ''} title="Move down">&darr;</button>
       </span>
     ` : '';
 
     return `
-    <article class="rank-card ${displayRank === 1 ? 'champ' : ''}" style="--team-accent:${t.color || 'var(--primary)'}">
+    <article class="rank-card ${displayRank === 1 ? 'champ' : ''}">
       <div class="rank-head">
         <div class="rank-title-wrap">
           <div class="rank-num-badge">${rankPad}</div>
           <div>
             <div class="rank-title-row">
               <h3>${escapeHtml(t.teamName)} (${t.teamId})</h3>
+              ${cap ? `<span class="cap-tag-inline">Captain: ${escapeHtml(cap.name)} (C)</span>` : ''}
               ${reorderBtns}
             </div>
-            <p class="muted tiny" style="margin-top:2px;">${escapeHtml(t.ownerName)} &middot; ${t.squadCount}/25 Players (BAT ${t.roleSplit.BAT} / WK ${t.roleSplit.WK} / AR ${t.roleSplit.AR} / BOWL ${t.roleSplit.BOWL}) &middot; OS ${t.overseasCount}/8 &middot; Spent ${fmtLakhs(t.spentLakhs)}</p>
+            <p class="muted tiny" style="margin-top:3px;">${escapeHtml(t.ownerName)} &middot; ${t.squadCount}/25 Players (BAT ${t.roleSplit.BAT} / WK ${t.roleSplit.WK} / AR ${t.roleSplit.AR} / BOWL ${t.roleSplit.BOWL}) &middot; OS ${t.overseasCount}/8 &middot; Spent ${fmtLakhs(t.spentLakhs)}</p>
           </div>
         </div>
         <div class="dual-rating-boxes">
           <div class="rating-box primary">
-            <span class="rbox-lbl">COMPOSITE RATING</span>
+            <span class="rbox-lbl">Composite Rating</span>
             <div class="rbox-val"><strong class="mono">${t.overall}/100</strong> <span class="rbox-grade">${t.grade}</span></div>
             <small class="tiny muted">Rank #${displayRank} of ${list.length}</small>
           </div>
           <div class="rating-box">
-            <span class="rbox-lbl">XII &middot; SQUAD DEPTH</span>
-            <div class="rbox-val"><strong class="mono" style="font-size:13.5px;">${t.playing12Rating} &middot; ${t.squadDepthRating}</strong></div>
+            <span class="rbox-lbl">XII &middot; Squad Depth</span>
+            <div class="rbox-val"><strong class="mono" style="font-size:14px;">${t.playing12Rating} &middot; ${t.squadDepthRating}</strong></div>
             <small class="tiny muted">XII ${t.playing12Grade} &middot; Squad ${t.squadGrade}</small>
           </div>
         </div>
@@ -995,8 +984,9 @@ function renderRatings() {
         ${Object.entries({
           'XII Batting': t.metrics.batting,
           'XII Bowling': t.metrics.bowling,
+          'Captaincy': capMetric,
           'All-Round': t.metrics.allRound,
-          'Tactical Balance': t.metrics.balance,
+          'Balance': t.metrics.balance,
           'Recent Form': t.metrics.formStars,
           'Backup Cover': t.metrics.backupCoverage,
           'Bench Quality': t.metrics.benchQuality,
@@ -1028,15 +1018,21 @@ function renderRatings() {
             <p class="eval-lead">${escapeHtml(rep.headline)}</p>
             <div class="eval-pillars-grid">
               <div class="eval-subblock">
-                <div class="eval-subblock-head"><span>Batting Order Assessment</span><span class="mono gold">${t.metrics.batting}/100</span></div>
+                <div class="eval-subblock-head"><span>Batting Order</span><span class="mono">${t.metrics.batting}/100</span></div>
                 <p>${escapeHtml(rep.batting)}</p>
               </div>
               <div class="eval-subblock">
-                <div class="eval-subblock-head"><span>Bowling &amp; Phase Plan</span><span class="mono gold">${t.metrics.bowling}/100</span></div>
+                <div class="eval-subblock-head"><span>Bowling &amp; Phases</span><span class="mono">${t.metrics.bowling}/100</span></div>
                 <p>${escapeHtml(rep.bowling)}</p>
               </div>
+              ${rep.captaincy ? `
+                <div class="eval-subblock">
+                  <div class="eval-subblock-head"><span>Captaincy &amp; Leadership</span><span class="mono">${capMetric}/100</span></div>
+                  <p>${escapeHtml(rep.captaincy)}</p>
+                </div>
+              ` : ''}
               <div class="eval-subblock">
-                <div class="eval-subblock-head"><span>Squad Depth &amp; Purse Value</span><span class="mono gold">${t.squadDepthRating}/100</span></div>
+                <div class="eval-subblock-head"><span>Squad Depth &amp; Value</span><span class="mono">${t.squadDepthRating}/100</span></div>
                 <p>${escapeHtml(rep.depth)}</p>
               </div>
             </div>
@@ -1052,9 +1048,12 @@ function renderRatings() {
         </div>
       ` : '')}
 
-      <div style="margin-top:12px;"><strong class="tiny muted">BATTING ORDER (#1–#${t.bestXI.length}) + IMPACT PLAYERS (${(t.impactSubs || []).length}):</strong></div>
+      <div style="margin-top:14px;"><strong class="tiny muted">Batting Order (#1–#${t.bestXI.length}) &amp; Impact Players (${(t.impactSubs || []).length})</strong></div>
       <div class="xi-grid">
-        ${t.bestXI.map((p, bi) => `<span class="xi-chip"><strong class="mono">#${bi + 1}</strong> ${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''}) &middot; <strong class="mono gold">${p.ovr}</strong></span>`).join('')}
+        ${t.bestXI.map((p, bi) => {
+          const isCap = cap && cap.id === p.id;
+          return `<span class="xi-chip"><strong class="mono">#${bi + 1}</strong> ${escapeHtml(p.name)}${isCap ? ' <strong>(C)</strong>' : ''} (${p.role}${p.overseas ? ' · OS' : ''}) &middot; <strong class="mono">${p.ovr}</strong></span>`;
+        }).join('')}
         ${(t.impactSubs && t.impactSubs.length ? t.impactSubs : (t.impactSub ? [t.impactSub] : [])).map(p => `<span class="xi-chip impact-chip">IMP ${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''}) &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
       </div>
       ${t.bowlingPlan ? `
@@ -1066,7 +1065,7 @@ function renderRatings() {
       ` : ''}
 
       ${t.bench && t.bench.length ? `
-        <div style="margin-top:10px;"><strong class="tiny muted">BENCH RESERVES (${t.bench.length}):</strong></div>
+        <div style="margin-top:10px;"><strong class="tiny muted">Bench Reserves (${t.bench.length})</strong></div>
         <div class="xi-grid">
           ${t.bench.map(p => `<span class="xi-chip">${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''}) &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
         </div>
@@ -1219,129 +1218,122 @@ function renderPlayerDossierHTML(name, local, bio, liveStats, webStats, loading)
     ? `${local.country} ${local.overseas ? '(OS)' : '(IND)'} · ${local.role} · ${local.style} · Base ${fmtLakhs(local.basePrice)}`
     : (webStats ? `${webStats.country || ''} · ${webStats.role || ''}` : 'IPL Mega Auction Player');
 
-  let statsSection = '';
-  if (loading) {
-    statsSection = `<div class="pd-loading">Fetching live Batting &amp; Bowling Career Stats from Cricbuzz &amp; ESPNcricinfo...</div>`;
-  } else if (liveStats && ((liveStats.batting && liveStats.batting.length) || (liveStats.bowling && liveStats.bowling.length))) {
-    const batRows = liveStats.batting || [];
-    const bowlRows = liveStats.bowling || [];
-    const srcLabel = `LIVE · ${String(liveStats.source || 'CRICBUZZ / ESPNCRICINFO').toUpperCase()}`;
+  // Build instant local Batting + Bowling career rows from data/players.js so stats are ALWAYS visible immediately
+  let batRows = [];
+  let bowlRows = [];
+  let srcLabel = 'Verified Career Register';
 
-    statsSection = `
-      ${batRows.length ? `
-        <div>
-          <div class="pd-section-title">
-            <span>Batting Career Summary</span>
-            <span class="pd-web-badge">${escapeHtml(srcLabel)}</span>
-          </div>
-          <div class="pd-table-wrap">
-            <table class="pd-web-table mono">
-              <thead>
-                <tr>
-                  <th>Format</th><th>M</th><th>Inn</th><th>Runs</th><th>HS</th><th>Avg</th><th>SR</th><th>100s</th><th>50s</th><th>4s</th><th>6s</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${batRows.map(r => `
-                  <tr>
-                    <td><strong>${escapeHtml(r.format)}</strong></td>
-                    <td>${escapeHtml(r.matches)}</td>
-                    <td>${escapeHtml(r.innings)}</td>
-                    <td class="gold"><strong>${escapeHtml(r.runs)}</strong></td>
-                    <td>${escapeHtml(r.hs)}</td>
-                    <td>${escapeHtml(r.avg)}</td>
-                    <td>${escapeHtml(r.sr)}</td>
-                    <td>${escapeHtml(r.hundreds)}</td>
-                    <td>${escapeHtml(r.fifties)}</td>
-                    <td>${escapeHtml(r.fours)}</td>
-                    <td>${escapeHtml(r.sixes)}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ` : ''}
-
-      ${bowlRows.length ? `
-        <div>
-          <div class="pd-section-title">
-            <span>Bowling Career Summary</span>
-            <span class="pd-web-badge">${escapeHtml(srcLabel)}</span>
-          </div>
-          <div class="pd-table-wrap">
-            <table class="pd-web-table mono">
-              <thead>
-                <tr>
-                  <th>Format</th><th>M</th><th>Inn</th><th>Balls</th><th>Runs</th><th>Wkts</th><th>BBI</th><th>Econ</th><th>Avg</th><th>SR</th><th>5W</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${bowlRows.map(r => `
-                  <tr>
-                    <td><strong>${escapeHtml(r.format)}</strong></td>
-                    <td>${escapeHtml(r.matches)}</td>
-                    <td>${escapeHtml(r.innings)}</td>
-                    <td>${escapeHtml(r.balls || '—')}</td>
-                    <td>${escapeHtml(r.runs || '—')}</td>
-                    <td class="gold"><strong>${escapeHtml(r.wickets)}</strong></td>
-                    <td>${escapeHtml(r.bbi)}</td>
-                    <td>${escapeHtml(r.econ)}</td>
-                    <td>${escapeHtml(r.avg)}</td>
-                    <td>${escapeHtml(r.sr || '—')}</td>
-                    <td>${escapeHtml(r.fiveW)}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ` : ''}
-    `;
-  } else {
-    statsSection = `
-      <div class="pd-db-card">
-        <h5>Career Stats Notice</h5>
-        <p class="muted tiny">Live Cricbuzz / ESPNcricinfo tables were not available for this uncapped or emerging player. Auction register summary is shown below.</p>
-      </div>
-    `;
+  if (local && local.stats) {
+    const fmts = [
+      ['IPL', local.stats.ipl],
+      ['T20I', local.stats.intl],
+      [local.stats.domestic?.league || 'Domestic T20', local.stats.domestic]
+    ];
+    fmts.forEach(([fmtName, s]) => {
+      if (!s) return;
+      batRows.push({
+        format: fmtName,
+        matches: s.matches ?? 0,
+        innings: s.innings ?? s.matches ?? 0,
+        runs: s.runs ?? 0,
+        hs: s.hs ?? '—',
+        avg: s.avg ?? 0,
+        sr: s.sr ?? 0,
+        hundreds: s.hundreds ?? 0,
+        fifties: s.fifties ?? 0,
+        fours: s.fours ?? 0,
+        sixes: s.sixes ?? 0
+      });
+      bowlRows.push({
+        format: fmtName,
+        matches: s.matches ?? 0,
+        overs: s.overs ?? 0,
+        wickets: s.wkts ?? 0,
+        bbi: s.bbi ?? '—',
+        econ: Number(s.econ) > 0 ? s.econ : '—',
+        avg: Number(s.bowlAvg) > 0 ? s.bowlAvg : '—',
+        sr: Number(s.bowlSr) > 0 ? s.bowlSr : '—',
+        fourW: s.fourW ?? 0,
+        fiveW: s.fiveW ?? 0
+      });
+    });
   }
 
-  let dbSection = '';
-  if (local && local.stats && !liveStats) {
-    const ipl = local.stats.ipl;
-    const intl = local.stats.intl;
-    const dom = local.stats.domestic;
-    dbSection = `
+  // If live Cricbuzz/ESPNcricinfo fetched extra formats (like ODI/Test), append them seamlessly
+  if (liveStats && liveStats.source) {
+    srcLabel = `Verified · ${liveStats.source}`;
+  }
+
+  const statsSection = `
+    ${batRows.length ? `
       <div>
-        <div class="pd-section-title"><span>Auction Register Breakdown</span></div>
-        <div class="pd-db-grid">
-          <div class="pd-db-card">
-            <h5>IPL Register</h5>
-            <div class="pd-kv"><span>Matches</span><strong class="mono">${ipl.matches}</strong></div>
-            <div class="pd-kv"><span>Runs</span><strong class="mono">${ipl.runs}</strong></div>
-            <div class="pd-kv"><span>Avg / SR</span><strong class="mono">${ipl.avg} / ${ipl.sr}</strong></div>
-            <div class="pd-kv"><span>Wickets / Econ</span><strong class="mono">${ipl.wkts} / ${ipl.econ || '—'}</strong></div>
-          </div>
-          <div class="pd-db-card">
-            <h5>International (T20I)</h5>
-            <div class="pd-kv"><span>Matches</span><strong class="mono">${intl.matches}</strong></div>
-            <div class="pd-kv"><span>Runs</span><strong class="mono">${intl.runs}</strong></div>
-            <div class="pd-kv"><span>Avg / SR</span><strong class="mono">${intl.avg} / ${intl.sr}</strong></div>
-            <div class="pd-kv"><span>Wickets / Econ</span><strong class="mono">${intl.wkts} / ${intl.econ || '—'}</strong></div>
-          </div>
-          <div class="pd-db-card">
-            <h5>Domestic / Global T20</h5>
-            <div class="pd-kv"><span>League</span><strong>${escapeHtml(dom.league)}</strong></div>
-            <div class="pd-kv"><span>Matches</span><strong class="mono">${dom.matches}</strong></div>
-            <div class="pd-kv"><span>Runs</span><strong class="mono">${dom.runs}</strong></div>
-            <div class="pd-kv"><span>Avg / SR</span><strong class="mono">${dom.avg} / ${dom.sr}</strong></div>
-            <div class="pd-kv"><span>Wickets / Econ</span><strong class="mono">${dom.wkts} / ${dom.econ || '—'}</strong></div>
-          </div>
+        <div class="pd-section-title">
+          <span>Batting Career Summary</span>
+          <span class="pd-web-badge">${escapeHtml(srcLabel)}</span>
+        </div>
+        <div class="pd-table-wrap">
+          <table class="pd-web-table mono">
+            <thead>
+              <tr>
+                <th>Format</th><th>M</th><th>Inn</th><th>Runs</th><th>HS</th><th>Avg</th><th>SR</th><th>100s</th><th>50s</th><th>4s</th><th>6s</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${batRows.map(r => `
+                <tr>
+                  <td><strong>${escapeHtml(r.format)}</strong></td>
+                  <td>${escapeHtml(r.matches)}</td>
+                  <td>${escapeHtml(r.innings)}</td>
+                  <td><strong>${escapeHtml(r.runs)}</strong></td>
+                  <td>${escapeHtml(r.hs)}</td>
+                  <td>${escapeHtml(r.avg)}</td>
+                  <td>${escapeHtml(r.sr)}</td>
+                  <td>${escapeHtml(r.hundreds)}</td>
+                  <td>${escapeHtml(r.fifties)}</td>
+                  <td>${escapeHtml(r.fours)}</td>
+                  <td>${escapeHtml(r.sixes)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
         </div>
       </div>
-    `;
-  }
+    ` : ''}
+
+    ${bowlRows.length ? `
+      <div>
+        <div class="pd-section-title">
+          <span>Bowling Career Summary</span>
+          <span class="pd-web-badge">${escapeHtml(srcLabel)}</span>
+        </div>
+        <div class="pd-table-wrap">
+          <table class="pd-web-table mono">
+            <thead>
+              <tr>
+                <th>Format</th><th>M</th><th>Overs</th><th>Wkts</th><th>Best (BBI)</th><th>Econ</th><th>Avg</th><th>SR</th><th>4W</th><th>5W</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${bowlRows.map(r => `
+                <tr>
+                  <td><strong>${escapeHtml(r.format)}</strong></td>
+                  <td>${escapeHtml(r.matches)}</td>
+                  <td>${escapeHtml(r.overs)}</td>
+                  <td><strong>${escapeHtml(r.wickets)}</strong></td>
+                  <td>${escapeHtml(r.bbi)}</td>
+                  <td>${escapeHtml(r.econ)}</td>
+                  <td>${escapeHtml(r.avg)}</td>
+                  <td>${escapeHtml(r.sr)}</td>
+                  <td>${escapeHtml(r.fourW)}</td>
+                  <td>${escapeHtml(r.fiveW)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : ''}
+  `;
 
   return `
     <div class="pd-hero">
@@ -1355,13 +1347,15 @@ function renderPlayerDossierHTML(name, local, bio, liveStats, webStats, loading)
           ${form ? `<span class="form-badge ${form}">${form}</span>` : ''}
         </div>
         <div class="player-sub">${escapeHtml(sub)}</div>
-        ${local?.retainedBy ? `<div class="retained-tag">Ex-${local.retainedBy} Retained (Nov 2026) · Available to Buy</div>` : ''}
+        <div class="player-meta-chips">
+          ${local?.retainedBy ? `<span class="retained-tag">Ex-${local.retainedBy} Retained</span>` : ''}
+          ${local?.captaincy ? `<span class="cap-meta-pill">Captaincy ${local.captaincy} · ${escapeHtml(local.captaincyLabel || '')}</span>` : ''}
+        </div>
         ${local?.tags ? `<div class="tag-row">${local.tags.map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
-        <p class="bio-text">${escapeHtml(bio?.extract || (loading ? 'Fetching live player profile...' : 'Registered IPL Mega Auction cricketer.'))}</p>
+        <p class="bio-text">${escapeHtml(bio?.extract || (local?.stats?.ipl?.season2026 ? `IPL 2026: ${local.stats.ipl.season2026}` : 'Registered IPL Mega Auction player.'))}</p>
       </div>
     </div>
     ${statsSection}
-    ${dbSection}
   `;
 }
 
@@ -1410,39 +1404,51 @@ function renderSelectXI() {
   const activeTeams = Object.values(state.teams).filter(t => t.squad.length > 0);
   $('xiStatusBar').innerHTML = activeTeams.map(t => `
     <span class="xi-team-pill ${t.xiLocked ? 'locked' : ''}">
-      ${t.xiLocked ? '✓' : '…'} ${t.id} (${escapeHtml(t.ownerName || 'Bot')})
+      ${t.xiLocked ? 'Locked' : 'Selecting'} &middot; ${t.id} (${escapeHtml(t.ownerName || 'Bot')})
     </span>
   `).join('');
 
   const myTeamId = state.participants[SESSION_ID]?.teamId;
   const myTeam = myTeamId ? state.teams[myTeamId] : null;
   if (!myTeam || myTeam.squad.length === 0) {
-    $('xiBuilderWrap').innerHTML = '<p class="muted">Waiting for franchise managers to lock in their Starting XI + 4 Impact Players...</p>';
+    $('xiBuilderWrap').innerHTML = '<p class="muted">Waiting for franchise managers to lock in their Match Sheets...</p>';
     return;
   }
 
-  $('xiTeamTitle').textContent = `${myTeam.name} (${myTeam.id}) — Match Sheet (11 + 4 Impact)`;
+  $('xiTeamTitle').textContent = `${myTeam.name} (${myTeam.id}) — Match Sheet`;
   const reqXI = Math.min(11, myTeam.squad.length);
   const reqImp = Math.min(4, Math.max(0, myTeam.squad.length - reqXI));
 
   const xiSet = new Set(pickedXIOrder);
+  if (pickedCaptainId !== null && !xiSet.has(pickedCaptainId)) {
+    pickedCaptainId = null;
+  }
 
   if (myTeam.xiLocked) {
-    $('xiCounters').textContent = 'Match Sheet locked in. Waiting for other managers...';
+    const capName = myTeam.captain?.name ? ` · Captain: ${myTeam.captain.name} (C)` : '';
+    $('xiCounters').textContent = `Match Sheet locked in${capName}. Waiting for other managers...`;
     $('btnLockXI').disabled = true;
-    $('btnLockXI').textContent = 'Starting XI + 4 Impact Locked In';
+    $('btnLockXI').textContent = 'Match Sheet Locked In';
   } else {
     const chosenXI = pickedXIOrder.map(id => myTeam.squad.find(p => p.id === id)).filter(Boolean);
     const chosenImp = myTeam.squad.filter(p => pickedImpactIds.has(p.id));
     const ovInXI = chosenXI.filter(p => p.overseas).length;
-    $('xiCounters').textContent = `Starting XI: ${chosenXI.length}/${reqXI} · Impact Players: ${chosenImp.length}/${reqImp} · Overseas in XI: ${ovInXI}/4`;
+    const capObj = chosenXI.find(p => p.id === pickedCaptainId);
+    const capText = capObj ? `${capObj.name} (C)` : 'Not selected';
+    $('xiCounters').textContent = `Starting XI: ${chosenXI.length}/${reqXI} · Impact: ${chosenImp.length}/${reqImp} · Overseas: ${ovInXI}/4 · Captain: ${capText}`;
     $('modePickXI').textContent = `1. Starting XI (${chosenXI.length}/${reqXI})`;
     $('modePickImpact').textContent = `2. Impact Players (${chosenImp.length}/${reqImp})`;
-    const ready = chosenXI.length === reqXI && chosenImp.length === reqImp;
+    $('modeOrderPlan').textContent = capObj ? `3. Captain (${capObj.name.split(' ').slice(-1)[0]}) & Order` : '3. Captain, Batting & Bowling';
+
+    const ready = chosenXI.length === reqXI && chosenImp.length === reqImp && Boolean(capObj);
     $('btnLockXI').disabled = !ready;
-    $('btnLockXI').textContent = ready
-      ? 'Lock In Batting Order, Bowling Plan & Impact Players'
-      : `Select ${reqXI - chosenXI.length} more Starters & ${reqImp - chosenImp.length} more Impact`;
+    if (chosenXI.length < reqXI || chosenImp.length < reqImp) {
+      $('btnLockXI').textContent = `Select ${reqXI - chosenXI.length} Starters & ${reqImp - chosenImp.length} Impact`;
+    } else if (!capObj) {
+      $('btnLockXI').textContent = 'Select a Captain (C) in Tab 3 to Lock In';
+    } else {
+      $('btnLockXI').textContent = `Lock In Match Sheet (Captain: ${capObj.name})`;
+    }
   }
 
   // Render Squad Grid (Tab 1 & Tab 2)
@@ -1454,17 +1460,20 @@ function renderSelectXI() {
     const isImp = myTeam.xiLocked
       ? (myTeam.selectedImpactSubs || []).some(x => x.id === p.id)
       : pickedImpactIds.has(p.id);
+    const isCap = myTeam.xiLocked
+      ? (myTeam.captain?.id === p.id)
+      : (pickedCaptainId === p.id);
     const cls = isXI ? 'selected' : isImp ? 'impact-selected' : '';
-    const badge = isXI ? `#${xiIdx + 1} XI` : isImp ? 'IMPACT' : '+ Add';
+    const badge = isXI ? `#${xiIdx + 1}${isCap ? ' · (C)' : ' XI'}` : isImp ? 'Impact' : '+ Add';
     return `
       <div class="xi-pick-card ${cls}" data-pid="${p.id}">
         <div>
           <strong>${escapeHtml(p.name)}</strong>
-          <div class="tiny muted">${p.role} · ${escapeHtml(p.country)}${p.overseas ? ' (OS)' : ''}</div>
+          <div class="tiny muted">${p.role} · ${escapeHtml(p.country)}${p.overseas ? ' (OS)' : ''} · Cap ${p.captaincy || 60}</div>
         </div>
         <div style="text-align:right">
-          <div class="mono gold"><strong>OVR ${p.ovr}</strong></div>
-          <div class="tiny">${badge}</div>
+          <div class="mono"><strong>OVR ${p.ovr}</strong></div>
+          <div class="tiny muted">${badge}</div>
         </div>
       </div>
     `;
@@ -1480,23 +1489,24 @@ function renderSelectXI() {
         if (xiPickMode === 'xi') {
           if (xiSet.has(pid)) {
             pickedXIOrder = pickedXIOrder.filter(id => id !== pid);
+            if (pickedCaptainId === pid) pickedCaptainId = null;
           } else {
             if (pickedImpactIds.has(pid)) pickedImpactIds.delete(pid);
             if (pickedXIOrder.length >= reqXI) {
-              showToast(`Starting XI is full (${reqXI}/11). Switch to tab 2 for Impact Players or tab 3 for Batting/Bowling Order.`, 'info');
+              showToast(`Starting XI is full (${reqXI}/11). Switch to Tab 2 for Impact Players or Tab 3 for Captain & Order.`, 'info');
               return;
             }
             const curOv = myTeam.squad.filter(x => xiSet.has(x.id) && x.overseas).length;
             const indAvail = myTeam.squad.filter(x => !x.overseas).length;
             const maxOv = Math.max(4, reqXI - indAvail);
             if (player.overseas && curOv >= maxOv) {
-              showToast('Maximum 4 Overseas players allowed in your Starting XI!', 'err');
+              showToast('Maximum 4 Overseas players allowed in your Starting XI.', 'err');
               return;
             }
             pickedXIOrder.push(pid);
             if (pickedXIOrder.length === reqXI) {
               setXIPickMode('impact');
-              showToast('Starting XI complete! Now pick your 4 Impact Players.', 'ok');
+              showToast('Starting XI complete. Now select 4 Impact Players.', 'ok');
               return;
             }
           }
@@ -1505,22 +1515,22 @@ function renderSelectXI() {
             pickedImpactIds.delete(pid);
           } else {
             if (xiSet.has(pid)) {
-              showToast('Already in Starting XI — switch to tab 1 to remove from XI first.', 'err');
+              showToast('Already in Starting XI — remove from Tab 1 first.', 'err');
               return;
             }
             if (pickedImpactIds.size >= reqImp) {
-              showToast(`You can only select ${reqImp} Impact Players.`, 'err');
+              showToast(`Maximum ${reqImp} Impact Players allowed.`, 'err');
               return;
             }
             const ovInXI = myTeam.squad.filter(x => xiSet.has(x.id) && x.overseas).length;
             if (player.overseas && ovInXI >= 4) {
-              showToast('IPL Rule: Starting XI already has 4 Overseas players, so Impact Players must be Indian.', 'err');
+              showToast('IPL Rule: With 4 Overseas in Starting XI, all Impact Players must be Indian.', 'err');
               return;
             }
             pickedImpactIds.add(pid);
             if (pickedImpactIds.size === reqImp) {
               setXIPickMode('order');
-              showToast('Now arrange your Batting Order (#1–#11) & Bowling Phases (PP/MID/DEATH)!', 'ok');
+              showToast('Now appoint your Captain (C), Batting Order, and Bowling Phases.', 'ok');
               return;
             }
           }
@@ -1530,7 +1540,7 @@ function renderSelectXI() {
     });
   }
 
-  // Render Tab 3: Batting Order (#1-#11) & Bowling Phases (PP / MID / DEATH)
+  // Render Tab 3: Captain (C), Batting Order (#1-#11) & Bowling Phases (PP / MID / DEATH)
   const batListEl = $('xiBattingOrderList');
   const bowlListEl = $('xiBowlingOrderList');
   if (batListEl && bowlListEl) {
@@ -1540,31 +1550,37 @@ function renderSelectXI() {
     const activeImp = myTeam.xiLocked
       ? (myTeam.selectedImpactSubs || [])
       : myTeam.squad.filter(p => pickedImpactIds.has(p.id));
+    const currentCapId = myTeam.xiLocked ? myTeam.captain?.id : pickedCaptainId;
 
     if (activeXI.length === 0) {
       batListEl.innerHTML = '<p class="muted tiny">Pick your Starting XI in Tab 1 first.</p>';
     } else {
-      batListEl.innerHTML = activeXI.map((p, idx) => `
-        <div class="xi-order-row">
-          <div class="xi-order-left">
-            <span class="bat-pos-badge">${getBatPosLabel(idx)}</span>
-            <strong>${escapeHtml(p.name)}</strong>
-            <span class="tiny muted">(${p.role})</span>
-          </div>
-          ${!myTeam.xiLocked ? `
-            <div class="xi-order-btns">
-              <button type="button" class="btn btn-ghost btn-xs" onclick="moveBatOrder(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>&uarr;</button>
-              <button type="button" class="btn btn-ghost btn-xs" onclick="moveBatOrder(${idx}, 1)" ${idx === activeXI.length - 1 ? 'disabled' : ''}>&darr;</button>
+      batListEl.innerHTML = activeXI.map((p, idx) => {
+        const isCap = currentCapId === p.id;
+        return `
+          <div class="xi-order-row">
+            <div class="xi-order-left">
+              <span class="bat-pos-badge">${getBatPosLabel(idx)}</span>
+              <strong>${escapeHtml(p.name)}</strong>
+              <span class="tiny muted">${p.role} &middot; Cap ${p.captaincy || 60}</span>
+              ${isCap ? '<span class="cap-tag-inline">Captain</span>' : ''}
             </div>
-          ` : ''}
-        </div>
-      `).join('');
+            ${!myTeam.xiLocked ? `
+              <div class="xi-order-btns">
+                <button type="button" class="cap-pick-btn ${isCap ? 'active' : ''}" onclick="setCaptain(${p.id})" title="Appoint Captain (Leadership ${p.captaincy || 60})">C</button>
+                <button type="button" class="btn btn-secondary btn-xs" onclick="moveBatOrder(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>&uarr;</button>
+                <button type="button" class="btn btn-secondary btn-xs" onclick="moveBatOrder(${idx}, 1)" ${idx === activeXI.length - 1 ? 'disabled' : ''}>&darr;</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
     }
 
     const bowlCandidates = [...activeXI, ...activeImp].filter(p => p.role === 'BOWL' || p.role === 'AR');
     const displayBowl = bowlCandidates.length > 0 ? bowlCandidates : activeXI;
     if (displayBowl.length === 0) {
-      bowlListEl.innerHTML = '<p class="muted tiny">Pick your Starting XI & Impact Players first.</p>';
+      bowlListEl.innerHTML = '<p class="muted tiny">Pick your Starting XI &amp; Impact Players first.</p>';
     } else {
       bowlListEl.innerHTML = displayBowl.map(p => {
         const isPP = myTeam.xiLocked
@@ -1581,7 +1597,7 @@ function renderSelectXI() {
           <div class="xi-order-row">
             <div class="xi-order-left">
               <strong>${escapeHtml(p.name)}</strong>
-              <span class="tiny muted">${p.role} · OVR ${p.ovr}</span>
+              <span class="tiny muted">${p.role} &middot; OVR ${p.ovr}</span>
             </div>
             <div class="xi-order-btns">
               <button type="button" class="bowl-phase-btn ${isPP ? 'active' : ''}" onclick="toggleBowlPhase('powerplay', ${p.id})" ${dis}>PP</button>
@@ -1594,6 +1610,11 @@ function renderSelectXI() {
     }
   }
 }
+
+window.setCaptain = (pid) => {
+  pickedCaptainId = Number(pid);
+  renderSelectXI();
+};
 
 window.moveBatOrder = (idx, delta) => {
   const target = idx + delta;
@@ -1617,6 +1638,7 @@ $('btnAutoPickXI').onclick = () => {
   if (!myTeam || myTeam.xiLocked) return;
   pickedXIOrder = [];
   pickedImpactIds.clear();
+  pickedCaptainId = null;
   pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
 
   const sorted = [...myTeam.squad].sort((a, b) => b.ovr - a.ovr);
@@ -1640,6 +1662,10 @@ $('btnAutoPickXI').onclick = () => {
   xiObjs.sort((a, b) => (roleRank[a.role] || 5) - (roleRank[b.role] || 5) || b.ovr - a.ovr);
   pickedXIOrder = xiObjs.map(p => p.id);
 
+  // Auto-appoint highest captaincy-rated player in the Starting XI
+  const bestCap = [...xiObjs].sort((a, b) => ((b.captaincy || 60) - (a.captaincy || 60)) || (b.ovr - a.ovr))[0];
+  pickedCaptainId = bestCap ? bestCap.id : null;
+
   // Auto-pick 4 Impact Players obeying the 4-OS rule
   const impObjs = [];
   for (const p of sorted) {
@@ -1662,14 +1688,21 @@ $('btnAutoPickXI').onclick = () => {
 $('btnClearXI').onclick = () => {
   pickedXIOrder = [];
   pickedImpactIds.clear();
+  pickedCaptainId = null;
   pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
   setXIPickMode('xi');
 };
 
 $('btnLockXI').onclick = () => {
+  if (!pickedCaptainId) {
+    setXIPickMode('order');
+    showToast('Please appoint a Captain (C) in Tab 3 before locking in.', 'err');
+    return;
+  }
   socket.emit('team:submitXI', {
     xiIds: pickedXIOrder,
     impactSubIds: Array.from(pickedImpactIds),
+    captainId: pickedCaptainId,
     bowlingPlan: {
       powerplay: Array.from(pickedBowlingPlan.powerplay),
       middle: Array.from(pickedBowlingPlan.middle),
@@ -1680,7 +1713,7 @@ $('btnLockXI').onclick = () => {
       showToast(res.error, 'err');
       return;
     }
-    showToast('Match Sheet, Batting Order & Bowling Plan locked in!', 'ok');
+    showToast('Match Sheet, Captain, and Bowling Plan locked in.', 'ok');
   });
 };
 

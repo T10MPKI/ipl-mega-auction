@@ -898,6 +898,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
       selectedXI: [],
       selectedImpactSubs: [],
       bowlingPlan: { powerplay: [], middle: [], death: [] },
+      captain: null,
       xiLocked: false
     };
   });
@@ -1400,6 +1401,19 @@ function buildDefaultBowlingPlan(xi, impactSubs) {
   };
 }
 
+function pickDefaultCaptain(xi) {
+  if (!xi || xi.length === 0) return null;
+  const best = [...xi].sort((a, b) => ((b.captaincy || 60) - (a.captaincy || 60)) || (b.ovr - a.ovr))[0];
+  return {
+    id: best.id,
+    name: best.name,
+    role: best.role,
+    ovr: best.ovr,
+    captaincy: best.captaincy || 60,
+    captaincyLabel: best.captaincyLabel || 'Team Captain'
+  };
+}
+
 function scoreToGradeGlobal(s) {
   return s >= 90 ? 'S' :
     s >= 84 ? 'A+' :
@@ -1427,6 +1441,7 @@ function buildStrengthsAndGaps(t) {
   else if (m.bowling >= 74) strengths.push(`Balanced bowling options across phases (${m.bowling}/100)`);
 
   if (m.allRound >= 78) strengths.push(`Strong all-round flexibility (${m.allRound}/100)`);
+  if (m.captaincy >= 86 && t.captain) strengths.push(`Proven captaincy under ${t.captain.name} (${m.captaincy}/100 leadership)`);
   if (t.impactSub) strengths.push(`Impact option ${t.impactSub.name} (${t.impactSub.role}, OVR ${t.impactSub.ovr}) enhances tactical depth`);
   if (t.meetsMinSquad) strengths.push(`Meets mandatory ${targetSquad}-player minimum (${t.squadCount}/25 signed)`);
   if (m.backupCoverage >= 80) strengths.push(`Comprehensive bench & injury cover (${m.backupCoverage}/100)`);
@@ -1438,6 +1453,7 @@ function buildStrengthsAndGaps(t) {
   if (m.batting < 74) gaps.push(`Playing XII batting firepower (${m.batting}/100) trails top contenders`);
   if (m.bowling < 74) gaps.push(`Bowling penetration (${m.bowling}/100) leaves middle/death overs vulnerable`);
   if (m.allRound < 68) gaps.push(`Limited all-round depth (${m.allRound}/100) restricts match-day flexibility`);
+  if (m.captaincy < 72 && t.captain) gaps.push(`Inexperienced captaincy choice in ${t.captain.name} (${m.captaincy}/100 leadership)`);
   if (t.roleSplit && t.roleSplit.WK === 0) gaps.push('No specialist wicketkeeper signed');
   else if (!bc.backupWK) gaps.push('No backup wicketkeeper on the bench');
   if (!bc.backupBowl) gaps.push('Thin specialist bowling reserves on the bench');
@@ -1477,6 +1493,7 @@ function buildDetailedAIReport(t, rank, totalTeams, neighborAbove, neighborBelow
   const units = [
     { name: 'Playing XII Batting', val: m.batting },
     { name: 'Playing XII Bowling', val: m.bowling },
+    { name: 'Captaincy & Leadership', val: m.captaincy ?? 65 },
     { name: 'All-Round Core', val: m.allRound },
     { name: 'Tactical Balance', val: m.balance },
     { name: 'Recent Form', val: m.formStars }
@@ -1509,7 +1526,7 @@ function buildDetailedAIReport(t, rank, totalTeams, neighborAbove, neighborBelow
   // 2. Batting Order Assessment
   const battingTone = m.batting >= 84 ? 'explosive, match-winning' : m.batting >= 76 ? 'well-structured, dependable' : m.batting >= 68 ? 'functional but slightly top-heavy' : 'fragile and underpowered';
   const battingDetail = xi.length >= 7
-    ? `Rated ${m.batting}/100 for Playing XII Batting (28% of XII score) — a ${battingTone} order. The innings is set up by openers ${openers}${oneDown ? `, anchored at #3 by ${oneDown}` : ''}, supported through the middle overs by ${middle}, and closed out by finishers ${finishers}. Combined with a Recent Form score of ${m.formStars}/100, this batting spine directly explains their Playing XII output.`
+    ? `Rated ${m.batting}/100 for Playing XII Batting (25% of XII score) — a ${battingTone} order. The innings is set up by openers ${openers}${oneDown ? `, anchored at #3 by ${oneDown}` : ''}, supported through the middle overs by ${middle}, and closed out by finishers ${finishers}. Combined with a Recent Form score of ${m.formStars}/100, this batting spine directly explains their Playing XII output.`
     : `Rated ${m.batting}/100 for Playing XII Batting based on the ${xi.length} selected starters (${xi.map(p => p.name).join(', ') || 'none'}).`;
 
   // 3. Bowling Attack & Phase Plan
@@ -1517,7 +1534,7 @@ function buildDetailedAIReport(t, rank, totalTeams, neighborAbove, neighborBelow
   const impactPhrase = t.impactSub
     ? `Naming ${t.impactSub.name} (${t.impactSub.role}, OVR ${t.impactSub.ovr}) as the primary Impact Player adds crucial tactical flexibility, lifting Tactical Balance to ${m.balance}/100.`
     : `Without a high-impact substitute option, Tactical Balance sits at ${m.balance}/100.`;
-  const bowlingDetail = `Rated ${m.bowling}/100 for Playing XII Bowling (28% of XII score) with an All-Round rating of ${m.allRound}/100 — a ${bowlingTone} unit. Phase assignments cover Powerplay (1–6): ${ppNames}; Middle Overs (7–15): ${midNames}; and Death Overs (16–20): ${deathNames}. ${impactPhrase}`;
+  const bowlingDetail = `Rated ${m.bowling}/100 for Playing XII Bowling (25% of XII score) with an All-Round rating of ${m.allRound}/100 — a ${bowlingTone} unit. Phase assignments cover Powerplay (1–6): ${ppNames}; Middle Overs (7–15): ${midNames}; and Death Overs (16–20): ${deathNames}. ${impactPhrase}`;
 
   // 4. Squad Depth, Bench & Purse Value
   const missingBackups = [];
@@ -1541,10 +1558,21 @@ function buildDetailedAIReport(t, rank, totalTeams, neighborAbove, neighborBelow
     ? `What earned ${t.overall}/100: ${t.strengths[0] || bestUnit.name}. What prevented an even higher score: ${t.gaps[0]}.`
     : `What earned ${t.overall}/100: ${t.strengths.slice(0, 2).join('; ')} with no critical roster vulnerabilities.`;
 
+  const capScore = m.captaincy ?? 65;
+  const capObj = t.captain;
+  const capTone = capScore >= 88 ? 'championship-calibre tactical leadership'
+    : capScore >= 78 ? 'composed, experienced franchise leadership'
+    : capScore >= 68 ? 'steady emerging leadership'
+    : 'untested leadership under pressure';
+  const captaincyDetail = capObj
+    ? `Captaincy & Leadership rated ${capScore}/100 (12% of Playing XII score) under ${capObj.name} (${capObj.captaincyLabel || capObj.role}, OVR ${capObj.ovr}) — bringing ${capTone}. In tight chases and death-over bowling rotations, captaincy directly shapes match-day composure and tactical execution.`
+    : `No specialist captain was designated in the Starting XI, capping Leadership at ${capScore}/100.`;
+
   return {
     headline: tierDesc,
     batting: battingDetail,
     bowling: bowlingDetail,
+    captaincy: captaincyDetail,
     depth: depthDetail,
     takeaway: keyTakeaway
   };
@@ -1608,6 +1636,7 @@ function recalculateReorderedScores(list) {
       allRound: clampScore(origM.allRound + p12Shift, 35, 98),
       balance: clampScore(origM.balance + Math.round(p12Shift * 0.8), 35, 98),
       formStars: clampScore(origM.formStars + p12Shift, 35, 98),
+      captaincy: clampScore((origM.captaincy ?? 70) + Math.round(p12Shift * 0.85), 40, 99),
       backupCoverage: clampScore(origM.backupCoverage + Math.round(sqShift * 0.85), 30, 100),
       benchQuality: clampScore(origM.benchQuality + sqShift, 35, 98),
       value: clampScore(origM.value + Math.round(sqShift * 0.9), 35, 98)
@@ -1673,12 +1702,21 @@ function calculateTeamRatings(room) {
       (avgOvr(playingXII) * 0.74) + Math.min(26, p12Hot * 4.2)
     ));
 
+    const chosenCap = (team.captain && xi.some(p => p.id === team.captain.id))
+      ? team.captain
+      : pickDefaultCaptain(xi);
+    const otherLeaders = chosenCap ? xi.filter(p => p.id !== chosenCap.id && (p.captaincy || 60) >= 85).length : 0;
+    const p12Captaincy = playingXII.length === 0 ? 0 : Math.min(99, Math.round(
+      (chosenCap ? (chosenCap.captaincy || 60) : 52) + Math.min(4, otherLeaders * 2)
+    ));
+
     const playing12Rating = playingXII.length === 0 ? 0 : Math.round(
-      p12Batting * 0.28 +
-      p12Bowling * 0.28 +
-      p12AllRound * 0.14 +
-      p12Balance * 0.15 +
-      p12Form * 0.15
+      p12Batting * 0.25 +
+      p12Bowling * 0.25 +
+      p12AllRound * 0.12 +
+      p12Balance * 0.13 +
+      p12Form * 0.13 +
+      p12Captaincy * 0.12
     );
 
     // ---- PART B: FULL SQUAD & REAL-LIFE BACKUP RATING (0-100, Min 18 Players Rule) ----
@@ -1794,12 +1832,14 @@ function calculateTeamRatings(room) {
       playing12Grade,
       squadDepthRating,
       squadGrade,
+      captain: chosenCap,
       metrics: {
         batting: p12Batting,
         bowling: p12Bowling,
         allRound: p12AllRound,
         balance: p12Balance,
         formStars: p12Form,
+        captaincy: p12Captaincy,
         backupCoverage,
         benchQuality,
         value: valueScore
@@ -1866,6 +1906,7 @@ function finalizeRatings(room) {
       const { xi, impactSubs } = pickBestXI(t.squad);
       t.selectedXI = xi;
       t.selectedImpactSubs = impactSubs;
+      t.captain = pickDefaultCaptain(xi);
       t.xiLocked = true;
     }
   });
@@ -1891,6 +1932,7 @@ function startSelectXI(room) {
       const { xi, impactSubs } = pickBestXI(t.squad);
       t.selectedXI = xi;
       t.selectedImpactSubs = impactSubs;
+      t.captain = pickDefaultCaptain(xi);
       t.xiLocked = true;
     } else {
       t.xiLocked = false;
@@ -2117,7 +2159,7 @@ io.on('connection', (socket) => {
     startSelectXI(room);
   });
 
-  socket.on('team:submitXI', ({ xiIds, impactSubIds, bowlingPlan }, cb) => {
+  socket.on('team:submitXI', ({ xiIds, impactSubIds, bowlingPlan, captainId }, cb) => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.status !== 'SELECT_XI' || !currentSessionId) {
       return cb?.({ ok: false, error: 'Playing XI selection is not active.' });
@@ -2151,8 +2193,20 @@ io.on('connection', (socket) => {
       return cb?.({ ok: false, error: 'IPL Rule: Since your Starting XI already has 4 Overseas players, all 4 Impact Players must be Indian.' });
     }
 
+    const capPlayer = chosen.find(p => p.id === Number(captainId));
+    if (!capPlayer) {
+      return cb?.({ ok: false, error: 'Please select a Captain (C) from your Starting XI.' });
+    }
     team.selectedXI = chosen;
     team.selectedImpactSubs = chosenImp;
+    team.captain = {
+      id: capPlayer.id,
+      name: capPlayer.name,
+      role: capPlayer.role,
+      ovr: capPlayer.ovr,
+      captaincy: capPlayer.captaincy || 60,
+      captaincyLabel: capPlayer.captaincyLabel || 'Team Captain'
+    };
     const matchPool = [...chosen, ...chosenImp];
     const mapPhase = (ids) => Array.from(new Set((ids || []).map(Number)))
       .map(id => matchPool.find(p => p.id === id))
@@ -2167,7 +2221,7 @@ io.on('connection', (socket) => {
       ? parsedPlan
       : buildDefaultBowlingPlan(chosen, chosenImp);
     team.xiLocked = true;
-    pushSystemMsg(room, `${team.id} (${team.ownerName}) locked in their Starting XI + ${chosenImp.length} Impact Players!`);
+    pushSystemMsg(room, `${team.id} (${team.ownerName}) locked in their Match Sheet — Captain: ${capPlayer.name} (C).`);
 
     const allLocked = Object.values(room.teams).every(t => t.xiLocked || t.squad.length === 0 || !t.ownerSessionId);
     if (allLocked) {
@@ -2284,6 +2338,7 @@ io.on('connection', (socket) => {
       t.selectedXI = [];
       t.selectedImpactSubs = [];
       t.bowlingPlan = { powerplay: [], middle: [], death: [] };
+      t.captain = null;
       t.xiLocked = false;
     });
 
@@ -2366,6 +2421,7 @@ io.on('connection', (socket) => {
       t.selectedXI = [];
       t.selectedImpactSubs = [];
       t.bowlingPlan = { powerplay: [], middle: [], death: [] };
+      t.captain = null;
       t.xiLocked = false;
     });
 
