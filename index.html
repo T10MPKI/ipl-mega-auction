@@ -3,11 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>IPL Auction Studio</title>
+  <meta name="theme-color" content="#ffffff" id="metaThemeColor" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>IPL Auction Studio v9.3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=9.0" />
+  <link rel="stylesheet" href="/style.css?v=9.3m" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -25,7 +29,7 @@
         </span>
         <div class="brand-title">
           <h1>IPL Auction Studio</h1>
-          <span class="badge-edition"><span class="pulse-dot"></span>2027 Edition</span>
+          <span class="badge-edition"><span class="pulse-dot"></span>2027 &middot; v9.3</span>
         </div>
       </div>
 
@@ -78,7 +82,7 @@
   <main id="viewAuth" class="container">
     <div class="auth-shell">
       <div class="auth-intro">
-        <div class="dev-hero-pill"><span class="dev-pill-dot"></span>Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
+        <div class="dev-hero-pill"><span class="dev-pill-dot"></span><strong>v9.3</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
         <h2 class="hero-display">Step up to the table.</h2>
         <p class="hero-sub">Sign in to IPL Auction Studio to host rooms, customize your manager profile, and draft your 2027 squad.</p>
       </div>
@@ -127,12 +131,18 @@
   </main>
 
   <!-- VIEW 1: RICH COMMAND CENTER HOME PAGE -->
-  <main id="viewLanding" class="container hidden">
+  <main id="viewLanding" class="container hidden" data-mhome="play" data-mplay="join">
+    <!-- Mobile Android App Home Section Switcher -->
+    <div class="mobile-home-tabs" id="mobileHomeTabs" role="tablist" aria-label="Home Sections">
+      <button type="button" class="mhome-tab active" data-mhome="play">Play</button>
+      <button type="button" class="mhome-tab" data-mhome="scout">Scout</button>
+      <button type="button" class="mhome-tab" data-mhome="guide">Guide</button>
+    </div>
     <!-- Hero + Personalized Manager Banner -->
     <section class="home-hero-card surface-card">
       <div class="home-hero-top">
         <div class="home-hero-copy">
-          <div class="dev-hero-pill"><span class="dev-pill-dot"></span>Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
+          <div class="dev-hero-pill"><span class="dev-pill-dot"></span><strong>v9.3</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
           <h2 class="hero-display">IPL Auction Studio.</h2>
           <p class="hero-sub">Build a championship franchise from 333 unlocked players. Instant batting &amp; bowling career records, live trades, captaincy selection, and 3-tier AI standings.</p>
         </div>
@@ -160,6 +170,12 @@
         <div class="spec-tile violet"><strong class="mono">3 Boards</strong><span>XII · Squad · Combined</span></div>
       </div>
     </section>
+
+    <!-- Mobile Android Segmented Switcher for Join vs Host (No Scrolling!) -->
+    <div class="mobile-play-seg segmented-control" id="mobilePlaySeg">
+      <button type="button" class="seg-btn active" data-mplay="join">Join Room</button>
+      <button type="button" class="seg-btn" data-mplay="host">Host Room</button>
+    </div>
 
     <!-- Host & Join Action Grid -->
     <div class="hero-grid">
@@ -254,7 +270,7 @@
     </div>
 
     <!-- 10 Franchises Crest Showcase -->
-    <section class="home-section">
+    <section class="home-section home-sec-scout">
       <div class="home-section-head">
         <div>
           <span class="eyebrow-pill amber">10 Official Franchises</span>
@@ -266,7 +282,7 @@
     </section>
 
     <!-- Marquee Player Spotlight -->
-    <section class="home-section">
+    <section class="home-section home-sec-scout">
       <div class="home-section-head">
         <div>
           <span class="eyebrow-pill violet">2027 Marquee Spotlight</span>
@@ -280,7 +296,7 @@
     </section>
 
     <!-- 4-Step Studio Journey -->
-    <section class="home-section">
+    <section class="home-section home-sec-guide">
       <div class="journey-grid">
         <div class="journey-card blue">
           <span class="journey-step mono">01</span>
@@ -360,11 +376,16 @@
 
     <!-- Center Stage -->
     <section class="stage-center">
+      <div id="hostSheetBackdrop" class="host-sheet-backdrop hidden"></div>
       <div id="hostControlsBar" class="host-bar surface-card hidden">
-        <button type="button" id="btnMobileHostToggle" class="mobile-host-toggle">
-          <span class="host-tag" style="margin:0;">Host Controls</span>
-          <span id="mobileHostChevron" class="tiny muted">&#9662;</span>
-        </button>
+        <div class="sheet-drag-handle" aria-hidden="true"></div>
+        <div class="mobile-host-sheet-head">
+          <button type="button" id="btnMobileHostToggle" class="mobile-host-toggle">
+            <span class="host-tag" style="margin:0;">Host Controls</span>
+            <span id="mobileHostChevron" class="tiny muted">&#9662;</span>
+          </button>
+          <button type="button" id="btnCloseHostSheet" class="btn-modal-close mobile-only-flex" aria-label="Close Host Controls">&times;</button>
+        </div>
         <div class="host-bar-controls">
           <button id="btnPause" class="btn btn-secondary btn-xs">Pause</button>
           <button id="btnUndoBid" class="btn btn-secondary btn-xs" title="Undo last bid">Undo Bid</button>
@@ -401,10 +422,11 @@
         <div class="stage-meta">
           <span id="setBadge" class="pill-set">Set 1: Marquee Superstars</span>
           <div class="stage-meta-right">
-            <span class="su-pill sold mono">Sold <strong id="arenaSoldCount">0</strong></span>
-            <span class="su-pill unsold mono">Unsold <strong id="arenaUnsoldCount">0</strong></span>
+            <span class="su-pill sold mono">S <strong id="arenaSoldCount">0</strong></span>
+            <span class="su-pill unsold mono">U <strong id="arenaUnsoldCount">0</strong></span>
             <span id="queueProgress" class="mono muted tiny">1 / 333</span>
             <span id="pauseBadge" class="pause-pill hidden">Paused</span>
+            <button type="button" id="btnOpenHostSheet" class="btn-host-chip hidden">Host</button>
           </div>
         </div>
 
@@ -436,6 +458,9 @@
             </div>
           </div>
         </div>
+
+        <!-- Mobile Instant 3-Stat Snapshot (Visible with Zero Scrolling) -->
+        <div id="mobileQuickStats" class="mobile-quick-stats" onclick="if(state?.currentPlayer?.name) openPlayerDetail(state.currentPlayer.name)"></div>
 
         <!-- Scout Note -->
         <div id="scoutBriefBox" class="scout-brief-box">
@@ -606,7 +631,7 @@
   </main>
 
   <!-- VIEW 3.2: POST-AUCTION TRADE WINDOW -->
-  <main id="viewTrades" class="container hidden view-animate">
+  <main id="viewTrades" class="container hidden view-animate" data-mtrade="build">
     <div class="section-header-bar">
       <div>
         <span class="eyebrow-pill emerald">Post-Auction Desk</span>
@@ -624,6 +649,12 @@
         <span id="tradeMyPurseInfo" class="muted">Remaining Purse: ₹0.00 Cr</span>
       </div>
       <div id="tradeTeamQuickBar" class="trade-team-quickbar"></div>
+    </div>
+
+    <!-- Mobile Android Trade Tab Switcher (Zero Scrolling!) -->
+    <div class="mobile-trade-seg segmented-control" id="mobileTradeSeg">
+      <button type="button" class="seg-btn active" data-mtrade="build">Build Offer</button>
+      <button type="button" class="seg-btn" data-mtrade="ledger">Trade Ledger</button>
     </div>
 
     <div class="trade-grid">
@@ -768,7 +799,7 @@
     <div id="hostPublishBanner" class="surface-card host-publish-banner hidden">
       <div>
         <strong>Host Private Review</strong>
-        <p class="muted tiny" style="margin-top:2px;">Review the 3 leaderboards (Combined, Playing XII, and Squad Depth) below, then publish when ready.</p>
+        <p class="muted tiny" style="margin-top:2px;">Review the 3 leaderboards (Combined, Playing XII, and Squad Depth) below. Once published, standings are permanently locked.</p>
       </div>
       <button type="button" id="btnPublishRatings" class="btn btn-primary">Publish Final Standings</button>
     </div>
@@ -812,7 +843,7 @@
   <!-- FOOTER -->
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>IPL Auction Studio &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span>
+      <span>IPL Auction Studio <strong>v9.3</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
@@ -937,7 +968,7 @@
       <div class="modal-head">
         <div>
           <h3>Official Auction Rules &amp; 3-Tier Evaluation System</h3>
-          <p class="muted tiny">2027 Season Framework &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</p>
+          <p class="muted tiny">Version 9.3 &middot; 2027 Season Framework &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</p>
         </div>
         <button id="closeRulesModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
@@ -1081,30 +1112,29 @@
     </div>
   </div>
 
-  <!-- MATERIAL 3 MOBILE NAVIGATION BAR -->
+  <!-- MATERIAL 3 EXPRESSIVE ANDROID NAVIGATION BAR -->
   <nav id="mobileBottomNav" class="mobile-bottom-nav hidden" aria-label="Arena Navigation">
     <button type="button" class="mnav-btn active" data-mview="stage">
-      <svg class="mnav-svg" viewBox="0 0 24 24"><path d="M14.5 13.5 19 18a2 2 0 0 1-2.83 2.83l-4.5-4.5"/><path d="m11 6 7 7-3.5 3.5-7-7L11 6Z"/><path d="M2 21h10"/></svg>
+      <span class="mnav-pill"><svg class="mnav-svg" viewBox="0 0 24 24"><path d="M14.5 13.5 19 18a2 2 0 0 1-2.83 2.83l-4.5-4.5"/><path d="m11 6 7 7-3.5 3.5-7-7L11 6Z"/><path d="M2 21h10"/></svg></span>
       <span class="mnav-lbl">Stage</span>
     </button>
     <button type="button" class="mnav-btn" data-mview="purses">
-      <svg class="mnav-svg" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span class="mnav-pill"><svg class="mnav-svg" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
       <span class="mnav-lbl">Teams</span>
     </button>
     <button type="button" class="mnav-btn" data-mview="chat">
-      <svg class="mnav-svg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span class="mnav-pill"><svg class="mnav-svg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span id="mnavChatDot" class="mnav-dot hidden"></span></span>
       <span class="mnav-lbl">Chat</span>
-      <span id="mnavChatDot" class="mnav-dot hidden"></span>
     </button>
     <button type="button" class="mnav-btn" data-mview="ticker">
-      <svg class="mnav-svg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-      <span class="mnav-lbl">Buys &amp; Set</span>
+      <span class="mnav-pill"><svg class="mnav-svg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>
+      <span class="mnav-lbl">Feed</span>
     </button>
   </nav>
 
   <!-- TOAST CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=9.0"></script>
+  <script src="/app.js?v=9.3m"></script>
 </body>
 </html>
