@@ -2284,238 +2284,141 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px v
   color: var(--muted);
 }
 
-
 /* ============================================================================
-   v10.7 WAYWEN-INSPIRED QUIET-LUXURY EDITORIAL UI REVAMP
-   Warm Alabaster · Deep Obsidian · Refined Serif Display · Crisp Minimalism
+   v10.8 WAVY SMOOTH-FLOWING CRICKET BROADCAST UI
+   Vibrant Stadium Aurora · Multi-Layer Flowing Waves · Crisp Cricket Energy
    ============================================================================ */
-:root,
-[data-theme="light"] {
-  --bg: #faf9f7;
-  --surface: #ffffff;
-  --surface-soft: #f3f1ec;
-  --surface2: #ebe7df;
-  --surface3: #dfd9ce;
-  --nav-bg: rgba(250, 249, 247, 0.94);
-  --hairline: rgba(17, 17, 17, 0.09);
-  --border: rgba(17, 17, 17, 0.16);
-  --border-strong: rgba(17, 17, 17, 0.36);
-  --input-bg: #ffffff;
-  --text: #111111;
-  --text-soft: #3a3835;
-  --muted: #6e6a63;
-  --accent: #111111;
-  --accent-hover: #2c2b29;
-  --accent-bg: #f0ede7;
-  --accent-tonal: #e4dfd6;
-  --amber: #8c6a3b;
-  --amber-bg: #f4ece0;
-  --violet: #524338;
-  --violet-bg: #efeae4;
-  --seg-bg: #ece8e0;
-  --shadow-sm: 0 1px 2px rgba(17, 17, 17, 0.04);
-  --shadow-md: 0 12px 32px rgba(17, 17, 17, 0.08);
-  --shadow-lg: 0 24px 64px rgba(17, 17, 17, 0.14);
+@keyframes stadiumAurora {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
-[data-theme="dark"] {
-  --bg: #0e0e0d;
-  --surface: #151514;
-  --surface-soft: #1c1b19;
-  --surface2: #242320;
-  --surface3: #2e2c28;
-  --nav-bg: rgba(14, 14, 13, 0.94);
-  --hairline: rgba(245, 243, 239, 0.09);
-  --border: rgba(245, 243, 239, 0.16);
-  --border-strong: rgba(245, 243, 239, 0.34);
-  --input-bg: #151514;
-  --text: #f5f3ef;
-  --text-soft: #d4cfc7;
-  --muted: #989288;
-  --accent: #f5f3ef;
-  --accent-hover: #ffffff;
-  --accent-bg: rgba(245, 243, 239, 0.1);
-  --accent-tonal: rgba(245, 243, 239, 0.16);
-  --amber: #d4b079;
-  --amber-bg: rgba(212, 176, 121, 0.14);
-  --violet: #c8b8a6;
-  --violet-bg: rgba(200, 184, 166, 0.14);
-  --seg-bg: #1c1b19;
+@keyframes waveGlideA {
+  0%, 100% { transform: translateX(0) scaleY(1); }
+  50% { transform: translateX(-2.2%) scaleY(1.08); }
 }
 
-/* Editorial Luxury Typography */
-.hero-display,
-.section-title,
-.brand h1,
-.name-row h2,
-.gavel-card h2 {
-  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.brand h1 {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-.hero-display {
-  font-size: clamp(38px, 5vw, 64px);
-  line-height: 1.02;
-}
-.section-title {
-  font-size: clamp(28px, 3.2vw, 40px);
-  line-height: 1.08;
-}
-.name-row h2 {
-  font-size: 36px;
-  line-height: 1.05;
+@keyframes waveGlideB {
+  0%, 100% { transform: translateX(0) scaleY(1); }
+  50% { transform: translateX(2.2%) scaleY(0.93); }
 }
 
-/* Wide-Tracked Editorial Micro-Labels */
-.eyebrow-pill,
-.label,
-.ticker-title,
-.sidebar-head h3 {
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-size: 10.5px;
-  font-weight: 700;
-}
-.brand-sub-tag {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+@keyframes shimmerSweep {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(220%) skewX(-18deg); }
 }
 
-/* Quiet-Luxury Obsidian Hero (Replaces Loud Aurora & Waves) */
+@keyframes floatGentle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* Flowing Stadium Aurora Hero */
 .home-stadium-banner,
 .auth-hero-pane {
-  background: #111110 !important;
-  background-image:
-    radial-gradient(640px 360px at 85% 15%, rgba(196, 164, 115, 0.16), transparent 65%),
-    linear-gradient(180deg, #111110 0%, #191816 100%) !important;
-  background-size: auto !important;
-  animation: none !important;
-  color: #f5f3ef;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(125deg, #07122b 0%, #163a8a 30%, #2563eb 56%, #6d28d9 80%, #d97706 100%);
+  background-size: 260% 260%;
+  animation: stadiumAurora 16s ease-in-out infinite;
+  color: #ffffff;
 }
 .home-stadium-banner {
-  padding: 48px var(--gutter) 40px !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-.live-season-pill {
-  background: rgba(212, 176, 121, 0.14);
-  border-color: rgba(212, 176, 121, 0.35);
-  color: #e6cfa8;
-  letter-spacing: 0.12em;
-}
-.hero-sub.light strong {
-  color: #e6cfa8;
-}
-.auth-highlight-strip strong {
-  color: #e6cfa8;
-  font-family: "Cormorant Garamond", Georgia, serif;
-  font-size: 28px;
+  padding: 40px var(--gutter) 92px;
 }
 
-/* Editorial Sharp-Minimalist Buttons & Inputs */
-.btn {
-  border-radius: 6px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-size: 11.5px;
-  font-weight: 700;
-  padding: 11px 22px;
+/* Multi-layer flowing wave horizon */
+.hero-wave-wrap {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  bottom: -1px;
+  height: 76px;
+  pointer-events: none;
+  z-index: 2;
 }
-.btn-xs { padding: 6px 12px; font-size: 10.5px; }
-.btn-sm { padding: 8px 16px; font-size: 11px; }
-.btn-lg { padding: 14px 26px; font-size: 12.5px; }
-
-.btn-primary, .btn-gold {
-  background: var(--accent) !important;
-  color: var(--bg) !important;
-  box-shadow: none !important;
+.hero-wave-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
-.btn-primary:hover:not(:disabled), .btn-gold:hover:not(:disabled) {
-  background: var(--accent-hover) !important;
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(17, 17, 17, 0.14) !important;
+.wave-layer { transform-origin: center bottom; will-change: transform; }
+.wave-back {
+  fill: var(--bg);
+  opacity: 0.24;
+  animation: waveGlideA 8.5s ease-in-out infinite;
 }
-
-.btn-emerald {
-  background: #1b4332 !important;
-  color: #f5f3ef !important;
+.wave-mid {
+  fill: var(--bg);
+  opacity: 0.54;
+  animation: waveGlideB 6.8s ease-in-out infinite;
 }
-.btn-emerald:hover:not(:disabled) {
-  background: #245741 !important;
-  box-shadow: 0 8px 20px rgba(27, 67, 50, 0.2) !important;
+.wave-front {
+  fill: var(--bg);
+  opacity: 1;
 }
 
-.btn-demo-hero {
-  background: #d4b079 !important;
-  color: #111110 !important;
-  border-radius: 6px;
-  box-shadow: none !important;
+/* Smooth flowing section wave divider */
+.section-wave-sep {
+  width: 100%;
+  height: 44px;
+  background: var(--surface-soft);
+  overflow: hidden;
+  line-height: 0;
 }
-.btn-demo-hero:hover:not(:disabled) {
-  background: #e2c290 !important;
-  box-shadow: 0 10px 26px rgba(212, 176, 121, 0.28) !important;
+.section-wave-sep svg {
+  width: 104%;
+  margin-left: -2%;
+  height: 100%;
+  display: block;
 }
-
-.btn-bid:not(:disabled) {
-  background: var(--accent) !important;
-  color: var(--bg) !important;
-  border-radius: 6px;
-  animation: none !important;
-  box-shadow: 0 6px 18px rgba(17, 17, 17, 0.14);
+.wave-sep-back {
+  fill: var(--bg);
+  opacity: 0.45;
+  animation: waveGlideA 9s ease-in-out infinite;
 }
-.btn-bid:hover:not(:disabled) {
-  background: var(--accent-hover) !important;
-  transform: translateY(-1px);
-}
-.btn-withdraw {
-  border-radius: 6px;
+.wave-sep-front {
+  fill: var(--bg);
+  opacity: 1;
 }
 
-input, select {
-  border-radius: 6px;
-  border-color: var(--border);
+/* Smooth shimmer sweep on primary CTAs & Live Bid button */
+.btn-primary,
+.btn-emerald,
+.btn-demo-hero,
+.btn-bid {
+  position: relative;
+  overflow: hidden;
 }
-.segmented-control,
-.mobile-home-tabs,
-.stats-tabs,
-.trade-filter-pills,
-.rating-sort-pills,
-.xi-mode-bar {
-  border-radius: 8px;
+.btn-primary::after,
+.btn-demo-hero::after,
+.btn-bid:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
 }
-.seg-btn, .mhome-tab, .tab-btn, .filter-pill, .xi-mode-btn {
-  border-radius: 6px;
+.btn-primary:hover:not(:disabled)::after,
+.btn-demo-hero:hover:not(:disabled)::after,
+.btn-bid:hover:not(:disabled)::after {
+  animation: shimmerSweep 0.75s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Editorial Cards & Borders */
-.player-stage {
-  border-top: 1px solid var(--border);
-  padding-top: 16px;
+/* Gentle floating brand crest & fluid hover motion */
+.auth-logo-hero {
+  animation: floatGentle 4.2s ease-in-out infinite;
 }
-.auctioneer-ticker {
-  border-radius: 6px;
-  border-left-width: 2px;
-}
+
 .public-room-card,
-.past-game-card {
-  border-radius: 0;
-  border-left-width: 2px;
-  border-left-color: var(--amber);
-}
-.public-room-card:hover,
-.past-game-card:hover {
-  border-left-color: var(--text);
-}
-.modal-card, .gavel-card {
-  border-radius: 12px;
+.past-game-card,
+.team-card {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease;
 }
 
 /* Mobile 3-Tab Home Bar (Play | Live Rooms | Profile) */
@@ -2523,10 +2426,6 @@ input, select {
   .mobile-home-tabs {
     grid-template-columns: repeat(3, 1fr) !important;
   }
-  .home-stadium-banner {
-    padding: 20px 16px !important;
-  }
-  .name-row h2 {
-    font-size: 22px;
-  }
+  .hero-wave-wrap { height: 42px; }
+  .home-stadium-banner { padding-bottom: 50px; }
 }
