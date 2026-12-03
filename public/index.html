@@ -7,12 +7,14 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 3L42 10.5V23.5C42 34.4 34.2 41.8 24 45C13.8 41.8 6 34.4 6 23.5V10.5L24 3Z' fill='%231A73E8'/%3E%3Cpath d='M21 13.5L31.5 24L27.4 28L17 17.6Z' fill='%23F59E0B'/%3E%3Crect x='13' y='33.5' width='14' height='3.2' rx='1.6' fill='%23FDE68A'/%3E%3C/svg%3E" />
-  <title>IPL Auction Studio v10.1 — Mega Auction &amp; IPL Records</title>
+  <title>IPL Auction Studio v10.5 — Mega Auction &amp; IPL Records</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=10.1" />
+  <link rel="stylesheet" href="/style.css?v=10.5" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -20,7 +22,7 @@
   <!-- FULL-BLEED STUDIO NAVIGATION BAR -->
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">
+      <div class="brand" id="btnBrandHome" role="button" tabindex="0" title="Go to Home">
         <span class="brand-logo-wrap"><svg class="studio-logo-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
     <linearGradient id="iasBg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
@@ -44,7 +46,7 @@
         <div class="brand-title">
           <div class="brand-wordmark">
             <h1>IPL Auction Studio</h1>
-            <span class="brand-sub-tag">Mega Auction &middot; v10.1</span>
+            <span class="brand-sub-tag">Mega Auction &middot; v10.5</span>
           </div>
         </div>
       </div>
@@ -53,6 +55,7 @@
         <div id="connBadge" class="conn-pill online" title="Server status">
           <span class="conn-dot"></span><span id="connText">Connected</span>
         </div>
+        <button id="btnInstallPwa" class="btn-chip-blue hidden" title="Install App on your device">Install App</button>
         <button id="btnRules" class="nav-link-btn">Rules</button>
         <button id="btnRegister" class="nav-link-btn">344 Players</button>
         <button id="btnTheme" class="icon-btn" title="Switch Light / Dark Appearance" aria-label="Switch Appearance">
@@ -118,13 +121,19 @@
   <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
   <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
 </svg></div>
-        <div class="dev-hero-pill light"><span class="dev-pill-dot gold-dot"></span><strong>v10.1</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
+        <div class="dev-hero-pill light"><span class="dev-pill-dot gold-dot"></span><strong>v10.5</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
         <h2 class="hero-display light">IPL Auction Studio.</h2>
         <p class="hero-sub light">Build a championship franchise from <strong>344 unlocked IPL stars</strong>. Live bid clock, official increment slabs, IPL Trophy Leaderboard, post-auction trading, and 3-tier AI standings.</p>
         <div class="auth-highlight-strip">
           <div><strong class="mono">344</strong><span>Unlocked IPL Players</span></div>
           <div><strong class="mono">19 Seasons</strong><span>Official IPL Records</span></div>
           <div><strong class="mono">3 Boards</strong><span>XII · Squad · Combined</span></div>
+        </div>
+        <div class="auth-demo-cta-wrap">
+          <button type="button" id="btnGuestQuickDemo" class="btn btn-demo-hero btn-lg">
+            <span>&#9889; Try Live Auction Demo (No Sign-In)</span>
+          </button>
+          <span class="tiny" style="color:rgba(255,255,255,0.72);">Instant 1-click floor vs 9 smart AI franchises &middot; Zero setup</span>
         </div>
       </div>
     </section>
@@ -184,6 +193,7 @@
         <button type="button" class="mhome-tab active" data-mhome="play">Play</button>
         <button type="button" class="mhome-tab" data-mhome="trophies">Trophies</button>
         <button type="button" class="mhome-tab" data-mhome="stats">IPL Stats</button>
+        <button type="button" class="mhome-tab" data-mhome="profile">Profile</button>
       </div>
     </div>
 
@@ -194,7 +204,7 @@
           <div class="home-banner-brand">
             <div class="banner-kicker-row">
               <span class="live-season-pill"><span class="pulse-dot gold-dot"></span>IPL MEGA AUCTION STUDIO</span>
-              <span class="ver-chip">v10.1 &middot; T-10MPKI &middot; Made in India</span>
+              <span class="ver-chip">v10.5 &middot; T-10MPKI &middot; Made in India</span>
             </div>
             <h2 class="hero-display light">Build Your Championship Franchise.</h2>
             <p class="hero-sub light">Draft from <strong>344 unlocked IPL players</strong> with live bidding timers, official increment slabs, post-auction trades, Match Sheet tactics, and official IPL records through the 2026 season.</p>
@@ -224,6 +234,14 @@
           <div class="bt-item"><strong class="mono">11 + 4 + C</strong><span>Match Sheet &amp; Captain</span></div>
           <div class="bt-item"><strong class="mono">3 Boards</strong><span>XII · Squad · Combined</span></div>
         </div>
+      </div>
+      <!-- Animated Wavy Horizon Divider -->
+      <div class="hero-wave-wrap" aria-hidden="true">
+        <svg class="hero-wave-svg" viewBox="0 0 1440 90" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <path class="wave-layer wave-back" d="M0,48 C240,92 480,8 720,48 C960,88 1200,12 1440,48 L1440,90 L0,90 Z"/>
+          <path class="wave-layer wave-mid" d="M0,58 C300,16 600,94 900,52 C1140,20 1320,74 1440,54 L1440,90 L0,90 Z"/>
+          <path class="wave-layer wave-front" d="M0,66 C360,34 720,92 1080,58 C1260,42 1380,68 1440,62 L1440,90 L0,90 Z"/>
+        </svg>
       </div>
     </section>
 
@@ -291,6 +309,7 @@
             </div>
 
             <button id="btnCreateRoom" class="btn btn-primary btn-lg btn-full">Create Mega Auction Room</button>
+            <button type="button" id="btnLandingQuickDemo" class="btn btn-outline btn-full" style="margin-top:8px;">&#9889; Instant 1-Click Live Demo vs 9 AI Bots</button>
           </div>
 
           <!-- RIGHT: JOIN OR RESUME ROOM -->
@@ -344,6 +363,12 @@
       </div>
     </section>
 
+    <div class="section-wave-sep" aria-hidden="true">
+      <svg viewBox="0 0 1440 48" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0,24 C360,48 720,0 1080,24 C1260,36 1380,18 1440,24 L1440,48 L0,48 Z"/>
+      </svg>
+    </div>
+
     <!-- FULL-WIDTH OFFICIAL IPL STATS CENTER (WITH PLAYER PORTRAIT IMAGES!) -->
     <section class="fluid-band home-sec-stats">
       <div class="fluid-inner">
@@ -367,6 +392,40 @@
         <!-- #1 Leader Spotlight + Full Player Leaderboard with Portraits -->
         <div id="homeOfficialStatsHub" class="ipl-stats-hub">
           <div class="muted tiny">Loading official IPL stats &amp; player portraits...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FULL-WIDTH MANAGER PROFILE & PAST GAMES (NO-SCROLL TAB ON MOBILE + DESKTOP HISTORY) -->
+    <section class="fluid-band tinted-band home-sec-profile" id="homeSecProfile">
+      <div class="fluid-inner">
+        <!-- Mobile-only Profile Summary Card (Zero-Scroll under Profile Tab) -->
+        <div class="mobile-profile-card">
+          <div class="mpc-head">
+            <div id="mobileProfAvatar" class="mgr-avatar-lg">M</div>
+            <div class="mpc-info">
+              <span class="eyebrow-pill">Manager Profile</span>
+              <h3 id="mobileProfName" class="card-title">Manager</h3>
+              <p id="mobileProfTagline" class="tiny muted">Add a strategy bio &amp; photo for Final Standings</p>
+              <span id="mobileProfFav" class="hmc-fav-chip" style="margin-top:4px;">No Favorite Franchise</span>
+            </div>
+          </div>
+          <div class="mpc-actions">
+            <button type="button" id="btnMobileEditProfile" class="btn btn-primary btn-sm" style="flex:1;">Edit Profile</button>
+            <button type="button" id="btnMobileSignOut" class="btn btn-secondary btn-sm">Sign Out</button>
+          </div>
+        </div>
+
+        <div class="home-section-head">
+          <div>
+            <span class="eyebrow-pill">Manager History</span>
+            <h3 class="section-title" style="font-size:26px;">Your Past &amp; Active Games</h3>
+          </div>
+          <button type="button" id="btnRefreshPastGames" class="link-btn">Refresh &rsaquo;</button>
+        </div>
+
+        <div id="pastGamesList" class="past-games-grid">
+          <div class="muted tiny">Loading your past games...</div>
         </div>
       </div>
     </section>
@@ -535,6 +594,12 @@
             <button class="tab-btn" data-tab="domestic">T20 / Domestic</button>
           </div>
           <div id="statsContent" class="dual-stats-stack"></div>
+        </div>
+
+        <!-- Auctioneer Live Ticker & Commentary Line -->
+        <div id="auctioneerTicker" class="auctioneer-ticker" aria-live="polite">
+          <span class="auct-mic-badge"><span class="auct-mic-dot"></span>ON AIR</span>
+          <span id="auctioneerLine" class="auct-line">Auctioneer is ready — awaiting next player on the block.</span>
         </div>
 
         <!-- Bid Console -->
@@ -865,6 +930,7 @@
           <button type="button" class="btn btn-secondary btn-sm btn-exit-demo hidden">Exit Demo</button>
           <button type="button" id="btnResetAIRankings" class="btn btn-outline btn-sm hidden">Reset Default</button>
           <button class="btn btn-secondary btn-sm" onclick="openRulesModal()">Scoring Formula</button>
+          <button id="btnExportMyCard" class="btn btn-gold btn-sm">Download Squad Card (PNG)</button>
           <button id="btnCopyReport" class="btn btn-primary btn-sm">Copy Summary</button>
           <button id="btnDownloadReport" class="btn btn-secondary btn-sm">Export JSON</button>
         </div>
@@ -912,7 +978,7 @@
   <path d="M27 24.2L34.2 31.4C35 32.2 35 33.4 34.2 34.2C33.4 35 32.2 35 31.4 34.2L24.2 27L27 24.2Z" fill="#FFFFFF"/>
   <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
   <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
-</svg> <span>IPL Auction Studio <strong>v10.1</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
+</svg> <span>IPL Auction Studio <strong>v10.5</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
@@ -921,9 +987,11 @@
     </div>
   </footer>
 
-  <!-- GAVEL OVERLAY -->
+  <!-- GAVEL OVERLAY + LIVE CONFETTI CANVAS -->
   <div id="gavelOverlay" class="overlay hidden">
-    <div class="gavel-card">
+    <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+    <div id="gavelCard" class="gavel-card">
+      <div id="gavelCrestWrap" class="gavel-crest-wrap"></div>
       <div id="gavelStatus" class="gavel-status">SOLD</div>
       <h2 id="gavelPlayer">Virat Kohli</h2>
       <p id="gavelDetail">to RCB for ₹18.50 Cr</p>
@@ -993,7 +1061,7 @@
       <div class="modal-head">
         <div>
           <h3>Terms &amp; Conditions and Fair Play Policy</h3>
-          <p class="muted tiny">IPL Auction Studio v10.1 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
+          <p class="muted tiny">IPL Auction Studio v10.5 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
         </div>
         <button id="closeTermsModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
@@ -1133,6 +1201,7 @@
         <button id="closeSquadModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
       <div id="squadModalMeta" class="squad-meta-bar"></div>
+      <div id="squadModalRadar" class="squad-radar-bar"></div>
       <div id="squadModalBody" class="modal-body"></div>
     </div>
   </div>
@@ -1203,6 +1272,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=10.1"></script>
+  <script src="/app.js?v=10.5"></script>
 </body>
 </html>

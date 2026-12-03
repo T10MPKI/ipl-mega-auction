@@ -345,6 +345,24 @@ function updateUserUI(user) {
       favEl.textContent = 'No Favorite Franchise';
     }
   }
+
+  // Sync dedicated Mobile Profile tab card
+  const mpAv = $('mobileProfAvatar');
+  if (mpAv) {
+    mpAv.innerHTML = user.picture
+      ? `<img src="${escapeHtml(user.picture)}" alt="${escapeHtml(user.name)}" />`
+      : escapeHtml(getInitials(user.name));
+  }
+  if ($('mobileProfName')) $('mobileProfName').textContent = user.name;
+  if ($('mobileProfTagline')) {
+    $('mobileProfTagline').textContent = user.tagline || 'Add a strategy bio & photo for Final Standings';
+  }
+  const mpFav = $('mobileProfFav');
+  if (mpFav) {
+    mpFav.innerHTML = (user.favoriteTeam && FRANCHISE_MAP[user.favoriteTeam])
+      ? `${renderFranchiseCrest(user.favoriteTeam, 'xs')} <span>${FRANCHISE_MAP[user.favoriteTeam].name}</span>`
+      : 'No Favorite Franchise';
+  }
 }
 
 const SVG_TROPHY_SM = '<svg class="trophy-ico-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 4h2a1 1 0 0 1 1 1v2a5 5 0 0 1-4.12 4.92A6.01 6.01 0 0 1 13 15.92V19h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-3.08a6.01 6.01 0 0 1-3.88-4A5 5 0 0 1 3 7V5a1 1 0 0 1 1-1h2V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1ZM5 6v1a3 3 0 0 0 2.13 2.87A6 6 0 0 1 7 8V6H5Zm14 0h-2v2a6 6 0 0 1-.13 1.87A3 3 0 0 0 19 7V6Z"/></svg>';
@@ -527,6 +545,7 @@ document.querySelectorAll('#iplStatsTabs .ist-tab').forEach(btn => {
 function renderHomeCommandCenter() {
   renderHomeTrophyLeaderboard();
   renderHomeOfficialStats(activeHomeStatsTab);
+  loadPastGames();
 
   if (!homeMarqueeLoaded) {
     homeMarqueeLoaded = true;
@@ -1067,14 +1086,36 @@ socket.on('auction:tick', ({ timeLeft }) => {
 socket.on('auction:bid', () => playTone(780, 0.09, 'sine'));
 
 socket.on('auction:result', (res) => {
-  playTone(res.status === 'SOLD' ? 920 : 240, 0.25, 'square');
-  $('gavelStatus').textContent = res.status === 'SOLD' ? 'SOLD' : 'UNSOLD';
+  const isSold = res.status === 'SOLD';
+  playBroadcastGavel(isSold);
+  const fMeta = (isSold && FRANCHISE_MAP[res.teamId]) ? FRANCHISE_MAP[res.teamId] : null;
+  const gCard = $('gavelCard');
+  if (gCard) {
+    gCard.style.setProperty('--gavel-accent', fMeta ? fMeta.color : '#64748b');
+    gCard.classList.toggle('is-sold', isSold);
+    gCard.classList.toggle('is-unsold', !isSold);
+  }
+  const crestWrap = $('gavelCrestWrap');
+  if (crestWrap) {
+    crestWrap.innerHTML = isSold && res.teamId ? renderFranchiseCrest(res.teamId, 'lg') : '';
+    crestWrap.classList.toggle('hidden', !isSold);
+  }
+  $('gavelStatus').textContent = isSold ? 'SOLD!' : 'UNSOLD';
   $('gavelPlayer').textContent = res.player.name;
-  $('gavelDetail').textContent = res.status === 'SOLD'
+  $('gavelDetail').textContent = isSold
     ? `to ${res.teamName} (${res.teamId}) for ${fmtLakhs(res.price)}`
     : 'Moved to Accelerated Round Pool';
   $('gavelOverlay').classList.remove('hidden');
-  setTimeout(() => $('gavelOverlay').classList.add('hidden'), 2300);
+  if (isSold) {
+    launchSoldConfetti(fMeta?.color || '#1a73e8', fMeta?.secondary || '#f59e0b');
+  }
+  setAuctioneerLine(
+    isSold
+      ? `HAMMER DOWN! ${res.player.name} SOLD to ${res.teamId} for ${fmtLakhs(res.price)}!`
+      : `No takers — ${res.player.name} goes UNSOLD to the Accelerated pool.`,
+    isSold ? 'sold' : 'normal'
+  );
+  setTimeout(() => $('gavelOverlay').classList.add('hidden'), 2400);
 });
 
 function renderAll() {
@@ -1419,6 +1460,7 @@ function renderArena() {
 
 function updateTimerUI() {
   if (!state) return;
+  updateAuctioneerCommentary();
   const max = state.settings.timerSec || 15;
   $('timerText').textContent = `${state.timeLeft}s`;
   $('timerText').classList.toggle('urgent', state.timeLeft <= 4);
@@ -1742,7 +1784,18 @@ function renderRatings() {
       </button>
 
       <div class="rank-details-body">
-      <div class="metrics-grid">
+      <div class="rank-analytics-split">
+        <div class="rank-radar-box">
+          ${renderTeamRadarSvg({
+            batting: t.metrics.batting,
+            bowling: t.metrics.bowling,
+            captaincy: capMetric,
+            allRound: t.metrics.allRound,
+            depth: t.squadDepthRating
+          }, t.color || '#1a73e8')}
+          <button type="button" class="btn btn-outline btn-xs" style="margin-top:8px;width:100%;" onclick="exportRatingSquadCard('${t.teamId}')">Download Squad Card (PNG)</button>
+        </div>
+        <div class="metrics-grid">
         ${Object.entries({
           'XII Batting': t.metrics.batting,
           'XII Bowling': t.metrics.bowling,
@@ -1759,6 +1812,7 @@ function renderRatings() {
             <div class="bar-bg"><div class="bar-fg ${metricBarClass(v)}" style="width:${v}%"></div></div>
           </div>
         `).join('')}
+        </div>
       </div>
 
       ${(t.strengths?.length || t.gaps?.length) ? `
@@ -1897,6 +1951,32 @@ function openSquadModal(team) {
     ${canRelease ? `<button type="button" class="btn btn-danger btn-xs" onclick="hostReleaseTeamFromModal('${team.id}')">Release Offline Team</button>` : ''}
     ${canClaimMidGame ? `<button type="button" class="btn btn-primary btn-xs" onclick="claimOpenTeamFromModal('${team.id}')">Claim ${team.id} Franchise</button>` : ''}
   `;
+  const radarEl = $('squadModalRadar');
+  if (radarEl) {
+    const liveMetrics = computeLiveSquadMetrics(team);
+    const spentPct = team.startingPurseLakhs ? Math.min(100, Math.round(((team.startingPurseLakhs - team.purseLakhs) / team.startingPurseLakhs) * 100)) : 0;
+    radarEl.innerHTML = `
+      <div class="squad-radar-inner">
+        <div class="squad-radar-svg-wrap">${renderTeamRadarSvg(liveMetrics, team.color || '#1a73e8', 156)}</div>
+        <div class="squad-radar-stats">
+          <div class="srs-head">
+            <strong>Live Squad Telemetry</strong>
+            <button type="button" class="btn btn-outline btn-xs" onclick="exportLiveSquadCard('${team.id}')">Download PNG Card</button>
+          </div>
+          <div class="srs-bars">
+            <div class="srs-row"><span>Purse Used</span><strong class="mono">${spentPct}%</strong></div>
+            <div class="mini-bar"><div class="mini-bar-fill" style="transform:scaleX(${spentPct / 100});background:${team.color || 'var(--accent)'};"></div></div>
+            <div class="srs-role-pills">
+              <span class="ret-role-tag BAT">BAT ${bat}</span>
+              <span class="ret-role-tag WK">WK ${wk}</span>
+              <span class="ret-role-tag AR">AR ${ar}</span>
+              <span class="ret-role-tag BOWL">BOWL ${bowl}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
   $('squadModalBody').innerHTML = team.squad.length === 0
     ? '<p class="muted">No players signed yet.</p>'
     : team.squad.map(p => `
@@ -3096,3 +3176,594 @@ window.claimOpenTeamFromModal = (teamId) => {
     showToast(`You now control ${teamId}!`, 'ok');
   });
 };
+
+
+// ============================================================================
+// MANAGER PAST GAMES + MOBILE PROFILE + CLICKABLE LOGO HOME (v10.2)
+// ============================================================================
+async function loadPastGames() {
+  const box = $('pastGamesList');
+  if (!box || !AUTH_TOKEN) return;
+  try {
+    const r = await fetch('/api/auth/past-games', {
+      headers: { Authorization: `Bearer ${AUTH_TOKEN}` }
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      box.innerHTML = '<div class="muted tiny">Sign in to view your past games.</div>';
+      return;
+    }
+    const games = d.games || [];
+    if (games.length === 0) {
+      box.innerHTML = `
+        <div class="empty-state-box" style="grid-column:1 / -1;">
+          <strong>No past games yet</strong>
+          <p class="muted tiny">Host or join a room to start building your manager history.</p>
+        </div>
+      `;
+      return;
+    }
+    box.innerHTML = games.map(g => {
+      const dateStr = g.savedAt
+        ? new Date(g.savedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+        : '';
+      const statusLabel = g.status === 'ENDED' ? 'Completed' : g.status === 'PAUSED' ? 'Paused' : g.status === 'LIVE' ? 'Live' : g.status.replace('_', ' ');
+      const statusCls = g.status === 'ENDED' ? 'done' : (g.status === 'LIVE' ? 'live' : 'active');
+      const rankHtml = g.rank
+        ? `<span class="pg-rank-pill mono">#${g.rank} &middot; ${g.overall}/100 (${g.grade})</span>`
+        : `<span class="tiny muted">${g.squadCount}/25 players &middot; ${fmtLakhs(g.purseLakhs)} left</span>`;
+      return `
+        <button type="button" class="past-game-card" onclick="rejoinPastGame('${g.code}')">
+          <div class="pg-top">
+            <span class="mono pg-code">Room ${escapeHtml(g.code)}</span>
+            <span class="pg-status ${statusCls}">${escapeHtml(statusLabel)}</span>
+          </div>
+          <div class="pg-mid">
+            ${g.teamId ? renderFranchiseCrest(g.teamId, 'sm') : ''}
+            <div class="pg-team-meta">
+              <strong>${escapeHtml(g.teamName)}</strong>
+              <span class="tiny muted">${g.isHost ? 'Host' : 'Manager'}${dateStr ? ` &middot; ${dateStr}` : ''}</span>
+            </div>
+          </div>
+          <div class="pg-foot">
+            ${rankHtml}
+            <span class="pg-open-cta">${g.status === 'ENDED' ? 'View Standings' : 'Resume'} &rsaquo;</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+  } catch {
+    box.innerHTML = '<div class="muted tiny">Could not load past games right now.</div>';
+  }
+}
+
+window.rejoinPastGame = (code) => {
+  if (!code || !AUTH_TOKEN) return;
+  socket.emit('room:join', { token: AUTH_TOKEN, code }, (res) => {
+    if (!res?.ok) return showToast(res?.error || 'Room is no longer available.', 'err');
+    localStorage.setItem('ipl_auction_room', res.code);
+    window.history.replaceState({}, '', `/room/${res.code}`);
+    state = res.room;
+    renderAll();
+    showToast(`Opened Room ${res.code}`, 'ok');
+  });
+};
+
+$('btnRefreshPastGames')?.addEventListener('click', loadPastGames);
+$('btnMobileEditProfile')?.addEventListener('click', () => openProfileModal(false));
+$('btnMobileSignOut')?.addEventListener('click', () => $('btnSignOut')?.click());
+
+function goToHomePage() {
+  if (!CURRENT_USER) return;
+  if (state) {
+    if (!confirm('Return to the Home page? Your room stays saved and you can rejoin anytime from Past Games.')) return;
+    try { socket.emit('room:leave'); } catch {}
+    localStorage.removeItem('ipl_auction_room');
+    state = null;
+    document.body.classList.remove('in-live-arena');
+    ['viewLobby', 'viewArena', 'viewAccelNominate', 'viewTrades', 'viewSelectXI', 'viewRatings', 'roomPill', 'roomStatusBar', 'mobileBottomNav']
+      .forEach(id => $(id)?.classList.add('hidden'));
+    $('viewLanding')?.classList.remove('hidden');
+    window.history.replaceState({}, '', '/room');
+    renderHomeCommandCenter();
+  } else {
+    $('viewLanding')?.setAttribute('data-mhome', 'play');
+    document.querySelectorAll('#mobileHomeTabs .mhome-tab').forEach(b => b.classList.toggle('active', b.dataset.mhome === 'play'));
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+$('btnBrandHome')?.addEventListener('click', goToHomePage);
+$('btnBrandHome')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    goToHomePage();
+  }
+});
+
+
+// ============================================================================
+// v10.4 COMPETITION & NICHE BROADCAST MODULES
+// 1) 1-Click Live Demo (Guest / Signed-In)
+// 2) Broadcast Gavel Soundscape & Franchise Confetti Burst
+// 3) Lightweight 5-Axis SVG Radar Chart
+// 4) Shareable 1080x1350 Squad Card PNG Poster Exporter
+// 5) PWA Service Worker + Install Prompt
+// ============================================================================
+
+function playBroadcastGavel(isSold) {
+  if (!soundEnabled) return;
+  try {
+    if (!audioCtx) audioCtx = new AudioCtx();
+    const now = audioCtx.currentTime;
+    const knock = (t, freq, dur, gainVal, type = 'triangle') => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(55, freq * 0.45), t + dur);
+      g.gain.setValueAtTime(gainVal, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + dur);
+    };
+    if (isSold) {
+      // Double wooden gavel knock + bright broadcast triad
+      knock(now, 190, 0.09, 0.24, 'triangle');
+      knock(now + 0.12, 165, 0.11, 0.26, 'triangle');
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now + 0.22 + idx * 0.045);
+        g.gain.setValueAtTime(0.08, now + 0.22 + idx * 0.045);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.72 + idx * 0.045);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now + 0.22 + idx * 0.045);
+        osc.stop(now + 0.76 + idx * 0.045);
+      });
+    } else {
+      knock(now, 145, 0.22, 0.18, 'sawtooth');
+    }
+  } catch {}
+}
+
+function launchSoldConfetti(primaryColor = '#1a73e8', secondaryColor = '#f59e0b') {
+  const canvas = $('confettiCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.width = window.innerWidth;
+  const h = canvas.height = window.innerHeight;
+  const palette = [primaryColor, secondaryColor, '#fde68a', '#ffffff', '#38bdf8'];
+  const particles = Array.from({ length: 78 }, () => {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 4 + Math.random() * 10;
+    return {
+      x: w / 2,
+      y: h * 0.45,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 4.5,
+      size: 5 + Math.random() * 6,
+      rot: Math.random() * Math.PI,
+      vrot: (Math.random() - 0.5) * 0.25,
+      color: palette[Math.floor(Math.random() * palette.length)],
+      life: 1
+    };
+  });
+  let frame = 0;
+  function tick() {
+    frame++;
+    ctx.clearRect(0, 0, w, h);
+    let alive = false;
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.28;
+      p.vx *= 0.985;
+      p.rot += p.vrot;
+      p.life -= 0.015;
+      if (p.life > 0) {
+        alive = true;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.62);
+        ctx.restore();
+      }
+    }
+    if (alive && frame < 115) requestAnimationFrame(tick);
+    else ctx.clearRect(0, 0, w, h);
+  }
+  requestAnimationFrame(tick);
+}
+
+// 5-Axis SVG Radar Chart
+function renderTeamRadarSvg(m, color = '#1a73e8', size = 186) {
+  const axes = [
+    { label: 'BAT', val: Math.max(0, Math.min(100, Number(m.batting) || 0)) },
+    { label: 'BOWL', val: Math.max(0, Math.min(100, Number(m.bowling) || 0)) },
+    { label: 'CAP', val: Math.max(0, Math.min(100, Number(m.captaincy) || 0)) },
+    { label: 'AR', val: Math.max(0, Math.min(100, Number(m.allRound) || 0)) },
+    { label: 'DEPTH', val: Math.max(0, Math.min(100, Number(m.depth) || 0)) }
+  ];
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size * 0.34;
+  const pt = (idx, pct) => {
+    const a = (-Math.PI / 2) + (idx * 2 * Math.PI / axes.length);
+    const d = r * (pct / 100);
+    return [cx + d * Math.cos(a), cy + d * Math.sin(a)];
+  };
+  const rings = [33, 66, 100].map(level => {
+    const pts = axes.map((_, i) => pt(i, level).map(n => n.toFixed(1)).join(',')).join(' ');
+    return `<polygon points="${pts}" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="1"/>`;
+  }).join('');
+  const spokes = axes.map((_, i) => {
+    const [x, y] = pt(i, 100);
+    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.14" stroke-width="1"/>`;
+  }).join('');
+  const polyPts = axes.map((a, i) => pt(i, a.val).map(n => n.toFixed(1)).join(',')).join(' ');
+  const dots = axes.map((a, i) => {
+    const [x, y] = pt(i, a.val);
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="${color}"/>`;
+  }).join('');
+  const labels = axes.map((a, i) => {
+    const [x, y] = pt(i, 128);
+    return `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="currentColor" opacity="0.78">${a.label} ${a.val}</text>`;
+  }).join('');
+
+  return `<svg class="radar-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="Franchise 5-axis radar chart">
+    ${rings}${spokes}
+    <polygon points="${polyPts}" fill="${color}" fill-opacity="0.24" stroke="${color}" stroke-width="2.2" stroke-linejoin="round"/>
+    ${dots}${labels}
+  </svg>`;
+}
+
+function computeLiveSquadMetrics(team) {
+  const sq = team?.squad || [];
+  if (sq.length === 0) return { batting: 0, bowling: 0, captaincy: 0, allRound: 0, depth: 0 };
+  const avg = (arr) => arr.length ? arr.reduce((s, p) => s + (p.ovr || 75), 0) / arr.length : 0;
+  const bats = sq.filter(p => p.role === 'BAT' || p.role === 'WK');
+  const bowls = sq.filter(p => p.role === 'BOWL');
+  const ars = sq.filter(p => p.role === 'AR');
+  const bestCap = Math.max(...sq.map(p => p.captaincy || 60));
+  return {
+    batting: Math.min(99, Math.round(avg([...bats, ...ars].slice(0, 6)) * 0.9 + Math.min(14, bats.length * 2.5))),
+    bowling: Math.min(99, Math.round(avg([...bowls, ...ars].slice(0, 6)) * 0.9 + Math.min(14, bowls.length * 2.5))),
+    captaincy: Math.min(99, Math.round(bestCap)),
+    allRound: Math.min(99, Math.round(avg(ars) * 0.7 + Math.min(34, ars.length * 10))),
+    depth: Math.min(99, Math.round((sq.length / Math.max(18, state?.settings?.minSquad || 18)) * 88))
+  };
+}
+
+// Shareable 1080x1350 PNG Squad Card Generator
+function downloadSquadCardPng(card) {
+  const W = 1080, H = 1350;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return showToast('Canvas export not supported on this browser.', 'err');
+
+  const accent = card.color || '#1a73e8';
+  // Rich stadium background
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#070d1d');
+  bg.addColorStop(0.5, '#111b33');
+  bg.addColorStop(1, '#090e1c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Franchise color aurora glow
+  const rad = ctx.createRadialGradient(200, 180, 40, 200, 180, 620);
+  rad.addColorStop(0, accent + '66');
+  rad.addColorStop(1, 'transparent');
+  ctx.fillStyle = rad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Top accent bar
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, 0, W, 14);
+
+  // Header brand
+  ctx.fillStyle = '#fde68a';
+  ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('IPL AUCTION STUDIO  ·  OFFICIAL SQUAD CARD', 64, 78);
+
+  // Franchise Name + Manager
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 56px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(`${card.teamName} (${card.teamId})`, 64, 156);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 26px "Plus Jakarta Sans", sans-serif';
+  const subText = `${card.ownerName || 'Manager'}${card.captainName ? `  ·  Captain: ${card.captainName} (C)` : ''}`;
+  ctx.fillText(subText, 64, 204);
+
+  // Score & Grade Hero Strip
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.beginPath();
+  ctx.roundRect(64, 240, W - 128, 156, 24);
+  ctx.fill();
+
+  ctx.fillStyle = '#fde68a';
+  ctx.font = '800 30px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(card.rankLabel || 'LIVE SQUAD', 100, 298);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 66px monospace';
+  ctx.fillText(`${card.overall}/100`, 100, 368);
+
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.roundRect(W - 250, 272, 150, 92, 20);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(card.grade || 'A', W - 175, 333);
+  ctx.textAlign = 'left';
+
+  // Sub-scores
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(`Playing XII: ${card.playing12Rating}/100   ·   Squad Depth: ${card.squadDepthRating}/100   ·   ${card.squadCount}/25 Players`, 64, 444);
+
+  // 5-Axis Stat Bars
+  const bars = [
+    ['BATTING', card.metrics.batting],
+    ['BOWLING', card.metrics.bowling],
+    ['CAPTAINCY', card.metrics.captaincy],
+    ['ALL-ROUND', card.metrics.allRound],
+    ['DEPTH', card.metrics.depth]
+  ];
+  let by = 486;
+  bars.forEach(([lbl, val]) => {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(lbl, 64, by + 18);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.beginPath();
+    ctx.roundRect(230, by + 2, 690, 18, 9);
+    ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.roundRect(230, by + 2, Math.max(12, 690 * (Math.min(100, val) / 100)), 18, 9);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 22px monospace';
+    ctx.fillText(String(val), 942, by + 18);
+    by += 42;
+  });
+
+  // Playing XII Roster Grid
+  ctx.fillStyle = '#fde68a';
+  ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('STARTING XI & IMPACT PLAYER', 64, 742);
+
+  const roster = (card.players || []).slice(0, 12);
+  roster.forEach((p, idx) => {
+    const col = idx < 6 ? 0 : 1;
+    const row = idx % 6;
+    const x = 64 + col * 490;
+    const y = 782 + row * 72;
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.beginPath();
+    ctx.roundRect(x, y, 462, 58, 14);
+    ctx.fill();
+
+    ctx.fillStyle = idx === 11 ? '#fde68a' : '#93c5fd';
+    ctx.font = '800 20px monospace';
+    ctx.fillText(idx === 11 ? 'IMP' : `#${idx + 1}`, x + 16, y + 36);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    const pname = (p.name || '').slice(0, 22);
+    ctx.fillText(pname, x + 74, y + 36);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 19px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${p.role} · ${p.ovr}`, x + 444, y + 36);
+    ctx.textAlign = 'left';
+  });
+
+  // Footer
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(64, H - 102, W - 128, 2);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('iplstudio.in  ·  Designed & Developed by T-10MPKI  ·  Made in India', 64, H - 52);
+
+  const link = document.createElement('a');
+  link.download = `ipl-studio-${card.teamId.toLowerCase()}-squad-card.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  showToast(`Downloaded ${card.teamId} Squad Card PNG!`, 'ok');
+}
+
+window.exportRatingSquadCard = (teamId) => {
+  const t = state?.ratings?.rankings?.find(x => x.teamId === teamId);
+  if (!t) return;
+  const players = [...(t.bestXI || [])];
+  if (t.impactSub) players.push(t.impactSub);
+  downloadSquadCardPng({
+    teamId: t.teamId,
+    teamName: t.teamName,
+    color: t.color,
+    ownerName: t.ownerName,
+    captainName: t.captain?.name || '',
+    rankLabel: `#${t.rank} OVERALL STANDINGS`,
+    overall: t.overall,
+    grade: t.grade,
+    playing12Rating: t.playing12Rating,
+    squadDepthRating: t.squadDepthRating,
+    squadCount: t.squadCount,
+    metrics: {
+      batting: t.metrics.batting,
+      bowling: t.metrics.bowling,
+      captaincy: t.metrics.captaincy ?? 70,
+      allRound: t.metrics.allRound,
+      depth: t.squadDepthRating
+    },
+    players
+  });
+};
+
+window.exportLiveSquadCard = (teamId) => {
+  const t = state?.teams?.[teamId];
+  if (!t) return;
+  const m = computeLiveSquadMetrics(t);
+  const overall = Math.round((m.batting + m.bowling + m.captaincy + m.allRound + m.depth) / 5);
+  const grade = overall >= 88 ? 'S' : overall >= 80 ? 'A+' : overall >= 72 ? 'A' : overall >= 62 ? 'B+' : 'B';
+  const sorted = [...(t.squad || [])].sort((a, b) => b.ovr - a.ovr);
+  downloadSquadCardPng({
+    teamId: t.id,
+    teamName: t.name,
+    color: t.color,
+    ownerName: t.ownerName || 'Manager',
+    captainName: sorted[0]?.name || '',
+    rankLabel: `LIVE AUCTION SQUAD · ${fmtLakhs(t.purseLakhs)} LEFT`,
+    overall,
+    grade,
+    playing12Rating: Math.round((m.batting + m.bowling + m.captaincy) / 3),
+    squadDepthRating: m.depth,
+    squadCount: t.squad.length,
+    metrics: m,
+    players: sorted.slice(0, 12)
+  });
+};
+
+$('btnExportMyCard')?.addEventListener('click', () => {
+  if (!state?.ratings?.rankings?.length) return;
+  const myTeamId = state.participants[SESSION_ID]?.teamId;
+  const target = state.ratings.rankings.find(x => x.teamId === myTeamId) || state.ratings.rankings[0];
+  if (target) window.exportRatingSquadCard(target.teamId);
+});
+
+// 1-Click Instant Live Demo (Works without Sign-In for Judges + Works Signed-In)
+async function launchQuickDemo(btnEl) {
+  const orig = btnEl?.innerHTML;
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Launching Live Auction...'; }
+  try {
+    if (!AUTH_TOKEN || !CURRENT_USER) {
+      const r = await fetch('/api/auth/guest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error || 'Could not start guest session.');
+      AUTH_TOKEN = d.token;
+      CURRENT_USER = d.user;
+      SESSION_ID = d.user.id;
+      localStorage.setItem('ipl_auth_token', d.token);
+      updateUserUI(d.user);
+    }
+    socket.emit('room:quickDemo', { token: AUTH_TOKEN, preferredTeam: CURRENT_USER?.favoriteTeam || 'RCB' }, (res) => {
+      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig; }
+      if (!res?.ok) return showToast(res?.error || 'Could not launch demo.', 'err');
+      state = res.room;
+      window.history.replaceState({}, '', `/room/${res.code}`);
+      renderAll();
+      showToast('Live Demo started! Tap PLACE BID or press SPACE to bid against 9 AI teams.', 'ok');
+    });
+  } catch (err) {
+    if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig; }
+    showToast(err.message || 'Could not launch demo.', 'err');
+  }
+}
+
+$('btnGuestQuickDemo')?.addEventListener('click', (e) => launchQuickDemo(e.currentTarget));
+$('btnLandingQuickDemo')?.addEventListener('click', (e) => launchQuickDemo(e.currentTarget));
+
+// PWA Service Worker & Install App Button
+let deferredInstallPrompt = null;
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  $('btnInstallPwa')?.classList.remove('hidden');
+});
+$('btnInstallPwa')?.addEventListener('click', async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  $('btnInstallPwa')?.classList.add('hidden');
+});
+
+
+// ============================================================================
+// v10.5 AUCTIONEER LIVE TICKER & COMMENTARY ENGINE
+// ============================================================================
+let lastAuctioneerMsg = '';
+
+function setAuctioneerLine(text, tone = 'normal') {
+  const wrap = $('auctioneerTicker');
+  const line = $('auctioneerLine');
+  if (!wrap || !line || !text) return;
+  wrap.classList.toggle('is-war', tone === 'war');
+  wrap.classList.toggle('is-urgent', tone === 'urgent');
+  wrap.classList.toggle('is-sold', tone === 'sold');
+  if (text === lastAuctioneerMsg) return;
+  lastAuctioneerMsg = text;
+  line.textContent = text;
+  line.classList.remove('auct-anim');
+  void line.offsetWidth;
+  line.classList.add('auct-anim');
+}
+
+function updateAuctioneerCommentary() {
+  if (!state) return;
+  const p = state.currentPlayer;
+  if (!p) return;
+
+  if (state.status === 'PAUSED') {
+    setAuctioneerLine('Clock paused by Host — managers hold your paddles.', 'normal');
+    return;
+  }
+
+  const bid = state.currentBid || 0;
+  const leader = state.highestBidder;
+  const hist = state.bidHistory || [];
+  const tLeft = Number(state.timeLeft ?? 15);
+
+  if (!leader) {
+    if (tLeft <= 4) {
+      setAuctioneerLine(`Final call for ${p.name} at base ${fmtLakhs(p.basePrice)} — going unsold in ${tLeft}s!`, 'urgent');
+    } else {
+      setAuctioneerLine(`On the block: ${p.name} (${p.role}, OVR ${p.ovr}) — opening paddle at ${fmtLakhs(p.basePrice)}.`, 'normal');
+    }
+    return;
+  }
+
+  if (tLeft <= 2) {
+    setAuctioneerLine(`GOING TWICE! ${fmtLakhs(bid)} to ${leader} for ${p.name} — final call!`, 'urgent');
+    return;
+  }
+  if (tLeft <= 5) {
+    setAuctioneerLine(`Going once at ${fmtLakhs(bid)} to ${leader} — any further advance?`, 'urgent');
+    return;
+  }
+
+  // Detect 2-team bidding war or 3+ team scramble
+  const recentTeams = Array.from(new Set(hist.slice(-6).map(b => b.teamId)));
+  if (bid >= 1500) {
+    setAuctioneerLine(`BLOCKBUSTER! Past ₹15 Cr — ${leader} leads at ${fmtLakhs(bid)} for ${p.name}!`, 'war');
+  } else if (recentTeams.length >= 3) {
+    setAuctioneerLine(`Multi-franchise scramble (${recentTeams.slice(0, 3).join(', ')}) — ${leader} surges to ${fmtLakhs(bid)}!`, 'war');
+  } else if (hist.length >= 4 && recentTeams.length === 2) {
+    setAuctioneerLine(`Bidding war between ${recentTeams[0]} and ${recentTeams[1]} — ${fmtLakhs(bid)} and climbing!`, 'war');
+  } else if (hist.length === 1) {
+    setAuctioneerLine(`${leader} opens the bidding for ${p.name} at ${fmtLakhs(bid)}!`, 'normal');
+  } else {
+    setAuctioneerLine(`${leader} raises the paddle to ${fmtLakhs(bid)} for ${p.name}.`, 'normal');
+  }
+}

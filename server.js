@@ -657,11 +657,47 @@ app.get('/api/avatar/:userId', async (req, res) => {
   }
 });
 
+app.post('/api/auth/guest', (req, res) => {
+  const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+  const guest = {
+    id: 'gst_' + crypto.randomBytes(6).toString('hex'),
+    name: cleanName(req.body?.name, `Guest ${suffix.slice(0, 3)}`),
+    email: `guest_${suffix.toLowerCase()}@iplstudio.local`,
+    provider: 'guest',
+    passwordHash: null,
+    picture: null,
+    tagline: 'Instant Live Demo Manager',
+    favoriteTeam: 'RCB',
+    profileCompleted: true,
+    termsAcceptedAt: new Date().toISOString()
+  };
+  usersById.set(guest.id, guest);
+  const token = signToken(tokenPayload(guest));
+  res.json({ ok: true, token, user: publicUser(guest) });
+});
+
 app.get('/api/auth/me', async (req, res) => {
   const hdr = String(req.headers.authorization || '');
   const token = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
   const payload = verifyToken(token);
   if (!payload || !payload.id) return res.status(401).json({ ok: false, error: 'Not authenticated' });
+  if (payload.provider === 'guest') {
+    const g = usersById.get(payload.id);
+    if (g) return res.json({ ok: true, user: publicUser(g) });
+    const restoredGuest = {
+      id: payload.id,
+      name: payload.name || 'Guest Manager',
+      email: payload.email || 'guest@iplstudio.local',
+      provider: 'guest',
+      picture: null,
+      tagline: 'Instant Live Demo Manager',
+      favoriteTeam: 'RCB',
+      profileCompleted: true,
+      termsAcceptedAt: new Date().toISOString()
+    };
+    usersById.set(restoredGuest.id, restoredGuest);
+    return res.json({ ok: true, user: publicUser(restoredGuest) });
+  }
   try {
     const dbUser = await findUserById(payload.id);
     if (!dbUser) return res.status(401).json({ ok: false, error: 'Account not found. Please sign in again.' });
@@ -838,6 +874,87 @@ app.post('/api/auth/profile', async (req, res) => {
 });
 
 // Health check for Render / Cloud Run (verify storage === "postgres")
+app.get('/api/auth/past-games', async (req, res) => {
+  const hdr = String(req.headers.authorization || '');
+  const token = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
+  const payload = verifyToken(token);
+  if (!payload || !payload.id) return res.status(401).json({ ok: false, error: 'Not authenticated.' });
+
+  const uid = payload.id;
+  const byCode = new Map();
+
+  // 1) Collect persisted rooms (PostgreSQL or local data/rooms.json)
+  try {
+    if (dbPool) {
+      await ensureDbReady();
+      const { rows } = await dbPool.query(
+        'SELECT code, state, EXTRACT(EPOCH FROM updated_at) * 1000 AS updated_ms FROM auction_rooms ORDER BY updated_at DESC LIMIT 60'
+      );
+      rows.forEach(r => {
+        if (r.state) byCode.set(r.code, { ...r.state, savedAt: r.state.savedAt || Number(r.updated_ms) || Date.now() });
+      });
+    } else {
+      const localMap = loadLocalRoomsMap();
+      Object.values(localMap).forEach(snap => {
+        if (snap && snap.code) byCode.set(snap.code, snap);
+      });
+    }
+  } catch (err) {
+    console.error('[PastGames] Storage read error:', err.message);
+  }
+
+  // 2) Overlay live in-memory rooms (exclude Demo Preview rooms)
+  for (const room of rooms.values()) {
+    if (room.isDemoMode) continue;
+    const snap = snapshotRoomForStorage(room);
+    if (snap) byCode.set(room.code, snap);
+  }
+
+  const franchiseById = new Map(FRANCHISES.map(f => [f.id, f]));
+  const games = [];
+
+  for (const snap of byCode.values()) {
+    const part = snap.participants?.[uid];
+    if (!part && snap.hostSessionId !== uid) continue;
+
+    const teamId = part?.teamId || null;
+    const team = teamId ? snap.teams?.[teamId] : null;
+    const fMeta = teamId ? franchiseById.get(teamId) : null;
+    const isHost = snap.hostSessionId === uid;
+
+    let rank = null;
+    let overall = null;
+    let grade = null;
+    if (snap.status === 'ENDED' && snap.ratings?.rankings && (snap.ratingsPublished || isHost) && teamId) {
+      const rEntry = snap.ratings.rankings.find(x => x.teamId === teamId);
+      if (rEntry) {
+        rank = rEntry.rank;
+        overall = rEntry.overall;
+        grade = rEntry.grade;
+      }
+    }
+
+    games.push({
+      code: snap.code,
+      status: snap.status || 'LOBBY',
+      isHost,
+      teamId,
+      teamName: fMeta?.name || (teamId || 'Spectator'),
+      teamColor: fMeta?.color || '#334155',
+      teamText: fMeta?.text || '#ffffff',
+      squadCount: Array.isArray(team?.squad) ? team.squad.length : 0,
+      purseLakhs: team?.purseLakhs ?? 0,
+      rank,
+      overall,
+      grade,
+      savedAt: snap.savedAt || Date.now()
+    });
+  }
+
+  games.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+  res.json({ ok: true, games: games.slice(0, 20) });
+});
+
 app.get('/health', async (req, res) => {
   let storage = 'local-json';
   if (dbPool) {
@@ -2854,6 +2971,58 @@ io.on('connection', (socket) => {
     cb?.({ ok: true, code: room.code, sessionId: sid, room: serializeRoom(room) });
   });
 
+  socket.on('room:quickDemo', async ({ token, preferredTeam } = {}, cb) => {
+    const authUser = verifyToken(token);
+    if (!authUser) return cb?.({ ok: false, error: 'Session expired. Tap Try Live Demo again.' });
+    const fullUser = usersById.get(authUser.id) || (await findUserById(authUser.id).catch(() => null)) || authUser;
+    const sid = fullUser.id;
+    const displayName = cleanName(fullUser.name, 'Guest Manager');
+
+    const room = createRoomState(sid, socket.id, displayName, null, {
+      purseCr: 120,
+      timerSec: 12,
+      minSquad: 18,
+      poolMode: 'blitz60',
+      aiBots: true
+    });
+    room.isDemoMode = true;
+    if (room.participants[sid]) {
+      room.participants[sid].picture = getLightweightAvatarUrl(fullUser);
+      room.participants[sid].tagline = fullUser.tagline || 'Live Demo Manager';
+    }
+
+    const fav = String(preferredTeam || fullUser.favoriteTeam || '').toUpperCase();
+    const chosenId = room.teams[fav] ? fav : 'RCB';
+    const myTeam = room.teams[chosenId];
+    myTeam.ownerSessionId = sid;
+    myTeam.ownerName = displayName;
+    myTeam.ownerPicture = getLightweightAvatarUrl(fullUser);
+    myTeam.ownerTagline = fullUser.tagline || 'Live Demo Manager';
+    myTeam.online = true;
+    myTeam.isBot = false;
+    room.participants[sid].teamId = chosenId;
+
+    Object.values(room.teams).forEach(t => {
+      if (t.id !== chosenId) {
+        t.isBot = true;
+        t.ownerName = 'AI Bot';
+        t.online = true;
+      }
+    });
+
+    currentRoomCode = room.code;
+    currentSessionId = sid;
+    socket.join(room.code);
+
+    room.queue = buildQueue('blitz60');
+    room.currentIndex = -1;
+    room.status = 'LIVE';
+    pushSystemMsg(room, `Instant Live Demo launched! You control ${chosenId} against 9 smart AI franchises (60-player Marquee Blitz).`);
+    startTimer(room);
+    loadNextPlayer(room);
+    cb?.({ ok: true, code: room.code, sessionId: sid, room: serializeRoom(room) });
+  });
+
   socket.on('room:join', async ({ token, code }, cb) => {
     const authUser = verifyToken(token);
     if (!authUser) return cb?.({ ok: false, error: 'Please sign in first.' });
@@ -3853,7 +4022,7 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`IPL Auction Studio v10.1 running on http://localhost:${PORT}/room (storage: ${dbPool ? 'PostgreSQL (accounts + rooms)' : 'local JSON'})`);
+  console.log(`IPL Auction Studio v10.5 running on http://localhost:${PORT}/room (storage: ${dbPool ? 'PostgreSQL (accounts + rooms)' : 'local JSON'})`);
 });
 
 let shuttingDown = false;

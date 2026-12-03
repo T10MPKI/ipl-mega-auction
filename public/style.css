@@ -1759,3 +1759,456 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px v
   .slh-big-stat strong { font-size: 28px; }
   .slh-mini-cols { padding-left: 0; border-left: none; gap: 14px; }
 }
+
+
+/* ============================================================================
+   v10.2 CLICKABLE LOGO HOME + MOBILE PROFILE TAB + PAST GAMES HISTORY
+   ============================================================================ */
+.brand { cursor: pointer; }
+.mobile-profile-card { display: none; }
+
+.past-games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 14px;
+}
+.past-game-card {
+  width: 100%; text-align: left; font-family: inherit; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--hairline); border-radius: 14px;
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+  transition: border-color 0.14s, transform 0.14s var(--ease), box-shadow 0.14s;
+}
+.past-game-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.pg-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pg-code { font-size: 13px; font-weight: 800; color: var(--text); }
+.pg-status { font-size: 10.5px; font-weight: 800; padding: 2px 9px; border-radius: var(--radius-pill); text-transform: uppercase; }
+.pg-status.done { background: var(--green-bg); color: var(--green); }
+.pg-status.live { background: var(--red-bg); color: var(--red); }
+.pg-status.active { background: var(--accent-bg); color: var(--accent); }
+.pg-mid { display: flex; align-items: center; gap: 10px; }
+.pg-team-meta strong { display: block; font-size: 14px; font-weight: 800; color: var(--text); }
+.pg-foot {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding-top: 8px; border-top: 1px solid var(--hairline);
+}
+.pg-rank-pill { font-size: 11.5px; font-weight: 800; color: var(--amber); background: var(--amber-bg); padding: 2px 8px; border-radius: var(--radius-pill); }
+.pg-open-cta { font-size: 12px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+
+@media (max-width: 768px) {
+  .mobile-home-tabs { grid-template-columns: repeat(4, 1fr); }
+  .mhome-tab { font-size: 11.5px; padding: 7px 4px; }
+
+  /* Hide inline profile card on Play tab so mobile Play is clean & Profile has its own no-scroll tab */
+  #viewLanding[data-mhome="play"] .home-stadium-banner,
+  #viewLanding[data-mhome="play"] .home-sec-profile { display: none !important; }
+
+  #viewLanding[data-mhome="trophies"] .home-sec-profile,
+  #viewLanding[data-mhome="stats"] .home-sec-profile { display: none !important; }
+
+  #viewLanding[data-mhome="profile"] .home-stadium-banner,
+  #viewLanding[data-mhome="profile"] .launch-studio-band,
+  #viewLanding[data-mhome="profile"] .home-sec-trophies,
+  #viewLanding[data-mhome="profile"] .home-sec-stats { display: none !important; }
+
+  #viewLanding[data-mhome="profile"] .mobile-profile-card {
+    display: flex; flex-direction: column; gap: 14px;
+    background: var(--surface); border: 1px solid var(--hairline);
+    border-radius: 16px; padding: 16px; margin-bottom: 20px;
+  }
+  .mpc-head { display: flex; align-items: center; gap: 14px; }
+  .mpc-info { min-width: 0; }
+  .mpc-actions { display: flex; gap: 8px; }
+}
+
+
+/* ============================================================================
+   v10.3 WAVY, SMOOTH, COLORFUL & UNBOXED LIVE MOTION SYSTEM
+   ============================================================================ */
+@keyframes auroraFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes waveFloatSlow {
+  0%, 100% { transform: translateX(0) scaleY(1); }
+  50% { transform: translateX(-1.5%) scaleY(1.06); }
+}
+
+@keyframes waveFloatFast {
+  0%, 100% { transform: translateX(0) scaleY(1); }
+  50% { transform: translateX(1.5%) scaleY(0.95); }
+}
+
+@keyframes bidPulseGlow {
+  0%, 100% { box-shadow: 0 8px 24px rgba(26, 115, 232, 0.28); }
+  50% { box-shadow: 0 12px 34px rgba(124, 58, 237, 0.42); }
+}
+
+@keyframes smoothRise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Smooth animated colorful stadium aurora banner */
+.home-stadium-banner,
+.auth-hero-pane {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(125deg, #0b132b 0%, #1d4ed8 34%, #6d28d9 68%, #d97706 100%);
+  background-size: 240% 240%;
+  animation: auroraFlow 18s ease-in-out infinite;
+}
+
+.home-stadium-banner {
+  padding-bottom: 76px;
+}
+
+/* Multi-layer animated SVG wave horizon */
+.hero-wave-wrap {
+  position: absolute;
+  left: -3%;
+  right: -3%;
+  bottom: -1px;
+  height: 68px;
+  pointer-events: none;
+  z-index: 2;
+}
+.hero-wave-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.wave-layer { transform-origin: center bottom; }
+.wave-back {
+  fill: var(--bg);
+  opacity: 0.25;
+  animation: waveFloatSlow 9s ease-in-out infinite;
+}
+.wave-mid {
+  fill: var(--bg);
+  opacity: 0.52;
+  animation: waveFloatFast 7s ease-in-out infinite;
+}
+.wave-front {
+  fill: var(--bg);
+  opacity: 1;
+}
+
+/* Subtle section wave separator */
+.section-wave-sep {
+  width: 100%;
+  height: 36px;
+  background: var(--surface-soft);
+  overflow: hidden;
+  line-height: 0;
+}
+.section-wave-sep svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.section-wave-sep path {
+  fill: var(--bg);
+}
+
+/* Colorful, unboxed fluid surfaces & springy hover motion */
+.btn-primary, .btn-gold {
+  background: linear-gradient(135deg, #1a73e8 0%, #4f46e5 100%);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
+}
+.btn-primary:hover:not(:disabled), .btn-gold:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(26, 115, 232, 0.28);
+  filter: brightness(1.04);
+}
+
+.btn-emerald {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+.btn-emerald:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(16, 185, 129, 0.28);
+}
+
+.btn-bid:not(:disabled) {
+  background: linear-gradient(135deg, #1a73e8 0%, #6d28d9 100%);
+  animation: bidPulseGlow 2.8s ease-in-out infinite;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn-bid:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.005);
+}
+
+/* Unboxed Past Games rows — clean open canvas, no rigid AI boxes */
+.past-games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px 28px;
+}
+.past-game-card {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--hairline);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 12px 12px 0;
+  padding: 14px 12px 14px 16px;
+  box-shadow: none;
+  transition: background-color 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-left-color 0.18s ease;
+}
+.past-game-card:hover {
+  background: var(--surface);
+  border-left-color: var(--violet);
+  transform: translateX(4px);
+  box-shadow: none;
+}
+
+/* Unboxed mobile profile header */
+@media (max-width: 768px) {
+  .hero-wave-wrap { height: 40px; }
+  .home-stadium-banner { padding-bottom: 46px; }
+  #viewLanding[data-mhome="profile"] .mobile-profile-card {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--hairline);
+    border-radius: 0;
+    padding: 6px 0 20px;
+    margin-bottom: 20px;
+  }
+}
+
+/* Smooth glassmorphic topbar */
+.topbar {
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+}
+
+/* Smooth entrance for leaderboard & trophy rows */
+.trophy-row, .ipl-stat-row, .past-game-card, .team-card {
+  animation: smoothRise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+
+/* ============================================================================
+   v10.4 COMPETITION & NICHE CRICKET-BROADCAST STYLES
+   ============================================================================ */
+.auth-demo-cta-wrap {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.btn-demo-hero {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #0b132b;
+  font-weight: 800;
+  box-shadow: 0 10px 28px rgba(245, 158, 11, 0.35);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+}
+.btn-demo-hero:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 34px rgba(245, 158, 11, 0.5);
+  filter: brightness(1.06);
+}
+
+/* Confetti Canvas & Franchise-Tinted Gavel Overlay */
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 101;
+}
+.gavel-card {
+  position: relative;
+  z-index: 102;
+  border-top: 5px solid var(--gavel-accent, var(--accent));
+}
+.gavel-card.is-sold {
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45), 0 0 0 2px var(--gavel-accent, var(--accent));
+}
+.gavel-crest-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+/* 5-Axis SVG Radar Chart in Final Standings & Squad Inspector */
+.rank-analytics-split {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.rank-radar-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 6px;
+}
+.radar-svg {
+  color: var(--text);
+  display: block;
+  overflow: visible;
+}
+.squad-radar-bar {
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface-soft);
+}
+.squad-radar-inner {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.squad-radar-svg-wrap {
+  flex-shrink: 0;
+}
+.squad-radar-stats {
+  flex: 1;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.srs-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.srs-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.srs-role-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.srs-role-pills .ret-role-tag {
+  width: auto;
+  padding: 3px 9px;
+}
+
+/* Niche Cricket Seam Divider Accent on Live Stage */
+.player-stage {
+  border-top: 3px dashed rgba(245, 158, 11, 0.35);
+  padding-top: 14px;
+}
+
+@media (max-width: 820px) {
+  .rank-analytics-split {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .squad-radar-bar {
+    padding: 12px 16px;
+  }
+}
+
+
+/* ============================================================================
+   v10.5 AUCTIONEER LIVE TICKER & COMMENTARY LINE
+   ============================================================================ */
+@keyframes auctSlideIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.auctioneer-ticker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.13) 0%, var(--surface-soft) 55%);
+  border-left: 3px solid #f59e0b;
+  min-height: 38px;
+  overflow: hidden;
+}
+.auctioneer-ticker.is-war {
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.14) 0%, var(--surface-soft) 60%);
+  border-left-color: #ef4444;
+}
+.auctioneer-ticker.is-urgent {
+  background: linear-gradient(90deg, rgba(220, 38, 38, 0.18) 0%, var(--surface-soft) 65%);
+  border-left-color: #dc2626;
+}
+.auctioneer-ticker.is-sold {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.16) 0%, var(--surface-soft) 65%);
+  border-left-color: #10b981;
+}
+
+.auct-mic-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.18);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+[data-theme="dark"] .auct-mic-badge {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.22);
+}
+.auctioneer-ticker.is-war .auct-mic-badge,
+.auctioneer-ticker.is-urgent .auct-mic-badge {
+  color: var(--red);
+  background: var(--red-bg);
+}
+.auctioneer-ticker.is-sold .auct-mic-badge {
+  color: var(--green);
+  background: var(--green-bg);
+}
+
+.auct-mic-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulseDot 1.4s infinite;
+}
+
+.auct-line {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.auct-line.auct-anim {
+  animation: auctSlideIn 0.22s var(--ease) both;
+}
+
+@media (max-width: 768px) {
+  .auctioneer-ticker {
+    margin-top: 8px;
+    padding: 6px 10px;
+    min-height: 32px;
+    gap: 7px;
+  }
+  .auct-mic-badge {
+    font-size: 9px;
+    padding: 2px 6px;
+  }
+  .auct-line {
+    font-size: 11.5px;
+  }
+}
