@@ -20,11 +20,7 @@ const DISCONNECT_GRACE_MS = 60000;
 const TRANSITION_DELAY_MS = 2500;
 
 app.use(express.json());
-// Frontend: "studio" (default, iplstudio.in) or "classic". Both share /public/app.js and this server's rules.
-const SITE = (process.env.SITE || 'studio').toLowerCase() === 'classic' ? 'classic' : 'studio';
-const SITE_DIR = path.join(__dirname, SITE === 'studio' ? 'studio' : 'public');
-if (SITE === 'studio') app.use(express.static(SITE_DIR));
-app.use(express.static(path.join(__dirname, 'public'), SITE === 'studio' ? { index: false } : {}));
+app.use(express.static(path.join(__dirname, 'public')));
 
 // =========================================================
 // USER AUTHENTICATION (EMAIL + PASSWORD & GOOGLE SIGN-IN)
@@ -786,7 +782,7 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'API route not found
 
 // SPA fallback for /, /room, /room/:code, and any mistyped paths (prevents "Cannot GET /...")
 app.get('*', (req, res) => {
-  res.sendFile(path.join(SITE_DIR, 'index.html'));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 // ========================
