@@ -3,29 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>IPL Auction Studio</title>
+  <meta name="theme-color" content="#0d1526" id="metaThemeColor" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 3L42 10.5V23.5C42 34.4 34.2 41.8 24 45C13.8 41.8 6 34.4 6 23.5V10.5L24 3Z' fill='%231A73E8'/%3E%3Cpath d='M21 13.5L31.5 24L27.4 28L17 17.6Z' fill='%23F59E0B'/%3E%3Crect x='13' y='33.5' width='14' height='3.2' rx='1.6' fill='%23FDE68A'/%3E%3C/svg%3E" />
+  <title>IPL Auction Studio v10.0 — 2027 Mini &amp; Mega Auction</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=9.0" />
+  <link rel="stylesheet" href="/style.css?v=10.0" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-  <!-- EXPRESSIVE GOOGLE MATERIAL 3 NAVIGATION BAR -->
+  <!-- FULL-BLEED STUDIO NAVIGATION BAR -->
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14.5 13.5 19 18a2 2 0 0 1-2.83 2.83l-4.5-4.5"/>
-            <path d="m11 6 7 7-3.5 3.5-7-7L11 6Z"/>
-            <path d="M2 21h10"/>
-          </svg>
-        </span>
+        <span class="brand-logo-wrap"><svg class="studio-logo-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="iasBg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E40AF"/>
+      <stop offset="55%" stop-color="#1A73E8"/>
+      <stop offset="100%" stop-color="#5B21B6"/>
+    </linearGradient>
+    <linearGradient id="iasGold" x1="12" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <path d="M24 3L42 10.5V23.5C42 34.4 34.2 41.8 24 45C13.8 41.8 6 34.4 6 23.5V10.5L24 3Z" fill="url(#iasBg)"/>
+  <path d="M24 5.5L39.5 12V23.2C39.5 32.6 32.8 39.2 24 42.2C15.2 39.2 8.5 32.6 8.5 23.2V12L24 5.5Z" stroke="url(#iasGold)" stroke-width="1.6" stroke-opacity="0.85"/>
+  <path d="M21.2 13.5L31.5 23.8L27.4 27.9L17.1 17.6L21.2 13.5Z" fill="url(#iasGold)"/>
+  <path d="M27 24.2L34.2 31.4C35 32.2 35 33.4 34.2 34.2C33.4 35 32.2 35 31.4 34.2L24.2 27L27 24.2Z" fill="#FFFFFF"/>
+  <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
+  <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
+</svg></span>
         <div class="brand-title">
-          <h1>IPL Auction Studio</h1>
-          <span class="badge-edition"><span class="pulse-dot"></span>2027 Edition</span>
+          <div class="brand-wordmark">
+            <h1>IPL Auction Studio</h1>
+            <span class="brand-sub-tag">2027 &middot; v10.0</span>
+          </div>
         </div>
       </div>
 
@@ -34,7 +54,7 @@
           <span class="conn-dot"></span><span id="connText">Connected</span>
         </div>
         <button id="btnRules" class="nav-link-btn">Rules</button>
-        <button id="btnRegister" class="nav-link-btn">333 Players</button>
+        <button id="btnRegister" class="nav-link-btn">344 Players</button>
         <button id="btnTheme" class="icon-btn" title="Switch Light / Dark Appearance" aria-label="Switch Appearance">
           <svg class="ico" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         </button>
@@ -74,16 +94,46 @@
     </div>
   </section>
 
-  <!-- VIEW 0: SIGN IN / CREATE ACCOUNT -->
-  <main id="viewAuth" class="container">
-    <div class="auth-shell">
-      <div class="auth-intro">
-        <div class="dev-hero-pill"><span class="dev-pill-dot"></span>Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
-        <h2 class="hero-display">Step up to the table.</h2>
-        <p class="hero-sub">Sign in to IPL Auction Studio to host rooms, customize your manager profile, and draft your 2027 squad.</p>
+  <!-- VIEW 0: FULL-BLEED SPLIT SIGN IN / CREATE ACCOUNT -->
+  <main id="viewAuth" class="auth-full-layout">
+    <section class="auth-hero-pane">
+      <div class="auth-hero-inner">
+        <div class="auth-logo-hero"><svg class="studio-logo-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="iasBg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E40AF"/>
+      <stop offset="55%" stop-color="#1A73E8"/>
+      <stop offset="100%" stop-color="#5B21B6"/>
+    </linearGradient>
+    <linearGradient id="iasGold" x1="12" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <path d="M24 3L42 10.5V23.5C42 34.4 34.2 41.8 24 45C13.8 41.8 6 34.4 6 23.5V10.5L24 3Z" fill="url(#iasBg)"/>
+  <path d="M24 5.5L39.5 12V23.2C39.5 32.6 32.8 39.2 24 42.2C15.2 39.2 8.5 32.6 8.5 23.2V12L24 5.5Z" stroke="url(#iasGold)" stroke-width="1.6" stroke-opacity="0.85"/>
+  <path d="M21.2 13.5L31.5 23.8L27.4 27.9L17.1 17.6L21.2 13.5Z" fill="url(#iasGold)"/>
+  <path d="M27 24.2L34.2 31.4C35 32.2 35 33.4 34.2 34.2C33.4 35 32.2 35 31.4 34.2L24.2 27L27 24.2Z" fill="#FFFFFF"/>
+  <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
+  <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
+</svg></div>
+        <div class="dev-hero-pill light"><span class="dev-pill-dot gold-dot"></span><strong>v10.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
+        <h2 class="hero-display light">IPL Auction Studio.</h2>
+        <p class="hero-sub light">Play the official <strong>IPL 2027 Mini Auction</strong> with all 184 real retentions, official purses &amp; pre-auction trading — or unlock all 344 players for a full Mega Auction.</p>
+        <div class="auth-highlight-strip">
+          <div><strong class="mono">184</strong><span>Official 2027 Retentions</span></div>
+          <div><strong class="mono">160</strong><span>Released Auction Pool</span></div>
+          <div><strong class="mono">Pre + Post</strong><span>Live Trade Windows</span></div>
+        </div>
       </div>
+    </section>
 
-      <div class="auth-card surface-card">
+    <section class="auth-form-pane">
+      <div class="auth-form-inner">
+        <h3 class="section-title" style="font-size:26px;margin-bottom:4px;">Step up to the table</h3>
+        <p class="muted" style="margin-bottom:20px;">Sign in to host rooms, customize your manager avatar, and sync franchises across devices.</p>
+
         <div class="segmented-control">
           <button type="button" id="tabSignIn" class="seg-btn active">Sign In</button>
           <button type="button" id="tabSignUp" class="seg-btn">Create Account</button>
@@ -117,228 +167,282 @@
         <div id="googleBtnWrap" class="google-btn-wrap">
           <div id="googleBtnOfficial"></div>
           <button type="button" id="btnGoogleFallback" class="btn btn-secondary btn-full">
-            <svg width="16" height="16" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+            <svg width="16" height="16" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
             <span>Continue with Google</span>
           </button>
           <p class="tiny muted" style="text-align:center;margin-top:4px;">New Google accounts review &amp; accept our <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button> on first sign-in.</p>
         </div>
       </div>
-    </div>
+    </section>
   </main>
 
-  <!-- VIEW 1: RICH COMMAND CENTER HOME PAGE -->
-  <main id="viewLanding" class="container hidden">
-    <!-- Hero + Personalized Manager Banner -->
-    <section class="home-hero-card surface-card">
-      <div class="home-hero-top">
-        <div class="home-hero-copy">
-          <div class="dev-hero-pill"><span class="dev-pill-dot"></span>Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
-          <h2 class="hero-display">IPL Auction Studio.</h2>
-          <p class="hero-sub">Build a championship franchise from 333 unlocked players. Instant batting &amp; bowling career records, live trades, captaincy selection, and 3-tier AI standings.</p>
-        </div>
+  <!-- VIEW 1: FULL-BLEED DYNAMIC BROADCAST COMMAND CENTER (POST SIGN-IN) -->
+  <main id="viewLanding" class="landing-full hidden" data-mhome="play" data-mplay="host">
+    <!-- Mobile Android App Home Section Switcher -->
+    <div class="mobile-home-tabs-wrap">
+      <div class="mobile-home-tabs" id="mobileHomeTabs" role="tablist" aria-label="Home Sections">
+        <button type="button" class="mhome-tab active" data-mhome="play">Play</button>
+        <button type="button" class="mhome-tab" data-mhome="scout">2027 Rosters</button>
+        <button type="button" class="mhome-tab" data-mhome="guide">Marquee</button>
+      </div>
+    </div>
 
-        <div id="homeManagerCard" class="home-manager-card">
-          <div class="hmc-top">
-            <div id="homeMgrAvatar" class="mgr-avatar-lg">M</div>
-            <div class="hmc-info">
-              <span class="hmc-eyebrow">Manager Profile</span>
-              <strong id="homeMgrName">Manager</strong>
-              <p id="homeMgrTagline" class="tiny muted">Add a strategy bio &amp; photo for Final Standings</p>
+    <!-- FULL-BLEED STADIUM NIGHT HERO BANNER (EDGE-TO-EDGE) -->
+    <section class="home-stadium-banner">
+      <div class="home-banner-inner">
+        <div class="home-banner-top">
+          <div class="home-banner-brand">
+            <div class="banner-kicker-row">
+              <span class="live-season-pill"><span class="pulse-dot gold-dot"></span>TATA IPL 2027 MINI AUCTION READY</span>
+              <span class="ver-chip">v10.0 &middot; T-10MPKI &middot; Made in India</span>
+            </div>
+            <h2 class="hero-display light">Command the 2027 Auction Room.</h2>
+            <p class="hero-sub light">Choose official <strong>IPL 2027 Mini Auction</strong> mode with all 184 retained players, real remaining purses &amp; Pre-Auction trading — or launch an open 344-player <strong>Mega Auction</strong>.</p>
+          </div>
+
+          <div id="homeManagerCard" class="home-manager-inline">
+            <div class="hmc-top">
+              <div id="homeMgrAvatar" class="mgr-avatar-lg">M</div>
+              <div class="hmc-info">
+                <span class="hmc-eyebrow light">Active Manager</span>
+                <strong id="homeMgrName">Manager</strong>
+                <p id="homeMgrTagline" class="tiny">Add a strategy bio &amp; photo for Final Standings</p>
+              </div>
+            </div>
+            <div class="hmc-foot">
+              <span id="homeMgrFav" class="hmc-fav-chip light">No Favorite Franchise</span>
+              <button type="button" id="btnHomeEditProfile" class="btn btn-glass btn-xs">Edit Profile</button>
             </div>
           </div>
-          <div class="hmc-foot">
-            <span id="homeMgrFav" class="hmc-fav-chip">No Favorite Franchise</span>
-            <button type="button" id="btnHomeEditProfile" class="btn btn-outline btn-xs">Edit Profile</button>
-          </div>
         </div>
-      </div>
 
-      <div class="studio-spec-grid">
-        <div class="spec-tile blue"><strong class="mono">333</strong><span>Unlocked Players</span></div>
-        <div class="spec-tile emerald"><strong class="mono">₹120–130 Cr</strong><span>2027 Purse Cap</span></div>
-        <div class="spec-tile amber"><strong class="mono">11 + 4 + C</strong><span>Match Sheet</span></div>
-        <div class="spec-tile violet"><strong class="mono">3 Boards</strong><span>XII · Squad · Combined</span></div>
+        <!-- Edge-to-Edge Telemetry Ribbon -->
+        <div class="banner-telemetry-bar">
+          <div class="bt-item"><strong class="mono">184</strong><span>Official 2027 Retained</span></div>
+          <div class="bt-item"><strong class="mono">₹297.95 Cr</strong><span>Combined 2027 Purse</span></div>
+          <div class="bt-item"><strong class="mono">Pre &amp; Post</strong><span>Trade Windows</span></div>
+          <div class="bt-item"><strong class="mono">344</strong><span>Full Player Register</span></div>
+          <div class="bt-item"><strong class="mono">3 Boards</strong><span>XII · Squad · Combined</span></div>
+        </div>
       </div>
     </section>
 
-    <!-- Host & Join Action Grid -->
-    <div class="hero-grid">
-      <section class="surface-card action-card-blue">
-        <div class="action-card-head">
-          <span class="action-ico blue">
-            <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-          </span>
+    <!-- FULL-WIDTH EDGE-TO-EDGE LAUNCH STUDIO (ZERO BOXES — HAIRLINE SPLIT) -->
+    <section class="fluid-band launch-studio-band">
+      <div class="fluid-inner">
+        <!-- Mobile Android Segmented Switcher for Host vs Join -->
+        <div class="mobile-play-seg segmented-control" id="mobilePlaySeg">
+          <button type="button" class="seg-btn active" data-mplay="host">Host Room</button>
+          <button type="button" class="seg-btn" data-mplay="join">Join Room</button>
+        </div>
+
+        <div class="launch-split">
+          <!-- LEFT: HOST A ROOM -->
+          <div class="launch-pane launch-host-pane">
+            <div class="pane-kicker-row">
+              <span class="eyebrow-pill">Host an Auction Room</span>
+              <span class="tiny muted">Instant 6-character invite code</span>
+            </div>
+
+            <!-- Interactive Mode Selector (IPL 2027 Mini Auction vs Mega Auction) -->
+            <div class="mode-selector-row" id="modeSelectorRow">
+              <button type="button" class="mode-option active" data-mode="mini2027">
+                <div class="mode-opt-top">
+                  <strong>IPL 2027 Mini Auction</strong>
+                  <span class="mode-badge gold">OFFICIAL</span>
+                </div>
+                <span>All 184 real retentions · Official purses · Pre &amp; Post Trade Window</span>
+              </button>
+              <button type="button" class="mode-option" data-mode="mega">
+                <div class="mode-opt-top">
+                  <strong>IPL Mega Auction</strong>
+                  <span class="mode-badge blue">OPEN</span>
+                </div>
+                <span>All 344 players unlocked · Fresh ₹120 Cr squads from scratch</span>
+              </button>
+            </div>
+            <input type="hidden" id="createMode" value="mini2027" />
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="createName">Host Display Name</label>
+                <input id="createName" type="text" placeholder="Your name" maxlength="20" />
+              </div>
+              <div class="form-group">
+                <label for="createTimer">Bid Timer</label>
+                <select id="createTimer">
+                  <option value="10">10 seconds</option>
+                  <option value="15" selected>15 seconds</option>
+                  <option value="20">20 seconds</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row" id="megaOnlyRow">
+              <div class="form-group">
+                <label for="createPurse">Purse (₹ Cr)</label>
+                <input id="createPurse" type="number" value="130" min="60" max="200" disabled />
+              </div>
+              <div class="form-group">
+                <label for="createPool">Player Pool</label>
+                <select id="createPool">
+                  <option value="full333" selected>Full Register (160 Released / 344 Total)</option>
+                  <option value="top120">Top 120 Players</option>
+                  <option value="blitz60">Quick 60-Player Blitz</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="createMinSquad">Minimum Squad</label>
+                <select id="createMinSquad">
+                  <option value="18" selected>18 Players (IPL Standard)</option>
+                  <option value="20">20 Players</option>
+                </select>
+              </div>
+              <div class="form-group" style="justify-content:flex-end;">
+                <label class="toggle-row" style="margin:8px 0;">
+                  <input id="createBots" type="checkbox" checked />
+                  <span>AI managers for open teams</span>
+                </label>
+              </div>
+            </div>
+
+            <p id="modeHintText" class="tiny muted" style="margin-bottom:10px;">IPL 2027 Mode pre-loads each team's real retained roster &amp; remaining purse (₹8.75 Cr – ₹47.45 Cr) and lets you open a Pre-Auction Trade Window after claiming franchises.</p>
+
+            <button id="btnCreateRoom" class="btn btn-primary btn-lg btn-full">Create IPL 2027 Mini Auction Room</button>
+          </div>
+
+          <!-- RIGHT: JOIN OR RESUME ROOM -->
+          <div class="launch-pane launch-join-pane">
+            <div class="pane-kicker-row">
+              <span class="eyebrow-pill emerald">Join or Resume</span>
+              <span class="tiny muted">Multi-day room persistence</span>
+            </div>
+            <h3 class="card-title" style="margin-bottom:4px;">Enter a Room Code</h3>
+            <p class="muted tiny" style="margin-bottom:14px;">Join a friend's live room or resume a paused multi-day auction using the same 6-character code.</p>
+
+            <div class="form-group">
+              <label for="joinCode">6-Character Room Code</label>
+              <input id="joinCode" type="text" placeholder="X7K9P2" maxlength="6" class="code-input mono" />
+            </div>
+
+            <button id="btnJoinRoom" class="btn btn-emerald btn-lg btn-full">Join Auction Room</button>
+            <p id="landingError" class="error-text"></p>
+
+            <div class="quick-rules-open">
+              <div class="qr-head">
+                <strong>2027 Mini Auction Highlights</strong>
+                <button class="link-btn" onclick="openRulesModal()">Full Rulebook &rsaquo;</button>
+              </div>
+              <ul>
+                <li><strong>Pre &amp; Post Trades:</strong> Trade retained players right after claiming franchises, and again after the auction.</li>
+                <li><strong>Official Purse Cap:</strong> ₹130 Cr total cap; teams enter with real Nov 2026 remaining budgets.</li>
+                <li><strong>Slabs &amp; Limits:</strong> +5L / +10L / +20L / +25L increments · 18–25 squad · max 8 Overseas.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FULL-WIDTH INTERACTIVE IPL 2027 RETENTION EXPLORER (ZERO BORING SPACE!) -->
+    <section class="fluid-band tinted-band home-sec-scout">
+      <div class="fluid-inner">
+        <div class="home-section-head">
           <div>
-            <h3 class="card-title">Host an Auction Room</h3>
-            <p class="muted tiny">Configure purse, bid timer, and pool size, then share your 6-character code.</p>
+            <span class="eyebrow-pill amber">Official Nov 2026 BCCI / IPL List</span>
+            <h3 class="section-title" style="font-size:26px;">IPL 2027 Franchise Retentions &amp; Purses</h3>
           </div>
+          <button type="button" class="link-btn" onclick="$('btnRegister').click()">Browse All 344 Players &rsaquo;</button>
         </div>
 
-        <div class="form-group">
-          <label for="createName">Host Display Name</label>
-          <input id="createName" type="text" placeholder="Your name" maxlength="20" />
+        <!-- Clickable 10-Franchise Crest Selector Strip -->
+        <div id="homeFranchiseStrip" class="home-franchise-bar"></div>
+
+        <!-- Live Interactive Retained Roster Drawer for the Selected Franchise -->
+        <div id="homeRetentionBoard" class="home-retention-board">
+          <div class="muted tiny">Loading official IPL 2027 retention lists...</div>
         </div>
+      </div>
+    </section>
 
-        <div class="form-row">
-          <div class="form-group">
-            <label for="createPurse">Purse (₹ Cr)</label>
-            <input id="createPurse" type="number" value="120" min="60" max="200" />
-          </div>
-          <div class="form-group">
-            <label for="createTimer">Bid Timer</label>
-            <select id="createTimer">
-              <option value="10">10 seconds</option>
-              <option value="15" selected>15 seconds</option>
-              <option value="20">20 seconds</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="createPool">Player Pool</label>
-            <select id="createPool">
-              <option value="full333" selected>Full 333-Player Register</option>
-              <option value="top120">Top 120 Players</option>
-              <option value="blitz60">Quick 60-Player Blitz</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="createMinSquad">Minimum Squad</label>
-            <select id="createMinSquad">
-              <option value="18" selected>18 Players (IPL Standard)</option>
-              <option value="20">20 Players</option>
-            </select>
-          </div>
-        </div>
-
-        <label class="toggle-row">
-          <input id="createBots" type="checkbox" checked />
-          <span>Assign AI managers to unclaimed franchises</span>
-        </label>
-
-        <button id="btnCreateRoom" class="btn btn-primary btn-full btn-lg">Create Auction Room</button>
-      </section>
-
-      <section class="surface-card action-card-emerald">
-        <div class="action-card-head">
-          <span class="action-ico emerald">
-            <svg class="ico" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
-          </span>
+    <!-- FULL-WIDTH 2027 RELEASED & MARQUEE SPOTLIGHT -->
+    <section class="fluid-band home-sec-guide">
+      <div class="fluid-inner">
+        <div class="home-section-head">
           <div>
-            <h3 class="card-title">Join or Resume a Room</h3>
-            <p class="muted tiny">Enter a 6-character code to join live or pick up a saved multi-day room.</p>
+            <span class="eyebrow-pill violet">2027 Mini Auction Pool &amp; Icons</span>
+            <h3 class="section-title" style="font-size:26px;">Headline Released Stars &amp; Marquee Icons</h3>
           </div>
+          <span class="tiny muted">Tap any player for full Batting &amp; Bowling career breakdown</span>
+        </div>
+        <div id="homeMarqueeGrid" class="home-marquee-grid">
+          <div class="muted tiny">Loading player spotlight...</div>
         </div>
 
-        <div class="form-group">
-          <label for="joinCode">6-Character Room Code</label>
-          <input id="joinCode" type="text" placeholder="X7K9P2" maxlength="6" class="code-input mono" />
-        </div>
-
-        <button id="btnJoinRoom" class="btn btn-emerald btn-full btn-lg">Join Room</button>
-        <p id="landingError" class="error-text"></p>
-
-        <div class="quick-rules-box">
-          <div class="qr-head">
-            <strong>2027 Auction Snapshot</strong>
-            <button class="link-btn" onclick="openRulesModal()">Full Rulebook &rsaquo;</button>
+        <!-- Open 4-Step Editorial Journey -->
+        <div class="journey-grid" style="margin-top:36px;padding-top:28px;border-top:1px solid var(--hairline);">
+          <div class="journey-card blue">
+            <span class="journey-step mono">01</span>
+            <h4>Claim &amp; Pre-Trade</h4>
+            <p class="tiny muted">Pick your franchise crest with real 2027 retentions and negotiate pre-auction trades immediately.</p>
           </div>
-          <ul>
-            <li>Slabs: +5L (&lt;1 Cr), +10L (1–2 Cr), +20L (2–5 Cr), +25L (5 Cr+).</li>
-            <li>18–25 squad, max 8 Overseas (4 in XI), ₹30L reserve guard per open slot.</li>
-            <li>Multi-day rooms auto-pause when empty &amp; resume next day with the same code.</li>
-          </ul>
-        </div>
-      </section>
-    </div>
-
-    <!-- 10 Franchises Crest Showcase -->
-    <section class="home-section">
-      <div class="home-section-head">
-        <div>
-          <span class="eyebrow-pill amber">10 Official Franchises</span>
-          <h3 class="card-title">Pick Your Crest in the Lobby</h3>
-        </div>
-        <button type="button" class="link-btn" onclick="$('btnRegister').click()">Browse 333-Player Register &rsaquo;</button>
-      </div>
-      <div id="homeFranchiseStrip" class="home-franchise-strip"></div>
-    </section>
-
-    <!-- Marquee Player Spotlight -->
-    <section class="home-section">
-      <div class="home-section-head">
-        <div>
-          <span class="eyebrow-pill violet">2027 Marquee Spotlight</span>
-          <h3 class="card-title">Scout Top Stars Before the Gavel</h3>
-        </div>
-        <span class="tiny muted">Tap any player for full Batting &amp; Bowling career stats</span>
-      </div>
-      <div id="homeMarqueeGrid" class="home-marquee-grid">
-        <div class="muted tiny">Loading marquee register...</div>
-      </div>
-    </section>
-
-    <!-- 4-Step Studio Journey -->
-    <section class="home-section">
-      <div class="journey-grid">
-        <div class="journey-card blue">
-          <span class="journey-step mono">01</span>
-          <h4>Live Auction Stage</h4>
-          <p class="tiny muted">Real-time bid clock, IPL increment slabs, instant batting &amp; bowling stats, and 2-option withdraw.</p>
-        </div>
-        <div class="journey-card emerald">
-          <span class="journey-step mono">02</span>
-          <h4>Post-Auction Trade Desk</h4>
-          <p class="tiny muted">Swap players, make all-cash bids, or bundle player + cash with live purse validation.</p>
-        </div>
-        <div class="journey-card amber">
-          <span class="journey-step mono">03</span>
-          <h4>Match Sheet &amp; Captaincy</h4>
-          <p class="tiny muted">Set 11 starters, 4 Impact subs, batting order, Powerplay/Middle/Death bowlers, and Captain (C).</p>
-        </div>
-        <div class="journey-card violet">
-          <span class="journey-step mono">04</span>
-          <h4>3-Tier AI Standings</h4>
-          <p class="tiny muted">Championship podiums and full scouting reports across Combined (60/40), Playing XII, and Squad Depth.</p>
+          <div class="journey-card emerald">
+            <span class="journey-step mono">02</span>
+            <h4>Live Auction Stage</h4>
+            <p class="tiny muted">60fps real-time bidding, IPL slabs, instant dual career stats, and two-option withdraw.</p>
+          </div>
+          <div class="journey-card amber">
+            <span class="journey-step mono">03</span>
+            <h4>Post-Trade &amp; Match Sheet</h4>
+            <p class="tiny muted">Complete final swaps, lock 11 Starters + 4 Impact subs, bowling phases, and your Captain (C).</p>
+          </div>
+          <div class="journey-card violet">
+            <span class="journey-step mono">04</span>
+            <h4>3-Tier AI Standings</h4>
+            <p class="tiny muted">Championship podiums and scouting reports across Combined (60/40), Playing XII, and Squad Depth.</p>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- VIEW 2: LOBBY -->
+  <!-- VIEW 2: FULL-WIDTH LOBBY -->
   <main id="viewLobby" class="container hidden">
     <div class="section-header-bar">
       <div>
-        <span class="eyebrow-pill">Franchise Selection</span>
+        <span class="eyebrow-pill" id="lobbyModeBadge">Franchise Selection</span>
         <h2 class="section-title">Choose your franchise.</h2>
-        <p class="muted">Select an IPL franchise crest below. Unclaimed teams can be managed automatically.</p>
+        <p class="muted" id="lobbyModeSub">Select an IPL franchise crest below. Unclaimed teams can be managed automatically.</p>
       </div>
       <div class="lobby-actions">
         <button class="btn btn-secondary" onclick="openRulesModal()">Rules</button>
         <div id="hostLobbyControls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button id="btnPreviewDemo" class="btn btn-outline">Preview Trade &amp; Ratings</button>
+          <button id="btnOpenPreTrades" class="btn btn-emerald hidden">Open Pre-Auction Trades</button>
+          <button id="btnPreviewDemo" class="btn btn-outline">Preview Post-Auction</button>
           <button id="btnStartAuction" class="btn btn-primary">Start Auction</button>
         </div>
       </div>
     </div>
 
-    <div class="rules-strip surface-card">
-      <div class="rule-pill">Purse <strong id="lobbyPurse">₹120 Cr</strong></div>
+    <div class="rules-strip">
+      <div class="rule-pill">Format <strong id="lobbyFormatText">IPL 2027 Mini Auction</strong></div>
+      <div class="rule-pill">Purse Cap <strong id="lobbyPurse">₹130 Cr</strong></div>
       <div class="rule-pill">Timer <strong id="lobbyTimer">15s</strong></div>
       <div class="rule-pill">Squad <strong id="lobbySquad">18–25</strong> (Max 8 OS)</div>
       <div class="rule-pill">Reserve Guard <strong>₹30L / slot</strong></div>
-      <div class="rule-pill">Pool <strong>All 333 Players Unlocked</strong></div>
     </div>
 
     <div id="franchiseGrid" class="franchise-grid"></div>
   </main>
 
-  <!-- VIEW 3: LIVE AUCTION ARENA -->
+  <!-- VIEW 3: FULL-WIDTH LIVE AUCTION ARENA -->
   <main id="viewArena" class="arena-layout hidden">
     <!-- TOP DECK: UPCOMING IN THIS SET -->
     <section class="top-broadcast-deck">
-      <div class="ticker-card surface-card">
+      <div class="ticker-card">
         <div class="ticker-head">
           <span class="ticker-title">Upcoming in this set <span class="rand-pill">Random Draw</span></span>
           <span id="upcomingSetCount" class="mono muted tiny">0 remaining</span>
@@ -350,7 +454,7 @@
     </section>
 
     <!-- Left Column: Franchises -->
-    <aside class="surface-card sidebar-left">
+    <aside class="sidebar-left">
       <div class="sidebar-head">
         <h3>Franchises</h3>
         <span class="muted tiny">Inspect</span>
@@ -360,11 +464,16 @@
 
     <!-- Center Stage -->
     <section class="stage-center">
-      <div id="hostControlsBar" class="host-bar surface-card hidden">
-        <button type="button" id="btnMobileHostToggle" class="mobile-host-toggle">
-          <span class="host-tag" style="margin:0;">Host Controls</span>
-          <span id="mobileHostChevron" class="tiny muted">&#9662;</span>
-        </button>
+      <div id="hostSheetBackdrop" class="host-sheet-backdrop hidden"></div>
+      <div id="hostControlsBar" class="host-bar hidden">
+        <div class="sheet-drag-handle" aria-hidden="true"></div>
+        <div class="mobile-host-sheet-head">
+          <button type="button" id="btnMobileHostToggle" class="mobile-host-toggle">
+            <span class="host-tag" style="margin:0;">Host Controls</span>
+            <span id="mobileHostChevron" class="tiny muted">&#9662;</span>
+          </button>
+          <button type="button" id="btnCloseHostSheet" class="btn-modal-close mobile-only-flex" aria-label="Close Host Controls">&times;</button>
+        </div>
         <div class="host-bar-controls">
           <button id="btnPause" class="btn btn-secondary btn-xs">Pause</button>
           <button id="btnUndoBid" class="btn btn-secondary btn-xs" title="Undo last bid">Undo Bid</button>
@@ -397,14 +506,15 @@
         </div>
       </div>
 
-      <div class="player-stage surface-card">
+      <div class="player-stage">
         <div class="stage-meta">
           <span id="setBadge" class="pill-set">Set 1: Marquee Superstars</span>
           <div class="stage-meta-right">
-            <span class="su-pill sold mono">Sold <strong id="arenaSoldCount">0</strong></span>
-            <span class="su-pill unsold mono">Unsold <strong id="arenaUnsoldCount">0</strong></span>
-            <span id="queueProgress" class="mono muted tiny">1 / 333</span>
+            <span class="su-pill sold mono">S <strong id="arenaSoldCount">0</strong></span>
+            <span class="su-pill unsold mono">U <strong id="arenaUnsoldCount">0</strong></span>
+            <span id="queueProgress" class="mono muted tiny">1 / 344</span>
             <span id="pauseBadge" class="pause-pill hidden">Paused</span>
+            <button type="button" id="btnOpenHostSheet" class="btn-host-chip hidden">Host</button>
           </div>
         </div>
 
@@ -436,6 +546,9 @@
             </div>
           </div>
         </div>
+
+        <!-- Mobile Instant 3-Stat Snapshot (Visible with Zero Scrolling) -->
+        <div id="mobileQuickStats" class="mobile-quick-stats" onclick="if(state?.currentPlayer?.name) openPlayerDetail(state.currentPlayer.name)"></div>
 
         <!-- Scout Note -->
         <div id="scoutBriefBox" class="scout-brief-box">
@@ -509,7 +622,7 @@
     </section>
 
     <!-- Right Column: Room Feed -->
-    <aside class="surface-card sidebar-right">
+    <aside class="sidebar-right">
       <div class="sidebar-head">
         <h3>Room Feed</h3>
         <div class="quick-reacts">
@@ -549,7 +662,7 @@
 
     <!-- LOWER DECK: LATEST BUYS -->
     <section class="lower-broadcast-deck">
-      <div class="ticker-card surface-card">
+      <div class="ticker-card">
         <div class="ticker-head">
           <span class="ticker-title">Latest Buys</span>
           <span id="latestBuysCount" class="mono muted tiny">0 sold</span>
@@ -576,9 +689,9 @@
       </div>
     </div>
 
-    <div id="accelStatusBar" class="surface-card xi-status-bar"></div>
+    <div id="accelStatusBar" class="xi-status-bar"></div>
 
-    <div id="accelPickerWrap" class="surface-card">
+    <div id="accelPickerWrap">
       <div class="xi-builder-top">
         <div>
           <h3 id="accelTeamTitle" class="card-title">Select Nominations</h3>
@@ -605,33 +718,40 @@
     </div>
   </main>
 
-  <!-- VIEW 3.2: POST-AUCTION TRADE WINDOW -->
-  <main id="viewTrades" class="container hidden view-animate">
+  <!-- VIEW 3.2: PRE-AUCTION & POST-AUCTION TRADE WINDOW -->
+  <main id="viewTrades" class="container hidden view-animate" data-mtrade="build">
     <div class="section-header-bar">
       <div>
-        <span class="eyebrow-pill emerald">Post-Auction Desk</span>
-        <h2 class="section-title">Trade Window</h2>
-        <p class="muted">Swap players, make all-cash bids from remaining purse, or bundle player + cash before locking Match Sheets.</p>
+        <span class="eyebrow-pill emerald" id="tradeWindowEyebrow">Post-Auction Desk</span>
+        <h2 class="section-title" id="tradeWindowTitle">Trade Window</h2>
+        <p class="muted" id="tradeWindowSub">Swap players, make all-cash bids from remaining purse, or bundle player + cash before locking Match Sheets.</p>
       </div>
       <div id="hostTradeCtrls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" id="btnBackToLobbyTrades" class="btn btn-secondary btn-sm hidden">&lsaquo; Back to Lobby</button>
         <button type="button" class="btn btn-secondary btn-sm btn-exit-demo hidden">Exit Demo</button>
         <button id="btnCloseTrades" class="btn btn-primary">Proceed to Match Sheet &rsaquo;</button>
       </div>
     </div>
 
-    <div id="tradeStatusStrip" class="trade-status-strip surface-card">
+    <div id="tradeStatusStrip" class="trade-status-strip">
       <div class="trade-status-left">
         <span id="tradeMyPurseInfo" class="muted">Remaining Purse: ₹0.00 Cr</span>
       </div>
       <div id="tradeTeamQuickBar" class="trade-team-quickbar"></div>
     </div>
 
+    <!-- Mobile Android Trade Tab Switcher -->
+    <div class="mobile-trade-seg segmented-control" id="mobileTradeSeg">
+      <button type="button" class="seg-btn active" data-mtrade="build">Build Offer</button>
+      <button type="button" class="seg-btn" data-mtrade="ledger">Trade Ledger</button>
+    </div>
+
     <div class="trade-grid">
-      <section class="surface-card trade-builder-card">
+      <section class="trade-builder-card">
         <div class="trade-card-head">
           <div>
             <h3 class="card-title">Build a Trade Offer</h3>
-            <p class="muted tiny">All deals validate the 18-player minimum, 25-player cap, and 8-overseas limit.</p>
+            <p class="muted tiny" id="tradeRulesNote">All deals validate the 25-player cap, 8-overseas limit, and available purse.</p>
           </div>
         </div>
 
@@ -674,7 +794,7 @@
         <button type="button" id="btnProposeTrade" class="btn btn-primary btn-lg btn-full">Send Trade Proposal</button>
       </section>
 
-      <section class="surface-card trade-ledger-card">
+      <section class="trade-ledger-card">
         <div class="trade-card-head">
           <div>
             <h3 class="card-title">Trade Ledger</h3>
@@ -699,7 +819,7 @@
     </div>
   </main>
 
-  <!-- VIEW 3.5: MATCH SHEET (STARTING XI + 4 IMPACT + CAPTAIN + ORDER) -->
+  <!-- VIEW 3.5: MATCH SHEET -->
   <main id="viewSelectXI" class="container hidden">
     <div class="section-header-bar">
       <div>
@@ -713,9 +833,9 @@
       </div>
     </div>
 
-    <div id="xiStatusBar" class="surface-card xi-status-bar"></div>
+    <div id="xiStatusBar" class="xi-status-bar"></div>
 
-    <div id="xiBuilderWrap" class="surface-card">
+    <div id="xiBuilderWrap">
       <div class="xi-builder-top">
         <div>
           <h3 id="xiTeamTitle" class="card-title">Your Squad</h3>
@@ -757,7 +877,7 @@
   <!-- VIEW 4: FINAL FRANCHISE STANDINGS (3 LEADERBOARDS) -->
   <main id="viewRatings" class="container hidden view-animate">
     <!-- Non-Host Waiting Screen while AI evaluates -->
-    <div id="ratingsWaitCard" class="surface-card ratings-wait-card hidden">
+    <div id="ratingsWaitCard" class="ratings-wait-card hidden">
       <div class="ai-thinking-spinner" aria-hidden="true"></div>
       <span class="eyebrow-pill violet" style="margin-bottom:10px;">AI Scouting Engine</span>
       <h2 class="section-title" style="font-size:28px;">Finalizing official franchise standings</h2>
@@ -765,10 +885,10 @@
     </div>
 
     <!-- Host-Only Private Review Banner before Publishing -->
-    <div id="hostPublishBanner" class="surface-card host-publish-banner hidden">
+    <div id="hostPublishBanner" class="host-publish-banner hidden">
       <div>
         <strong>Host Private Review</strong>
-        <p class="muted tiny" style="margin-top:2px;">Review the 3 leaderboards (Combined, Playing XII, and Squad Depth) below, then publish when ready.</p>
+        <p class="muted tiny" style="margin-top:2px;">Review the 3 leaderboards (Combined, Playing XII, and Squad Depth) below. Once published, standings are permanently locked.</p>
       </div>
       <button type="button" id="btnPublishRatings" class="btn btn-primary">Publish Final Standings</button>
     </div>
@@ -799,7 +919,7 @@
         <span class="muted tiny" id="rankingsCountLabel">All Franchise Evaluations</span>
       </div>
 
-      <!-- Top 3 Championship Podium (Updates per Active Leaderboard!) -->
+      <!-- Top 3 Championship Podium -->
       <div id="ratingsPodium" class="ratings-podium"></div>
 
       <!-- Key Auction Awards -->
@@ -812,7 +932,26 @@
   <!-- FOOTER -->
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>IPL Auction Studio &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span>
+      <span class="footer-brand-line"><svg class="studio-logo-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="iasBg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E40AF"/>
+      <stop offset="55%" stop-color="#1A73E8"/>
+      <stop offset="100%" stop-color="#5B21B6"/>
+    </linearGradient>
+    <linearGradient id="iasGold" x1="12" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <path d="M24 3L42 10.5V23.5C42 34.4 34.2 41.8 24 45C13.8 41.8 6 34.4 6 23.5V10.5L24 3Z" fill="url(#iasBg)"/>
+  <path d="M24 5.5L39.5 12V23.2C39.5 32.6 32.8 39.2 24 42.2C15.2 39.2 8.5 32.6 8.5 23.2V12L24 5.5Z" stroke="url(#iasGold)" stroke-width="1.6" stroke-opacity="0.85"/>
+  <path d="M21.2 13.5L31.5 23.8L27.4 27.9L17.1 17.6L21.2 13.5Z" fill="url(#iasGold)"/>
+  <path d="M27 24.2L34.2 31.4C35 32.2 35 33.4 34.2 34.2C33.4 35 32.2 35 31.4 34.2L24.2 27L27 24.2Z" fill="#FFFFFF"/>
+  <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
+  <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
+</svg> <span>IPL Auction Studio <strong>v10.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
@@ -893,7 +1032,7 @@
       <div class="modal-head">
         <div>
           <h3>Terms &amp; Conditions and Fair Play Policy</h3>
-          <p class="muted tiny">IPL Auction Studio &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
+          <p class="muted tiny">IPL Auction Studio v10.0 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
         </div>
         <button id="closeTermsModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
@@ -937,19 +1076,18 @@
       <div class="modal-head">
         <div>
           <h3>Official Auction Rules &amp; 3-Tier Evaluation System</h3>
-          <p class="muted tiny">2027 Season Framework &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</p>
+          <p class="muted tiny">Version 10.0 &middot; TATA IPL 2027 Mini &amp; Mega Auction Framework &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</p>
         </div>
         <button id="closeRulesModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body rules-body">
         <div class="rules-grid">
           <div class="rule-card">
-            <h4>1. Purse, Squad Minimum &amp; Overseas Rules</h4>
+            <h4>1. IPL 2027 Mini Auction &amp; Mega Auction Modes</h4>
             <ul>
-              <li><strong>Auction Purse:</strong> ₹120 Cr mega-auction default (configurable ₹60–₹200 Cr, including the ₹130 Cr 2027 cycle cap).</li>
-              <li><strong>Squad Size:</strong> Minimum 18 and maximum 25 players per franchise.</li>
-              <li><strong>Reserve Guard:</strong> Automatically reserves ₹30L per open slot up to 18 and shows your live Safe Max Bid.</li>
-              <li><strong>Overseas Cap:</strong> Maximum 8 Overseas (OS) players per squad and 4 OS in the Playing XI.</li>
+              <li><strong>IPL 2027 Mini Auction:</strong> Pre-loads all 184 official November 2026 retained players and real remaining purses under the ₹130 Cr cap (LSG ₹47.45 Cr to GT ₹8.75 Cr). Only released &amp; unretained players enter the auction pool.</li>
+              <li><strong>Mega Auction Mode:</strong> Unlocks all 344 players with configurable ₹60–₹200 Cr fresh purses (₹120 Cr standard).</li>
+              <li><strong>Squad Size &amp; Reserve Guard:</strong> 18–25 players (max 8 Overseas, 4 OS in XI). Automatically reserves ₹30L per open slot up to 18.</li>
             </ul>
           </div>
 
@@ -967,20 +1105,20 @@
           </div>
 
           <div class="rule-card">
-            <h4>3. Bidding, Instant Stats &amp; Multi-Day Resume</h4>
+            <h4>3. Pre-Auction &amp; Post-Auction Trade Windows</h4>
             <ul>
-              <li><strong>Instant Career Records:</strong> Complete Batting and Bowling career stats appear immediately on stage across IPL, T20I, and Domestic/T20.</li>
-              <li><strong>Two-Option Withdraw:</strong> Pass temporarily (can rejoin unless all pass) or withdraw permanently on the active player.</li>
-              <li><strong>Accelerated Round:</strong> Each franchise may nominate up to 10 unsold players for the Accelerated Round.</li>
-              <li><strong>Multi-Day Persistence:</strong> Live rooms auto-pause when everyone exits and resume cleanly with the same Room Code.</li>
+              <li><strong>Pre-Auction Trade Desk (2027 Mini Mode):</strong> Immediately after claiming franchises in the Lobby, managers can trade retained players (swaps, all-cash, or player + cash) before the Mini Auction starts.</li>
+              <li><strong>Post-Auction Trade Desk:</strong> Opens again after the gavel falls so franchises can finalize roster balance before locking Match Sheets.</li>
+              <li><strong>Accelerated &amp; Multi-Day Resume:</strong> Up to 10 unsold nominations per team, plus automatic room pause &amp; 14-day resume.</li>
             </ul>
           </div>
 
           <div class="rule-card">
-            <h4>4. Trade Desk, Captaincy &amp; Match Sheet</h4>
+            <h4>4. Match Sheet (11 + 4 + C) &amp; Captaincy</h4>
             <ul>
-              <li><strong>Post-Auction Trade Window:</strong> Negotiate player-for-player swaps, all-cash deals, or player + cash packages with real-time cap validation.</li>
-              <li><strong>Match Sheet (11 + 4 + C):</strong> Select 11 Starters (max 4 OS), 4 Impact Players, Batting Order (#1–#11), Bowling Phases (Powerplay, Middle, Death), and designate your <strong>Captain (C)</strong>.</li>
+              <li><strong>Starting XI &amp; Impact:</strong> Select 11 Starters (max 4 Overseas) and 4 Impact Players.</li>
+              <li><strong>Tactics:</strong> Arrange Batting Order (#1–#11), assign Powerplay / Middle / Death bowlers, and appoint your <strong>Captain (C)</strong>.</li>
+              <li><strong>Instant Career Stats:</strong> Complete Batting and Bowling career records appear immediately across IPL, T20I, and Domestic T20.</li>
             </ul>
           </div>
         </div>
@@ -1038,15 +1176,15 @@
     </div>
   </div>
 
-  <!-- 333-PLAYER REGISTER MODAL -->
+  <!-- 344-PLAYER REGISTER MODAL -->
   <div id="registerModal" class="modal hidden">
     <div class="modal-card modal-wide">
       <div class="modal-head">
-        <h3>333-Player Register</h3>
+        <h3>344-Player Register (2027 Retentions &amp; Pool)</h3>
         <button id="closeRegisterModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
       <div class="filter-bar">
-        <input id="regSearch" type="text" placeholder="Search player, country, or ex-franchise..." />
+        <input id="regSearch" type="text" placeholder="Search player, country, or IPL 2027 team..." />
         <select id="regSet">
           <option value="">All 8 Sets</option>
           <option value="1">Set 1: Marquee</option>
@@ -1081,30 +1219,29 @@
     </div>
   </div>
 
-  <!-- MATERIAL 3 MOBILE NAVIGATION BAR -->
+  <!-- MATERIAL 3 EXPRESSIVE ANDROID NAVIGATION BAR -->
   <nav id="mobileBottomNav" class="mobile-bottom-nav hidden" aria-label="Arena Navigation">
     <button type="button" class="mnav-btn active" data-mview="stage">
-      <svg class="mnav-svg" viewBox="0 0 24 24"><path d="M14.5 13.5 19 18a2 2 0 0 1-2.83 2.83l-4.5-4.5"/><path d="m11 6 7 7-3.5 3.5-7-7L11 6Z"/><path d="M2 21h10"/></svg>
+      <span class="mnav-pill"><svg class="mnav-svg" viewBox="0 0 24 24"><path d="M14.5 13.5 19 18a2 2 0 0 1-2.83 2.83l-4.5-4.5"/><path d="m11 6 7 7-3.5 3.5-7-7L11 6Z"/><path d="M2 21h10"/></svg></span>
       <span class="mnav-lbl">Stage</span>
     </button>
     <button type="button" class="mnav-btn" data-mview="purses">
-      <svg class="mnav-svg" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span class="mnav-pill"><svg class="mnav-svg" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
       <span class="mnav-lbl">Teams</span>
     </button>
     <button type="button" class="mnav-btn" data-mview="chat">
-      <svg class="mnav-svg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span class="mnav-pill"><svg class="mnav-svg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span id="mnavChatDot" class="mnav-dot hidden"></span></span>
       <span class="mnav-lbl">Chat</span>
-      <span id="mnavChatDot" class="mnav-dot hidden"></span>
     </button>
     <button type="button" class="mnav-btn" data-mview="ticker">
-      <svg class="mnav-svg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-      <span class="mnav-lbl">Buys &amp; Set</span>
+      <span class="mnav-pill"><svg class="mnav-svg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>
+      <span class="mnav-lbl">Feed</span>
     </button>
   </nav>
 
   <!-- TOAST CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=9.1"></script>
+  <script src="/app.js?v=10.0"></script>
 </body>
 </html>

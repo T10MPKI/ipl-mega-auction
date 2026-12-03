@@ -21,7 +21,28 @@ let soundEnabled = true;
 let lastBioPlayer = null;
 let lastBuysRenderKey = '';
 let lastUpcomingRenderKey = '';
+let lastLobbyRenderKey = '';
+let lastPursesRenderKey = '';
+let lastStagePlayerKey = '';
+let lastChatRenderKey = '';
+let lastOnlineRenderKey = '';
+let lastRatingsRenderKey = '';
+let renderScheduled = false;
 let allPlayersCache = [];
+let ipl2027PursesCache = {
+  CSK: 2805, DC: 3950, GT: 875, KKR: 4165, LSG: 4745,
+  MI: 3025, PBKS: 1860, RCB: 1415, RR: 2705, SRH: 4015
+};
+let selectedHomeRetentionTeam = 'CSK';
+
+function scheduleRenderAll() {
+  if (renderScheduled) return;
+  renderScheduled = true;
+  requestAnimationFrame(() => {
+    renderScheduled = false;
+    renderAll();
+  });
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -64,14 +85,9 @@ function getFranchiseCrestSvg(teamId) {
     LSG: `<path d="M14 29c6-6 12-6 18 0 6-6 12-6 18 0-5 7-11 11-18 15-7-4-13-8-18-15Z" fill="#F97316" stroke="#FFFFFF" stroke-width="1.8"/><circle cx="32" cy="28" r="5" fill="#FFFFFF"/><circle cx="32" cy="28" r="2.4" fill="#0057E2"/>`
   };
   return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${f.id} crest">
-    <defs>
-      <linearGradient id="g_${f.id}" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="${f.color}"/>
-        <stop offset="100%" stop-color="${f.secondary}" stop-opacity="0.92"/>
-      </linearGradient>
-    </defs>
-    <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#g_${f.id})"/>
-    <rect x="4" y="4" width="56" height="56" rx="14" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>
+    <rect x="2" y="2" width="60" height="60" rx="16" fill="${f.color}"/>
+    <path d="M18 2h28a16 16 0 0 1 16 16v28a16 16 0 0 1-16 16H34L62 18V18A16 16 0 0 0 46 2H18Z" fill="${f.secondary}" opacity="0.24"/>
+    <rect x="3.5" y="3.5" width="57" height="57" rx="14.5" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>
     ${emblems[teamId] || `<text x="32" y="38" text-anchor="middle" fill="#fff" font-size="18" font-weight="800" font-family="sans-serif">${f.id}</text>`}
   </svg>`;
 }
@@ -227,19 +243,81 @@ function updateUserUI(user) {
   }
 }
 
+window.selectHomeRetentionTeam = (teamId) => {
+  selectedHomeRetentionTeam = teamId;
+  document.querySelectorAll('#homeFranchiseStrip .home-franchise-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.team === teamId);
+  });
+  renderHomeRetentionBoard(teamId);
+};
+
+function renderHomeRetentionBoard(teamId) {
+  const board = $('homeRetentionBoard');
+  if (!board) return;
+  const f = FRANCHISE_MAP[teamId] || FRANCHISE_DIRECTORY[0];
+  const roster = allPlayersCache
+    .filter(p => p.retainedBy === f.id)
+    .sort((a, b) => (b.retentionPrice || 0) - (a.retentionPrice || 0) || b.ovr - a.ovr);
+  const purse = ipl2027PursesCache[f.id] ?? 3000;
+  const osCount = roster.filter(p => p.overseas).length;
+  const slotsLeft = Math.max(0, 25 - roster.length);
+  const osLeft = Math.max(0, 8 - osCount);
+
+  if (roster.length === 0) {
+    board.innerHTML = '<div class="muted tiny">Loading official retained roster...</div>';
+    return;
+  }
+
+  board.innerHTML = `
+    <div class="ret-board-head" style="--team-accent:${f.color};">
+      <div class="ret-head-left">
+        ${renderFranchiseCrest(f.id, 'lg')}
+        <div>
+          <h4 style="font-size:19px;font-weight:800;letter-spacing:-0.02em;">${escapeHtml(f.name)} (${f.id})</h4>
+          <p class="tiny muted">Official TATA IPL 2027 Retained Squad &middot; Tap any player for full Batting &amp; Bowling stats</p>
+        </div>
+      </div>
+      <div class="ret-head-stats">
+        <div class="ret-stat-col"><span>Purse Left</span><strong class="mono" style="color:var(--accent);">${fmtLakhs(purse)}</strong></div>
+        <div class="ret-stat-col"><span>Retained</span><strong class="mono">${roster.length} / 25</strong></div>
+        <div class="ret-stat-col"><span>Overseas</span><strong class="mono">${osCount} / 8</strong></div>
+        <div class="ret-stat-col"><span>Slots Open</span><strong class="mono">${slotsLeft} (${osLeft} OS)</strong></div>
+      </div>
+    </div>
+    <div class="ret-roster-grid">
+      ${roster.map(p => `
+        <button type="button" class="ret-player-row" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
+          <div class="ret-p-left">
+            <span class="ret-role-tag ${p.role}">${p.role}</span>
+            <div class="ret-p-name">
+              <strong>${escapeHtml(p.name)}</strong>
+              <span>${escapeHtml(p.country)}${p.overseas ? ' &middot; OS' : ''} &middot; OVR ${p.ovr}</span>
+            </div>
+          </div>
+          <span class="ret-price mono">${fmtLakhs(p.retentionPrice || p.basePrice)}</span>
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+
 function renderHomeCommandCenter() {
   const strip = $('homeFranchiseStrip');
   if (strip && !strip.dataset.built) {
     strip.dataset.built = '1';
-    strip.innerHTML = FRANCHISE_DIRECTORY.map((f, i) => `
-      <div class="home-franchise-pill" style="--team-accent:${f.color};animation:m3FadeUp 0.28s var(--ease-google) ${i * 35}ms both;">
-        ${renderFranchiseCrest(f.id, 'md')}
-        <div>
-          <strong>${f.id}</strong>
-          <span>${f.short}</span>
-        </div>
-      </div>
-    `).join('');
+    strip.innerHTML = FRANCHISE_DIRECTORY.map(f => {
+      const purse = ipl2027PursesCache[f.id] ?? 3000;
+      const isAct = f.id === selectedHomeRetentionTeam;
+      return `
+        <button type="button" class="home-franchise-tab ${isAct ? 'active' : ''}" data-team="${f.id}" style="--team-accent:${f.color};" onclick="selectHomeRetentionTeam('${f.id}')">
+          ${renderFranchiseCrest(f.id, 'sm')}
+          <div class="hft-meta">
+            <strong>${f.id}</strong>
+            <span class="mono">${fmtLakhs(purse)}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
   }
 
   if (!homeMarqueeLoaded) {
@@ -250,21 +328,35 @@ function renderHomeCommandCenter() {
           const r = await fetch('/api/players');
           const d = await r.json();
           allPlayersCache = d.players || [];
+          if (d.ipl2027Purses) ipl2027PursesCache = d.ipl2027Purses;
         }
+        renderHomeRetentionBoard(selectedHomeRetentionTeam);
         const grid = $('homeMarqueeGrid');
         if (!grid) return;
-        const featured = [...allPlayersCache]
-          .filter(p => p.set === 1 || p.ovr >= 94)
+        // Showcase top Released Stars entering the 2027 Mini Auction + Marquee Icons
+        const releasedStars = [...allPlayersCache]
+          .filter(p => !p.retainedBy)
           .sort((a, b) => b.ovr - a.ovr)
-          .slice(0, 6);
-        grid.innerHTML = featured.map((p, i) => {
+          .slice(0, 4);
+        const marqueeIcons = [...allPlayersCache]
+          .filter(p => p.retainedBy && p.ovr >= 94)
+          .sort((a, b) => b.ovr - a.ovr)
+          .slice(0, 4);
+        const featured = [...releasedStars, ...marqueeIcons];
+        grid.innerHTML = featured.map(p => {
           const ipl = p.stats?.ipl || {};
           const isBowl = p.role === 'BOWL';
+          const statusBadge = p.retainedBy
+            ? `<span class="spot-badge retained">Retained ${p.retainedBy}</span>`
+            : `<span class="spot-badge released">2027 Auction Pool</span>`;
           return `
-            <div class="marquee-spot-card" style="animation:m3FadeUp 0.3s var(--ease-google) ${i * 55}ms both;" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
+            <div class="marquee-spot-card" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
               <div class="msc-top">
                 <div>
-                  <strong style="font-size:15.5px;">${escapeHtml(p.name)}</strong>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <strong style="font-size:15.5px;">${escapeHtml(p.name)}</strong>
+                    ${statusBadge}
+                  </div>
                   <div class="tiny muted">${escapeHtml(p.country)} &middot; ${p.role} &middot; Base ${fmtLakhs(p.basePrice)}</div>
                 </div>
                 <span class="msc-ovr mono">OVR ${p.ovr}</span>
@@ -281,8 +373,8 @@ function renderHomeCommandCenter() {
                 `}
               </div>
               <div class="tiny muted" style="display:flex;justify-content:space-between;align-items:center;">
-                <span>2026: ${escapeHtml((ipl.season2026 || 'Marquee Star').slice(0, 36))}</span>
-                <span style="color:var(--accent);font-weight:700;">Stats &rsaquo;</span>
+                <span>2026: ${escapeHtml((ipl.season2026 || 'Marquee Star').slice(0, 38))}</span>
+                <span style="color:var(--accent);font-weight:700;">Career Stats &rsaquo;</span>
               </div>
             </div>
           `;
@@ -291,6 +383,8 @@ function renderHomeCommandCenter() {
         homeMarqueeLoaded = false;
       }
     })();
+  } else {
+    renderHomeRetentionBoard(selectedHomeRetentionTeam);
   }
 }
 
@@ -530,11 +624,40 @@ $('btnSignOut').onclick = () => {
   } catch {}
 })();
 
+// Auction Format Selector (IPL 2027 Mini Auction vs Full Mega Auction)
+function setCreateAuctionMode(mode) {
+  const isMini = mode === 'mini2027';
+  if ($('createMode')) $('createMode').value = isMini ? 'mini2027' : 'mega';
+  document.querySelectorAll('#modeSelectorRow .mode-option').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === (isMini ? 'mini2027' : 'mega'));
+  });
+  if ($('createPurse')) {
+    $('createPurse').value = isMini ? '130' : '120';
+    $('createPurse').disabled = isMini;
+  }
+  if ($('modeHintText')) {
+    $('modeHintText').textContent = isMini
+      ? 'IPL 2027 Mode pre-loads all 184 real retained players & official purses (₹8.75 Cr – ₹47.45 Cr), and lets you open a Pre-Auction Trade Window after claiming franchises.'
+      : 'Mega Auction Mode unlocks all 344 players with fresh ₹60–₹200 Cr purses so every franchise builds from zero.';
+  }
+  if ($('btnCreateRoom')) {
+    $('btnCreateRoom').textContent = isMini
+      ? 'Create IPL 2027 Mini Auction Room'
+      : 'Create Full Mega Auction Room';
+  }
+}
+
+document.querySelectorAll('#modeSelectorRow .mode-option').forEach(btn => {
+  btn.onclick = () => setCreateAuctionMode(btn.dataset.mode);
+});
+
 // Create Room
 $('btnCreateRoom').onclick = () => {
   const name = $('createName').value.trim() || CURRENT_USER?.name || 'Host';
+  const auctionMode = $('createMode')?.value || 'mini2027';
   const settings = {
-    purseCr: Number($('createPurse').value) || 120,
+    auctionMode,
+    purseCr: auctionMode === 'mini2027' ? 130 : (Number($('createPurse').value) || 120),
     timerSec: Number($('createTimer').value) || 15,
     minSquad: Number($('createMinSquad').value) || 18,
     poolMode: $('createPool').value,
@@ -604,10 +727,15 @@ $('btnSound').onclick = () => {
   $('btnSound').innerHTML = soundEnabled ? SVG_VOL_ON : SVG_VOL_OFF;
 };
 
-// Studio Light (Default) / Broadcast Dark Theme Switcher
+// Studio Light (Default) / Broadcast Dark Theme Switcher + Android Status Bar Theme Color
+function syncThemeMeta(theme) {
+  const m = $('metaThemeColor');
+  if (m) m.setAttribute('content', theme === 'dark' ? '#0b0f17' : '#ffffff');
+}
 (function initTheme() {
   const saved = localStorage.getItem('ipl_auction_theme') || 'light';
   document.documentElement.setAttribute('data-theme', saved);
+  syncThemeMeta(saved);
   const btn = $('btnTheme');
   if (btn) btn.innerHTML = saved === 'dark' ? SVG_SUN : SVG_MOON;
 })();
@@ -617,6 +745,7 @@ $('btnTheme').onclick = () => {
   const next = cur === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
   localStorage.setItem('ipl_auction_theme', next);
+  syncThemeMeta(next);
   $('btnTheme').innerHTML = next === 'dark' ? SVG_SUN : SVG_MOON;
   showToast(next === 'dark' ? 'Dark appearance enabled' : 'Light appearance enabled', 'info');
 };
@@ -627,6 +756,20 @@ $('btnStartAuction').onclick = () => {
     if (!res?.ok && res?.error) showToast(res.error, 'err');
   });
 };
+
+$('btnOpenPreTrades')?.addEventListener('click', () => {
+  socket.emit('host:openPreTrades', {}, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast('IPL 2027 Pre-Auction Trade Window is now OPEN!', 'ok');
+  });
+});
+
+$('btnBackToLobbyTrades')?.addEventListener('click', () => {
+  socket.emit('host:backToLobbyFromPreTrades', {}, (res) => {
+    if (!res?.ok && res?.error) return showToast(res.error, 'err');
+    showToast('Returned to Franchise Selection Lobby.', 'info');
+  });
+});
 
 $('btnPreviewDemo')?.addEventListener('click', () => {
   if (!confirm('Launch Post-Auction Preview Mode? This creates sample 18-player squads so you can test the Trade Window, Match Sheet (11 + 4), and AI Rankings, then return to a fresh Lobby.')) return;
@@ -798,7 +941,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 // Socket Broadcasts
 socket.on('room:update', (room) => {
   state = room;
-  renderAll();
+  scheduleRenderAll();
 });
 
 socket.on('auction:tick', ({ timeLeft }) => {
@@ -844,19 +987,28 @@ function renderAll() {
   $('viewArena').classList.toggle('hidden', !inArena);
   $('viewArena').setAttribute('data-mview', activeMobileView);
   $('mobileBottomNav')?.classList.toggle('hidden', !inArena);
+  const inTrades = (state.status === 'TRADE_WINDOW' || state.status === 'PRE_TRADE_WINDOW');
   $('viewAccelNominate').classList.toggle('hidden', state.status !== 'ACCEL_NOMINATE');
-  $('viewTrades').classList.toggle('hidden', state.status !== 'TRADE_WINDOW');
+  $('viewTrades').classList.toggle('hidden', !inTrades);
   $('viewSelectXI').classList.toggle('hidden', state.status !== 'SELECT_XI');
   $('viewRatings').classList.toggle('hidden', state.status !== 'ENDED');
 
   if (state.status === 'LOBBY') {
+    const isMini2027 = state.settings?.auctionMode === 'mini2027';
     $('hostLobbyControls').classList.toggle('hidden', !isHost);
+    $('btnOpenPreTrades')?.classList.toggle('hidden', !(isHost && isMini2027));
+    if ($('lobbyModeBadge')) $('lobbyModeBadge').textContent = isMini2027 ? 'IPL 2027 Mini Auction · Official Retentions' : 'IPL Mega Auction · All 344 Unlocked';
+    if ($('lobbyModeSub')) $('lobbyModeSub').textContent = isMini2027
+      ? 'Claim your franchise with its real Nov 2026 retained squad & remaining purse. Open the Pre-Auction Trade Window to swap players before bidding starts.'
+      : 'Select an IPL franchise crest below. Unclaimed teams can be managed automatically.';
+    if ($('lobbyFormatText')) $('lobbyFormatText').textContent = isMini2027 ? 'IPL 2027 Mini Auction (184 Retained)' : 'Full Mega Auction (344 Unlocked)';
     $('lobbyPurse').textContent = `₹${state.settings.purseCr} Cr`;
     $('lobbyTimer').textContent = `${state.settings.timerSec}s`;
     $('lobbySquad').textContent = `${state.settings.minSquad}–${state.settings.maxSquad}`;
     renderLobby();
   } else if (state.status === 'LIVE' || state.status === 'PAUSED') {
     $('hostControlsBar').classList.toggle('hidden', !isHost);
+    $('btnOpenHostSheet')?.classList.toggle('hidden', !isHost);
     $('btnPause').textContent = state.status === 'PAUSED' ? 'Resume' : 'Pause';
     $('pauseBadge').classList.toggle('hidden', state.status !== 'PAUSED');
     $('unsoldCount').textContent = state.unsoldCount;
@@ -875,7 +1027,7 @@ function renderAll() {
     $('hostAccelCtrls').classList.toggle('hidden', !isHost);
     $('btnUndoAccel')?.classList.toggle('hidden', !state.hasPreAccelSnapshot);
     renderAccelNominate();
-  } else if (state.status === 'TRADE_WINDOW') {
+  } else if (state.status === 'TRADE_WINDOW' || state.status === 'PRE_TRADE_WINDOW') {
     $('hostTradeCtrls').classList.toggle('hidden', !isHost);
     renderTradeWindow();
   } else if (state.status === 'SELECT_XI') {
@@ -891,23 +1043,35 @@ function renderAll() {
 }
 
 function renderLobby() {
-  const myTeamId = state.participants[SESSION_ID]?.teamId;
+  const myTeamId = state.participants[SESSION_ID]?.teamId || '';
+  const isMini2027 = state.settings?.auctionMode === 'mini2027';
+  const teamsArr = Object.values(state.teams);
+  const lobbyKey = (isMini2027 ? 'M|' : 'F|') + myTeamId + '|' + teamsArr.map(t => `${t.id}:${t.ownerSessionId || ''}:${t.ownerName || ''}:${t.ownerPicture || ''}:${t.purseLakhs}:${t.squad.length}`).join('|');
+  if (lobbyKey === lastLobbyRenderKey) return;
+  lastLobbyRenderKey = lobbyKey;
+
   const grid = $('franchiseGrid');
   grid.innerHTML = '';
-  Object.values(state.teams).forEach((t, idx) => {
+  teamsArr.forEach((t) => {
     const div = document.createElement('div');
     const isMine = t.id === myTeamId;
     const claimed = Boolean(t.ownerSessionId);
+    const osCnt = t.overseasCount ?? t.squad.filter(p => p.overseas).length;
     div.className = `team-card ${isMine ? 'mine' : claimed ? 'claimed' : ''}`;
     div.style.setProperty('--team-color', t.color);
-    div.style.animation = `m3FadeUp 0.28s var(--ease-google) ${idx * 30}ms both`;
     div.innerHTML = `
       <div class="team-card-head">
         ${renderFranchiseCrest(t.id, 'lg')}
-        <span class="team-badge" style="background:${t.color};color:${t.text}">${t.id}</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          ${isMini2027 && t.squad.length > 0 ? `<button type="button" class="btn-inspect-mini" onclick="event.stopPropagation();inspectTeamById('${t.id}')">Squad (${t.squad.length})</button>` : ''}
+          <span class="team-badge" style="background:${t.color};color:${t.text}">${t.id}</span>
+        </div>
       </div>
       <h4>${t.name}</h4>
-      <p class="muted mono" style="margin-top:4px;">Purse: ${fmtLakhs(t.purseLakhs)}</p>
+      <div class="lobby-team-stats">
+        <span class="mono"><strong>${fmtLakhs(t.purseLakhs)}</strong> purse</span>
+        ${isMini2027 ? `<span class="tiny muted">${t.squad.length}/25 retained &middot; ${osCnt}/8 OS</span>` : ''}
+      </div>
       <div class="team-claim-row ${isMine ? 'is-mine' : claimed ? 'is-claimed' : 'is-open'}">
         ${claimed ? renderAvatarHtml(t.ownerName, t.ownerPicture, 'mgr-avatar-sm') : ''}
         <span>${isMine ? `Your Franchise (${escapeHtml(t.ownerName)})` : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Tap to Claim Franchise'}</span>
@@ -923,75 +1087,89 @@ function renderLobby() {
 }
 
 function renderArena() {
-  const list = $('teamPurseList');
-  list.innerHTML = '';
-  Object.values(state.teams).forEach(t => {
-    const item = document.createElement('div');
-    item.className = `purse-item ${state.highestBidder === t.id ? 'leading' : ''}`;
-    const pct = Math.min(100, Math.round((t.squad.length / state.settings.maxSquad) * 100));
-    item.innerHTML = `
-      <div class="purse-top">
-        <div>
-          <span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span>
-          ${renderFranchiseCrest(t.id, 'xs')}
-          <span class="purse-team-pill" style="background:${t.color};color:${t.text}">${t.id}</span>
-          <span class="muted tiny">(${escapeHtml(t.ownerName || 'Open')})</span>
+  // 1) Franchises rail: rebuild ONLY when purse/squad/online/leader changes
+  const teamsArr = Object.values(state.teams);
+  const pursesKey = (state.highestBidder || '') + '|' + teamsArr.map(t =>
+    `${t.id}:${t.purseLakhs}:${t.squad.length}:${t.overseasCount}:${t.online ? 1 : 0}:${t.isBot ? 1 : 0}:${t.ownerName || ''}`
+  ).join('|');
+
+  if (pursesKey !== lastPursesRenderKey) {
+    lastPursesRenderKey = pursesKey;
+    const list = $('teamPurseList');
+    list.innerHTML = '';
+    teamsArr.forEach(t => {
+      const item = document.createElement('div');
+      item.className = `purse-item ${state.highestBidder === t.id ? 'leading' : ''}`;
+      const pct = Math.min(100, Math.round((t.squad.length / state.settings.maxSquad) * 100));
+      item.innerHTML = `
+        <div class="purse-top">
+          <div class="purse-id-group">
+            <span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span>
+            ${renderFranchiseCrest(t.id, 'xs')}
+            <strong class="purse-code">${t.id}</strong>
+            <span class="muted tiny purse-owner">${escapeHtml(t.ownerName || 'Open')}</span>
+          </div>
+          <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
         </div>
-        <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
-      </div>
-      <div class="tiny muted" style="display:flex;justify-content:space-between;margin-top:4px;">
-        <span class="${t.squad.length >= (state.settings.minSquad || 18) ? 'text-success' : ''}">Squad ${t.squad.length}/${state.settings.maxSquad} ${t.squad.length >= (state.settings.minSquad || 18) ? '✓' : `(min ${state.settings.minSquad || 18})`}</span>
-        <span>OS ${t.overseasCount}/${state.settings.maxOverseas}</span>
-      </div>
-      <div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%"></div></div>
-    `;
-    item.onclick = () => openSquadModal(t);
-    list.appendChild(item);
-  });
+        <div class="tiny muted" style="display:flex;justify-content:space-between;margin-top:4px;">
+          <span class="${t.squad.length >= (state.settings.minSquad || 18) ? 'text-success' : ''}">Squad ${t.squad.length}/${state.settings.maxSquad} ${t.squad.length >= (state.settings.minSquad || 18) ? '✓' : `(min ${state.settings.minSquad || 18})`}</span>
+          <span>OS ${t.overseasCount}/${state.settings.maxOverseas}</span>
+        </div>
+        <div class="mini-bar"><div class="mini-bar-fill" style="transform:scaleX(${pct / 100})"></div></div>
+      `;
+      item.onclick = () => openSquadModal(t);
+      list.appendChild(item);
+    });
+  }
 
   const p = state.currentPlayer;
   if (p) {
-    $('setBadge').textContent = state.isAccelerated ? 'Accelerated Round' : (state.setNames[p.set] || `Set ${p.set}`);
-    $('queueProgress').textContent = `PLAYER ${state.currentIndex + 1} / ${state.totalInQueue}`;
-    if ($('arenaSoldCount')) $('arenaSoldCount').textContent = String(state.soldCount || 0);
-    if ($('arenaUnsoldCount')) $('arenaUnsoldCount').textContent = String(state.unsoldCount || 0);
-    $('playerName').textContent = p.name;
-    $('playerOvr').textContent = p.ovr;
-    $('playerForm').textContent = p.form;
-    $('playerForm').className = `form-badge ${p.form}`;
-    $('playerSub').textContent = `${p.country} ${p.overseas ? '(OS)' : '(IND)'} • ${p.role} • ${p.style} • Base ${fmtLakhs(p.basePrice)}`;
+    // 2) Player header + Scout note + Career stats: rebuild ONLY when active player or set changes
+    const stagePlayerKey = `${p.id}|${state.currentIndex}|${state.totalInQueue}|${state.isAccelerated ? 1 : 0}|${state.soldCount}|${state.unsoldCount}`;
+    if (stagePlayerKey !== lastStagePlayerKey) {
+      lastStagePlayerKey = stagePlayerKey;
+      $('setBadge').textContent = state.isAccelerated ? 'Accelerated Round' : (state.setNames[p.set] || `Set ${p.set}`);
+      $('queueProgress').textContent = `${state.currentIndex + 1} / ${state.totalInQueue}`;
+      if ($('arenaSoldCount')) $('arenaSoldCount').textContent = String(state.soldCount || 0);
+      if ($('arenaUnsoldCount')) $('arenaUnsoldCount').textContent = String(state.unsoldCount || 0);
+      $('playerName').textContent = p.name;
+      $('playerOvr').textContent = p.ovr;
+      $('playerForm').textContent = p.form;
+      $('playerForm').className = `form-badge ${p.form}`;
+      $('playerSub').textContent = `${p.country} ${p.overseas ? '(OS)' : '(IND)'} · ${p.role} · ${p.style} · Base ${fmtLakhs(p.basePrice)}`;
 
-    if (p.retainedBy) {
-      $('retainedTag').textContent = `Ex-${p.retainedBy} Retained (Nov 2026) · Unlocked`;
-      $('retainedTag').classList.remove('hidden');
-    } else {
-      $('retainedTag').classList.add('hidden');
+      if (p.retainedBy) {
+        $('retainedTag').textContent = `Ex-${p.retainedBy} Retained · Unlocked`;
+        $('retainedTag').classList.remove('hidden');
+      } else {
+        $('retainedTag').classList.add('hidden');
+      }
+
+      const capBadge = $('playerCapBadge');
+      if (capBadge) {
+        const capVal = p.captaincy || 60;
+        const capLbl = p.captaincyLabel ? ` · ${p.captaincyLabel}` : '';
+        capBadge.textContent = `Captaincy ${capVal}${capLbl}`;
+      }
+
+      $('playerTags').innerHTML = (p.tags || []).map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('');
+      $('playerInitials').textContent = p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+
+      if (lastBioPlayer !== p.name) {
+        lastBioPlayer = p.name;
+        loadLiveBio(p.name);
+      }
+
+      renderScoutBrief(p);
+      renderStats();
     }
 
-    const capBadge = $('playerCapBadge');
-    if (capBadge) {
-      const capVal = p.captaincy || 60;
-      const capLbl = p.captaincyLabel ? ` · ${p.captaincyLabel}` : '';
-      capBadge.textContent = `Captaincy ${capVal}${capLbl}`;
-    }
-
-    $('playerTags').innerHTML = (p.tags || []).map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('');
-    $('playerInitials').textContent = p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-
-    if (lastBioPlayer !== p.name) {
-      lastBioPlayer = p.name;
-      loadLiveBio(p.name);
-    }
-
-    renderScoutBrief(p);
-    renderStats();
-
+    // 3) Live Bid Readout, Tape & Action Buttons (lightweight update on bids)
     $('currentBidText').textContent = state.highestBidder ? fmtLakhs(state.currentBid) : fmtLakhs(p.basePrice);
     $('highestBidderText').textContent = state.highestBidder
-      ? `${state.highestBidder} • ${state.teams[state.highestBidder].ownerName}`
+      ? `${state.highestBidder} · ${state.teams[state.highestBidder].ownerName}`
       : 'Opening Bid';
 
-    // Bid History Tape
     const tape = $('bidTape');
     if (state.bidHistory && state.bidHistory.length > 0) {
       tape.innerHTML = state.bidHistory.slice().reverse().map((b, i) => `
@@ -1030,7 +1208,6 @@ function renderArena() {
       if (btnW.disabled) $('withdrawMenu')?.classList.add('hidden');
     }
 
-    // Show active withdrawn status pills for this player
     const wBar = $('withdrawnListBar');
     if (wBar) {
       const pills = [
@@ -1053,29 +1230,35 @@ function renderArena() {
         ? `${myTeamId} holds the highest bid!`
         : exceedsSafeMax
         ? `Reserve Guard active: ₹${(myTeam.reservedLakhs/100).toFixed(2)} Cr locked for ${Math.max(0, myTeam.slotsToMin - 1)} remaining min-18 slots`
-        : `Bidding as ${myTeamId} • Purse: ${fmtLakhs(myTeam.purseLakhs)}`;
+        : `Bidding as ${myTeamId} · Purse: ${fmtLakhs(myTeam.purseLakhs)}`;
       $('maxAllowedMsg').textContent = `Safe Max Bid: ${fmtLakhs(myTeam.maxAllowedBid)}`;
     }
   }
 
   updateTimerUI();
 
-  // Chat (highlight emoji-only messages nicely)
-  const chatBox = $('chatBox');
-  chatBox.innerHTML = state.chat.map(c => {
-    if (c.system) return `<div class="chat-msg sys">${escapeHtml(c.text)}</div>`;
-    const isShortEmoji = /^[\p{Emoji}‍️\s]{1,8}$/u.test(c.text);
-    return `<div class="chat-msg ${isShortEmoji ? 'emoji-only' : ''}"><span class="who">[${escapeHtml(c.teamId)}] ${escapeHtml(c.sender)}:</span><span>${escapeHtml(c.text)}</span></div>`;
-  }).join('');
-  chatBox.scrollTop = chatBox.scrollHeight;
+  // 4) Chat: rebuild ONLY when chat length or last message changes
+  const chatLen = state.chat ? state.chat.length : 0;
+  const lastMsg = chatLen ? state.chat[chatLen - 1] : null;
+  const chatKey = `${chatLen}|${lastMsg ? (lastMsg.time + ':' + lastMsg.text) : ''}`;
+  if (chatKey !== lastChatRenderKey) {
+    lastChatRenderKey = chatKey;
+    const chatBox = $('chatBox');
+    chatBox.innerHTML = state.chat.map(c => {
+      if (c.system) return `<div class="chat-msg sys">${escapeHtml(c.text)}</div>`;
+      const isShortEmoji = /^[\p{Emoji}\u200d\ufe0f\s]{1,8}$/u.test(c.text);
+      return `<div class="chat-msg ${isShortEmoji ? 'emoji-only' : ''}"><span class="who">[${escapeHtml(c.teamId)}] ${escapeHtml(c.sender)}:</span><span>${escapeHtml(c.text)}</span></div>`;
+    }).join('');
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
   if (activeMobileView === 'chat') {
-    lastSeenChatCount = state.chat.length;
+    lastSeenChatCount = chatLen;
     $('mnavChatDot')?.classList.add('hidden');
-  } else if (state.chat.length > lastSeenChatCount) {
+  } else if (chatLen > lastSeenChatCount) {
     $('mnavChatDot')?.classList.remove('hidden');
   }
 
-  // Lower Broadcast Deck: Latest Buys (Continuous Auto-Scrolling Ticker)
+  // 5) Latest Buys: clean horizontal scrollable flow strip (zero continuous GPU marquee drain!)
   const buys = state.latestBuys || [];
   $('latestBuysCount').textContent = `${state.soldCount || 0} SOLD`;
   const buysKey = buys.map(b => `${b.id}:${b.soldTo}:${b.soldPrice}`).join('|');
@@ -1084,9 +1267,9 @@ function renderArena() {
     lastBuysRenderKey = buysKey;
     const buysStrip = $('latestBuysStrip');
     if (buys.length === 0) {
-      buysStrip.innerHTML = '<span class="muted tiny">No players sold yet — waiting for the first gavel!</span>';
+      buysStrip.innerHTML = '<span class="muted tiny">No players sold yet — waiting for the first gavel.</span>';
     } else {
-      const baseCards = buys.map(b => {
+      buysStrip.innerHTML = `<div class="ticker-flow-row">${buys.map(b => {
         const team = state.teams[b.soldTo];
         const bg = team ? team.color : '#334155';
         const fg = team ? team.text : '#fff';
@@ -1097,46 +1280,38 @@ function renderArena() {
               <span class="buy-team-tag" style="background:${bg};color:${fg}">${escapeHtml(b.soldTo)}</span>
             </div>
             <div class="buy-chip-sub">
-              <span>${b.role} • OVR ${b.ovr}</span>
+              <span>${b.role} · OVR ${b.ovr}</span>
               <strong class="mono gold">${fmtLakhs(b.soldPrice)}</strong>
             </div>
           </div>
         `;
-      }).join('');
-      // Ensure track is always wide enough for a seamless -50% infinite loop
-      const repeatUnit = buys.length < 4 ? baseCards.repeat(Math.ceil(6 / buys.length)) : baseCards;
-      const dur = Math.max(18, (buys.length < 4 ? 6 : buys.length) * 3.6);
-      buysStrip.innerHTML = `<div class="ticker-marquee-track scrolling" style="animation-duration:${dur}s">${repeatUnit}${repeatUnit}</div>`;
+      }).join('')}</div>`;
     }
-
   }
 
-  // Lower Broadcast Deck: Upcoming Players in Current Set (Continuous Auto-Scrolling Ticker)
+  // 6) Upcoming in Set: clean horizontal flow strip
   const upcoming = state.upcomingInSet || [];
-  $('upcomingSetCount').textContent = `${upcoming.length} REMAINING IN SET`;
+  $('upcomingSetCount').textContent = `${upcoming.length} REMAINING`;
   const upKey = upcoming.map(u => u.id).join('|');
 
   if (upKey !== lastUpcomingRenderKey) {
     lastUpcomingRenderKey = upKey;
     const upStrip = $('upcomingSetStrip');
     if (upcoming.length === 0) {
-      upStrip.innerHTML = '<span class="muted tiny">Last player of this set is currently on the block!</span>';
+      upStrip.innerHTML = '<span class="muted tiny">Last player of this set is currently on the block.</span>';
     } else {
-      const upCards = upcoming.map(u => `
+      upStrip.innerHTML = `<div class="ticker-flow-row">${upcoming.map(u => `
         <div class="upcoming-chip clickable" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(u.name)}'))">
           <div class="upcoming-chip-top">
             <span>${escapeHtml(u.name)}</span>
             <span class="mono gold tiny">OVR ${u.ovr}</span>
           </div>
           <div class="upcoming-chip-sub">
-            <span>${u.role} • ${escapeHtml(u.country)}${u.overseas ? ' · OS' : ''}</span>
+            <span>${u.role} · ${escapeHtml(u.country)}${u.overseas ? ' · OS' : ''}</span>
             <span class="mono">Base ${fmtLakhs(u.basePrice)}</span>
           </div>
         </div>
-      `).join('');
-      const repeatUp = upcoming.length < 4 ? upCards.repeat(Math.ceil(6 / upcoming.length)) : upCards;
-      const durUp = Math.max(20, (upcoming.length < 4 ? 6 : upcoming.length) * 3.4);
-      upStrip.innerHTML = `<div class="ticker-marquee-track scrolling" style="animation-duration:${durUp}s">${repeatUp}${repeatUp}</div>`;
+      `).join('')}</div>`;
     }
   }
 }
@@ -1146,7 +1321,8 @@ function updateTimerUI() {
   const max = state.settings.timerSec || 15;
   $('timerText').textContent = `${state.timeLeft}s`;
   $('timerText').classList.toggle('urgent', state.timeLeft <= 4);
-  $('timerBar').style.width = `${Math.max(0, (state.timeLeft / max) * 100)}%`;
+  const ratio = Math.max(0, Math.min(1, state.timeLeft / max));
+  $('timerBar').style.transform = `scaleX(${ratio})`;
 }
 
 function renderStats() {
@@ -1216,6 +1392,34 @@ function renderStats() {
   $('statsContent').innerHTML = (p.role === 'BOWL')
     ? `${bowlBlock}${batBlock}`
     : `${batBlock}${bowlBlock}`;
+
+  // Populate ultra-compact 3-Stat Android Quick Strip (zero-scroll on mobile!)
+  const mq = $('mobileQuickStats');
+  if (mq) {
+    const ipl = p.stats.ipl || st;
+    if (p.role === 'BOWL') {
+      mq.innerHTML = `
+        <div class="mqs-item"><span>IPL Wkts</span><strong class="mono">${fmtVal(ipl.wkts)}</strong></div>
+        <div class="mqs-item"><span>Econ</span><strong class="mono">${Number(ipl.econ) > 0 ? ipl.econ : '—'}</strong></div>
+        <div class="mqs-item"><span>Best</span><strong class="mono">${escapeHtml(fmtVal(ipl.bbi))}</strong></div>
+        <div class="mqs-more">Stats &rsaquo;</div>
+      `;
+    } else if (p.role === 'AR') {
+      mq.innerHTML = `
+        <div class="mqs-item"><span>IPL Runs</span><strong class="mono">${fmtVal(ipl.runs)}</strong></div>
+        <div class="mqs-item"><span>SR</span><strong class="mono">${fmtVal(ipl.sr)}</strong></div>
+        <div class="mqs-item"><span>Wkts</span><strong class="mono">${fmtVal(ipl.wkts)}</strong></div>
+        <div class="mqs-more">Stats &rsaquo;</div>
+      `;
+    } else {
+      mq.innerHTML = `
+        <div class="mqs-item"><span>IPL Runs</span><strong class="mono">${fmtVal(ipl.runs)}</strong></div>
+        <div class="mqs-item"><span>SR</span><strong class="mono">${fmtVal(ipl.sr)}</strong></div>
+        <div class="mqs-item"><span>Avg</span><strong class="mono">${fmtVal(ipl.avg)}</strong></div>
+        <div class="mqs-more">Stats &rsaquo;</div>
+      `;
+    }
+  }
 }
 
 async function loadLiveBio(name) {
@@ -1263,6 +1467,12 @@ function renderRatings() {
   $('ratingsMainContent')?.classList.toggle('hidden', !published && !isHost);
   if (!published && !isHost) return;
 
+  const rKey = `${activeRatingSort}|${isHost ? 1 : 0}|${published ? 1 : 0}|${r.hostReordered ? 1 : 0}|` +
+    r.rankings.map(t => `${t.teamId}:${t.overall}:${t.playing12Rating}:${t.squadDepthRating}:${t.ownerName}:${t.ownerPicture || ''}`).join('|') +
+    `|${(r.playing12Order || []).join(',')}|${(r.squadOrder || []).join(',')}`;
+  if (rKey === lastRatingsRenderKey) return;
+  lastRatingsRenderKey = rKey;
+
   // Update 3-Leaderboard Tab Active States
   document.querySelectorAll('#ratingSortPills .filter-pill').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.rsort === activeRatingSort);
@@ -1298,7 +1508,7 @@ function renderRatings() {
     if (top3.length >= 2) {
       podiumEl.classList.remove('hidden');
       podiumEl.innerHTML = top3.map((t, i) => `
-        <div class="podium-card podium-${i + 1}" style="animation-delay:${i * 75}ms">
+        <div class="podium-card podium-${i + 1}" >
           <div class="podium-stripe" style="background:${t.color || 'var(--accent)'}"></div>
           <div class="podium-top-row">
             <span class="podium-medal">${boardMeta.medals[i]}</span>
@@ -1353,7 +1563,8 @@ function renderRatings() {
     </div>
   `;
 
-  $('btnResetAIRankings')?.classList.toggle('hidden', !(isHost && r.hostReordered));
+  const canEditOrder = isHost && !published;
+  $('btnResetAIRankings')?.classList.toggle('hidden', !(canEditOrder && r.hostReordered));
   if ($('rankingsCountLabel')) {
     const sortTitle = activeRatingSort === 'playing12' ? `Playing XII Leaderboard · ${list.length} Franchises`
       : activeRatingSort === 'squad' ? `Full Squad & Bench Depth Leaderboard · ${list.length} Franchises`
@@ -1369,8 +1580,8 @@ function renderRatings() {
     const rep = t.aiReport || null;
     const cap = t.captain || null;
     const capMetric = t.metrics.captaincy ?? 70;
-    // Host can independently customize order on ALL THREE leaderboards!
-    const reorderBtns = isHost ? `
+    // Host can customize order on all 3 leaderboards ONLY before publishing; locked once published
+    const reorderBtns = canEditOrder ? `
       <span class="host-reorder-ctrls">
         <button type="button" class="btn btn-secondary btn-xs" onclick="hostMoveRank('${t.teamId}', 'up', '${activeRatingSort}')" ${idx === 0 ? 'disabled' : ''} title="Move up">&uarr;</button>
         <button type="button" class="btn btn-secondary btn-xs" onclick="hostMoveRank('${t.teamId}', 'down', '${activeRatingSort}')" ${idx === list.length - 1 ? 'disabled' : ''} title="Move down">&darr;</button>
@@ -1378,7 +1589,7 @@ function renderRatings() {
     ` : '';
 
     return `
-    <article class="rank-card ${displayRank === 1 ? 'champ' : ''}" style="animation-delay:${Math.min(idx * 45, 320)}ms">
+    <article class="rank-card ${displayRank === 1 ? 'champ' : ''}" >
       <div class="rank-accent-bar" style="background:${t.color || 'var(--accent)'}"></div>
       <div class="rank-head">
         <div class="rank-title-wrap">
@@ -1424,6 +1635,12 @@ function renderRatings() {
         </div>
       </div>
 
+      <button type="button" class="rank-expand-toggle" onclick="toggleRankCardExpand(this)" aria-expanded="false">
+        <span>Full Scouting Report, XI &amp; Metrics</span>
+        <span class="rank-expand-chev">&#9662;</span>
+      </button>
+
+      <div class="rank-details-body">
       <div class="metrics-grid">
         ${Object.entries({
           'XII Batting': t.metrics.batting,
@@ -1527,6 +1744,7 @@ function renderRatings() {
           ${t.bench.map(p => `<span class="xi-chip">${escapeHtml(p.name)} &middot; ${p.role}${p.overseas ? ' OS' : ''} &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
         </div>
       ` : ''}
+      </div>
     </article>
   `;
   }).join('');
@@ -1582,7 +1800,7 @@ function openSquadModal(team) {
     ? '<p class="muted">No players signed yet.</p>'
     : team.squad.map(p => `
       <div class="reg-row clickable" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
-        <div><strong>${escapeHtml(p.name)}</strong> <span class="muted">(${p.role} • ${p.country} • OVR ${p.ovr})</span> <span class="tiny gold">• Tap for full stats</span></div>
+        <div><strong>${escapeHtml(p.name)}</strong> ${p.isRetained ? '<span class="spot-badge retained" style="margin-left:4px;">Retained</span>' : ''} <span class="muted">(${p.role} · ${p.country} · OVR ${p.ovr})</span></div>
         <strong class="mono gold">${fmtLakhs(p.soldPrice)}</strong>
       </div>
     `).join('');
@@ -1620,7 +1838,7 @@ function renderRegisterList() {
       <div class="reg-row clickable" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
         <div>
           <strong>${escapeHtml(p.name)}</strong> <span class="muted">(${p.country} • ${p.role} • Set ${p.set})</span>
-          ${p.retainedBy ? `<span class="tag gold">Ex-${p.retainedBy}</span>` : ''}
+          ${p.retainedBy ? `<span class="spot-badge retained">Retained ${p.retainedBy} (${fmtLakhs(p.retentionPrice || p.basePrice)})</span>` : `<span class="spot-badge released">2027 Pool</span>`}
           <div class="tiny muted">IPL 2026: ${escapeHtml(p.stats.ipl.season2026)} <span class="gold">• Tap for full web stats →</span></div>
         </div>
         <div style="text-align:right">
@@ -1853,10 +2071,10 @@ $('btnForceRatings').onclick = () => {
 };
 
 $('btnPublishRatings')?.addEventListener('click', () => {
-  if (!confirm('Publish the final AI Franchise Power Rankings to all managers now?')) return;
+  if (!confirm('Publish the final standings to all managers now? Once published, rankings are permanently locked and cannot be edited.')) return;
   socket.emit('host:publishRatings', {}, (res) => {
     if (!res?.ok && res?.error) return showToast(res.error, 'err');
-    showToast('Final leaderboard published to all managers!', 'ok');
+    showToast('Final standings published and permanently locked!', 'ok');
   });
 });
 
@@ -2211,7 +2429,11 @@ function renderScoutBrief(p) {
 // PRO-DESIGNER POST-AUCTION TRADE WINDOW UI (v8.0)
 // =========================================================
 $('btnCloseTrades').onclick = () => {
-  if (confirm('Close the Trade Window and move all managers to Match Sheet selection?')) {
+  const isPre = state?.status === 'PRE_TRADE_WINDOW';
+  const msg = isPre
+    ? 'Close the Pre-Auction Trade Window and launch the live IPL 2027 Mini Auction now?'
+    : 'Close the Post-Auction Trade Window and move all managers to Match Sheet selection?';
+  if (confirm(msg)) {
     socket.emit('host:closeTrades');
   }
 };
@@ -2288,6 +2510,19 @@ function renderTradeDealPreview() {
 
 function renderTradeWindow() {
   if (!state) return;
+  const isPre = state.status === 'PRE_TRADE_WINDOW';
+  const isHost = state.hostSessionId === SESSION_ID;
+  if ($('tradeWindowEyebrow')) $('tradeWindowEyebrow').textContent = isPre ? 'IPL 2027 Pre-Auction Desk' : 'Post-Auction Desk';
+  if ($('tradeWindowTitle')) $('tradeWindowTitle').textContent = isPre ? 'Pre-Auction Trade Window' : 'Post-Auction Trade Window';
+  if ($('tradeWindowSub')) $('tradeWindowSub').textContent = isPre
+    ? 'Trade retained players or complete all-cash deals across franchises before the IPL 2027 Mini Auction begins.'
+    : 'Swap players, make all-cash bids from remaining purse, or bundle player + cash before locking Match Sheets.';
+  if ($('tradeRulesNote')) $('tradeRulesNote').textContent = isPre
+    ? 'Pre-Auction mode: 25-player cap, 8-overseas limit, and available purse are validated live (min-18 enforced after auction).'
+    : 'All deals validate the 18-player minimum, 25-player cap, 8-overseas limit, and available purse.';
+  if ($('btnCloseTrades')) $('btnCloseTrades').textContent = isPre ? 'Start IPL 2027 Mini Auction ›' : 'Proceed to Match Sheet ›';
+  $('btnBackToLobbyTrades')?.classList.toggle('hidden', !(isHost && isPre));
+
   const myTeamId = state.participants[SESSION_ID]?.teamId;
   const myTeam = myTeamId ? state.teams[myTeamId] : null;
 
@@ -2328,6 +2563,11 @@ function renderTradeWindow() {
   if ($('tradeLedgerCount')) {
     const doneCnt = allTrades.filter(tr => tr.status === 'ACCEPTED').length;
     $('tradeLedgerCount').textContent = `${allTrades.length} Deal${allTrades.length === 1 ? '' : 's'} · ${doneCnt} Done`;
+  }
+  const mLedgerBtn = document.querySelector('#mobileTradeSeg [data-mtrade="ledger"]');
+  if (mLedgerBtn) {
+    const pendCnt = allTrades.filter(tr => tr.status === 'PENDING').length;
+    mLedgerBtn.textContent = pendCnt > 0 ? `Trade Ledger (${pendCnt} Pending)` : `Trade Ledger (${allTrades.length})`;
   }
   document.querySelectorAll('#tradeFilterPills .filter-pill').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tfilter === activeTradeFilter);
@@ -2470,6 +2710,9 @@ window.respondTrade = (tradeId, accept) => {
 function renderOnlineManagers() {
   if (!state || !state.participants) return;
   const all = Object.entries(state.participants).map(([sid, p]) => ({ sid, ...p }));
+  const onKey = all.map(m => `${m.sid}:${m.name}:${m.teamId || ''}:${m.online ? 1 : 0}:${m.picture || ''}`).join('|');
+  if (onKey === lastOnlineRenderKey) return;
+  lastOnlineRenderKey = onKey;
   const online = all.filter(m => m.online);
   const offline = all.filter(m => !m.online);
 
@@ -2649,30 +2892,97 @@ $('btnStartAccelAll').onclick = () => {
 };
 
 
-// Mobile Collapsible Host Controls & Stats Panel (v5.5)
+// ============================================================================
+// ANDROID MATERIAL 3 MOBILE NAVIGATION & BOTTOM SHEETS (v9.3)
+// ============================================================================
+function setHostSheetOpen(open) {
+  const bar = $('hostControlsBar');
+  const bd = $('hostSheetBackdrop');
+  if (!bar) return;
+  bar.classList.toggle('mobile-open', open);
+  bd?.classList.toggle('hidden', !open);
+  if ($('mobileHostChevron')) $('mobileHostChevron').innerHTML = open ? '&#9652;' : '&#9662;';
+}
+
+$('btnOpenHostSheet')?.addEventListener('click', () => setHostSheetOpen(true));
+$('btnCloseHostSheet')?.addEventListener('click', () => setHostSheetOpen(false));
+$('hostSheetBackdrop')?.addEventListener('click', () => setHostSheetOpen(false));
 $('btnMobileHostToggle')?.addEventListener('click', () => {
   const bar = $('hostControlsBar');
   if (!bar) return;
-  const open = bar.classList.toggle('mobile-open');
-  if ($('mobileHostChevron')) $('mobileHostChevron').innerHTML = open ? '&#9652;' : '&#9662;';
+  setHostSheetOpen(!bar.classList.contains('mobile-open'));
+});
+
+// Close host sheet automatically after tapping a host action button on mobile
+['btnPause', 'btnUndoBid', 'btnSkip', 'btnAccel', 'btnUndoAccelLive', 'btnFinish'].forEach(id => {
+  $(id)?.addEventListener('click', () => setHostSheetOpen(false));
 });
 
 $('btnMobileStatsToggle')?.addEventListener('click', () => {
+  if (window.innerWidth <= 768 && state?.currentPlayer?.name) {
+    openPlayerDetail(state.currentPlayer.name);
+    return;
+  }
   const panel = $('stageStatsPanel');
   if (!panel) return;
   const open = panel.classList.toggle('mobile-open');
   if ($('mobileStatsChevron')) $('mobileStatsChevron').innerHTML = open ? '&#9652;' : '&#9662;';
 });
 
+// Mobile Home Screen Tabs (Play / Scout / Guide)
+document.querySelectorAll('#mobileHomeTabs .mhome-tab').forEach(btn => {
+  btn.onclick = () => {
+    const tab = btn.dataset.mhome || 'play';
+    $('viewLanding')?.setAttribute('data-mhome', tab);
+    document.querySelectorAll('#mobileHomeTabs .mhome-tab').forEach(b => b.classList.toggle('active', b === btn));
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+});
 
-// Host Final Rankings Reorder & Reset (v5.8)
+// Mobile Play Mode Segmented Control (Join Room vs Host Room)
+document.querySelectorAll('#mobilePlaySeg .seg-btn').forEach(btn => {
+  btn.onclick = () => {
+    const mode = btn.dataset.mplay || 'join';
+    $('viewLanding')?.setAttribute('data-mplay', mode);
+    document.querySelectorAll('#mobilePlaySeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+  };
+});
+
+// Mobile Trade Window Segmented Control (Build Offer vs Trade Ledger)
+document.querySelectorAll('#mobileTradeSeg .seg-btn').forEach(btn => {
+  btn.onclick = () => {
+    const mode = btn.dataset.mtrade || 'build';
+    $('viewTrades')?.setAttribute('data-mtrade', mode);
+    document.querySelectorAll('#mobileTradeSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+});
+
+// Mobile Final Standings Accordion Expand/Collapse
+window.toggleRankCardExpand = (btn) => {
+  const card = btn?.closest('.rank-card');
+  if (!card) return;
+  const expanded = card.classList.toggle('mobile-expanded');
+  btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  const chev = btn.querySelector('.rank-expand-chev');
+  if (chev) chev.innerHTML = expanded ? '&#9652;' : '&#9662;';
+};
+
+
+// Host Final Rankings Reorder & Reset (locked permanently after publish)
 window.hostMoveRank = (teamId, direction, category = 'combined') => {
+  if (state?.ratingsPublished) {
+    return showToast('Final standings are published and permanently locked.', 'err');
+  }
   socket.emit('host:reorderRankings', { teamId, direction, category }, (res) => {
     if (!res?.ok && res?.error) showToast(res.error, 'err');
   });
 };
 
 $('btnResetAIRankings')?.addEventListener('click', () => {
+  if (state?.ratingsPublished) {
+    return showToast('Final standings are published and permanently locked.', 'err');
+  }
   socket.emit('host:reorderRankings', { reset: true }, (res) => {
     if (!res?.ok && res?.error) showToast(res.error, 'err');
     else showToast('Leaderboard reset to official AI rankings.', 'ok');

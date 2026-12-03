@@ -93,7 +93,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 92,
-    "captaincyLabel": "Former India & RCB Captain"
+    "captaincyLabel": "Former India & RCB Captain",
+    "retentionPrice": 2100
   },
   {
     "id": 2,
@@ -177,7 +178,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 86,
-    "captaincyLabel": "India Test & T20I Captain"
+    "captaincyLabel": "India Test & T20I Captain",
+    "retentionPrice": 1800
   },
   {
     "id": 3,
@@ -261,7 +263,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 97,
-    "captaincyLabel": "5× IPL & T20WC Champion Captain"
+    "captaincyLabel": "5× IPL & T20WC Champion Captain",
+    "retentionPrice": 1630
   },
   {
     "id": 4,
@@ -345,7 +348,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 91,
-    "captaincyLabel": "India T20I Captain"
+    "captaincyLabel": "India T20I Captain",
+    "retentionPrice": 1635
   },
   {
     "id": 5,
@@ -429,7 +433,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 93,
-    "captaincyLabel": "IPL Champion Captain (GT & MI)"
+    "captaincyLabel": "IPL Champion Captain (GT & MI)",
+    "retentionPrice": 1800
   },
   {
     "id": 6,
@@ -513,7 +518,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 66,
-    "captaincyLabel": "Senior Bowling Leader"
+    "captaincyLabel": "Senior Bowling Leader",
+    "retentionPrice": 1800
   },
   {
     "id": 7,
@@ -597,7 +603,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 89,
-    "captaincyLabel": "IPL Franchise Captain (DC & LSG)"
+    "captaincyLabel": "IPL Franchise Captain (DC & LSG)",
+    "retentionPrice": 1500
   },
   {
     "id": 8,
@@ -681,7 +688,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 90,
-    "captaincyLabel": "India & GT Captain"
+    "captaincyLabel": "India & GT Captain",
+    "retentionPrice": 1650
   },
   {
     "id": 9,
@@ -764,7 +772,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 72,
-    "captaincyLabel": "Emerging Leader"
+    "captaincyLabel": "Emerging Leader",
+    "retentionPrice": 1800
   },
   {
     "id": 10,
@@ -848,7 +857,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 90,
-    "captaincyLabel": "IPL Franchise Captain (RR & CSK)"
+    "captaincyLabel": "IPL Franchise Captain (RR & CSK)",
+    "retentionPrice": 1800
   },
   {
     "id": 11,
@@ -932,7 +942,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 94,
-    "captaincyLabel": "IPL Champion Captain (KKR & PBKS)"
+    "captaincyLabel": "IPL Champion Captain (KKR & PBKS)",
+    "retentionPrice": 2675
   },
   {
     "id": 12,
@@ -1016,7 +1027,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 89,
-    "captaincyLabel": "IPL Franchise Captain (PBKS, LSG & DC)"
+    "captaincyLabel": "IPL Franchise Captain (PBKS, LSG & DC)",
+    "retentionPrice": 1400
   },
   {
     "id": 13,
@@ -1099,7 +1111,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 91,
-    "captaincyLabel": "Afghanistan T20I Captain"
+    "captaincyLabel": "Afghanistan T20I Captain",
+    "retentionPrice": 1800
   },
   {
     "id": 14,
@@ -1183,7 +1196,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 96,
-    "captaincyLabel": "Australia World Champion & SRH Captain"
+    "captaincyLabel": "Australia World Champion & SRH Captain",
+    "retentionPrice": 1800
   },
   {
     "id": 15,
@@ -1267,7 +1281,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 74,
-    "captaincyLabel": "Senior Pace Leader"
+    "captaincyLabel": "Senior Pace Leader",
+    "retentionPrice": 1075
   },
   {
     "id": 16,
@@ -1351,7 +1366,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 92,
-    "captaincyLabel": "England T20WC Champion Captain"
+    "captaincyLabel": "England T20WC Champion Captain",
+    "retentionPrice": 1575
   },
   {
     "id": 17,
@@ -1434,7 +1450,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 58,
-    "captaincyLabel": "Prodigy Opener"
+    "captaincyLabel": "Prodigy Opener",
+    "retentionPrice": 110
   },
   {
     "id": 18,
@@ -1518,7 +1535,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 72,
-    "captaincyLabel": "Top-Order Anchor"
+    "captaincyLabel": "Top-Order Anchor",
+    "retentionPrice": 850
   },
   {
     "id": 19,
@@ -1601,7 +1619,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 70,
-    "captaincyLabel": "Dynamic Powerplay Opener"
+    "captaincyLabel": "Dynamic Powerplay Opener",
+    "retentionPrice": 1400
   },
   {
     "id": 20,
@@ -1684,7 +1703,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 88,
-    "captaincyLabel": "IPL Franchise Captain (CSK)"
+    "captaincyLabel": "IPL Franchise Captain (CSK)",
+    "retentionPrice": 1800
   },
   {
     "id": 21,
@@ -1767,7 +1787,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 76,
-    "captaincyLabel": "Senior Core Leader"
+    "captaincyLabel": "Senior Core Leader",
+    "retentionPrice": 800
   },
   {
     "id": 22,
@@ -1850,7 +1871,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 1300
   },
   {
     "id": 23,
@@ -1933,7 +1955,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 86,
-    "captaincyLabel": "IPL Franchise Captain (RCB)"
+    "captaincyLabel": "IPL Franchise Captain (RCB)",
+    "retentionPrice": 1100
   },
   {
     "id": 24,
@@ -2016,7 +2039,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 80,
-    "captaincyLabel": "IPL Stand-in Captain (RR)"
+    "captaincyLabel": "IPL Stand-in Captain (RR)",
+    "retentionPrice": 1400
   },
   {
     "id": 25,
@@ -2099,7 +2123,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 550
   },
   {
     "id": 26,
@@ -2182,7 +2207,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 380
   },
   {
     "id": 27,
@@ -2265,7 +2291,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 300
   },
   {
     "id": 28,
@@ -2348,7 +2375,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 380
   },
   {
     "id": 29,
@@ -2431,7 +2459,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 30
   },
   {
     "id": 30,
@@ -2514,7 +2543,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 200
   },
   {
     "id": 31,
@@ -2597,7 +2627,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 32,
@@ -2680,7 +2711,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 525
   },
   {
     "id": 33,
@@ -2763,7 +2795,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 400
   },
   {
     "id": 34,
@@ -2846,7 +2879,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 420
   },
   {
     "id": 35,
@@ -2929,7 +2963,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 30
   },
   {
     "id": 36,
@@ -3012,7 +3047,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 100
   },
   {
     "id": 37,
@@ -3095,7 +3131,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 75
   },
   {
     "id": 38,
@@ -3178,7 +3215,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 95
   },
   {
     "id": 39,
@@ -3261,7 +3299,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 90,
-    "captaincyLabel": "IPL Franchise Captain (RR & KKR)"
+    "captaincyLabel": "IPL Franchise Captain (RR & KKR)",
+    "retentionPrice": null
   },
   {
     "id": 40,
@@ -3344,7 +3383,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 83,
-    "captaincyLabel": "Former KKR Captain"
+    "captaincyLabel": "Former KKR Captain",
+    "retentionPrice": null
   },
   {
     "id": 41,
@@ -3427,7 +3467,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 42,
@@ -3510,7 +3551,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 43,
@@ -3593,7 +3635,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 75
   },
   {
     "id": 44,
@@ -3676,7 +3719,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 45,
@@ -3759,7 +3803,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 80,
-    "captaincyLabel": "Former PBKS Captain"
+    "captaincyLabel": "Former PBKS Captain",
+    "retentionPrice": null
   },
   {
     "id": 46,
@@ -3842,7 +3887,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 80
   },
   {
     "id": 47,
@@ -3925,7 +3971,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 48,
@@ -4008,7 +4055,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 49,
@@ -4091,7 +4139,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 50,
@@ -4174,7 +4223,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 51,
@@ -4257,7 +4307,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 52,
@@ -4340,7 +4391,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 76,
-    "captaincyLabel": "Australia Vice-Captain"
+    "captaincyLabel": "Australia Vice-Captain",
+    "retentionPrice": null
   },
   {
     "id": 53,
@@ -4423,7 +4475,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 90,
-    "captaincyLabel": "Former SA & RCB Captain"
+    "captaincyLabel": "Former SA & RCB Captain",
+    "retentionPrice": null
   },
   {
     "id": 54,
@@ -4506,7 +4559,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 83,
-    "captaincyLabel": "Senior South African Leader"
+    "captaincyLabel": "Senior South African Leader",
+    "retentionPrice": 750
   },
   {
     "id": 55,
@@ -4590,7 +4644,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 1000
   },
   {
     "id": 56,
@@ -4673,7 +4728,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 220
   },
   {
     "id": 57,
@@ -4756,7 +4812,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 300
   },
   {
     "id": 58,
@@ -4767,7 +4824,7 @@ const PLAYERS = [
     "set": 3,
     "basePrice": 150,
     "ovr": 87,
-    "retainedBy": "RR",
+    "retainedBy": null,
     "style": "LHB",
     "form": "STEADY",
     "tags": [
@@ -4839,7 +4896,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 59,
@@ -4923,7 +4981,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 92,
-    "captaincyLabel": "South Africa T20I & SA20 Champion Captain"
+    "captaincyLabel": "South Africa T20I & SA20 Champion Captain",
+    "retentionPrice": 200
   },
   {
     "id": 60,
@@ -5006,7 +5065,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 87,
-    "captaincyLabel": "West Indies T20I Captain"
+    "captaincyLabel": "West Indies T20I Captain",
+    "retentionPrice": 150
   },
   {
     "id": 61,
@@ -5089,7 +5149,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 260
   },
   {
     "id": 62,
@@ -5173,7 +5234,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 85,
-    "captaincyLabel": "England White-Ball Captain"
+    "captaincyLabel": "England White-Ball Captain",
+    "retentionPrice": null
   },
   {
     "id": 63,
@@ -5256,7 +5318,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 64,
@@ -5339,7 +5402,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 65,
@@ -5422,7 +5486,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 93,
-    "captaincyLabel": "Former NZ & SRH Captain"
+    "captaincyLabel": "Former NZ & SRH Captain",
+    "retentionPrice": null
   },
   {
     "id": 66,
@@ -5505,7 +5570,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 67,
@@ -5588,7 +5654,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 91,
-    "captaincyLabel": "Former Australia & RPS/RR Captain"
+    "captaincyLabel": "Former Australia & RPS/RR Captain",
+    "retentionPrice": null
   },
   {
     "id": 68,
@@ -5671,7 +5738,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 91,
-    "captaincyLabel": "IPL Champion Captain (SRH)"
+    "captaincyLabel": "IPL Champion Captain (SRH)",
+    "retentionPrice": null
   },
   {
     "id": 69,
@@ -5754,7 +5822,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 70,
@@ -5837,7 +5906,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 71,
@@ -5920,7 +5990,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 100
   },
   {
     "id": 72,
@@ -6003,7 +6074,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 73,
@@ -6086,7 +6158,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 74,
@@ -6169,7 +6242,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 75,
@@ -6252,7 +6326,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 76,
@@ -6335,7 +6410,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 77,
@@ -6418,7 +6494,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 78,
@@ -6501,7 +6578,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 79,
@@ -6584,7 +6662,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 80,
@@ -6667,7 +6746,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 81,
@@ -6750,7 +6830,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 82,
@@ -6833,7 +6914,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 78,
-    "captaincyLabel": "Senior Keeper & Leadership Group"
+    "captaincyLabel": "Senior Keeper & Leadership Group",
+    "retentionPrice": 2300
   },
   {
     "id": 83,
@@ -6916,7 +6998,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 88,
-    "captaincyLabel": "Former WI Captain & LSG Vice-Captain"
+    "captaincyLabel": "Former WI Captain & LSG Vice-Captain",
+    "retentionPrice": 2100
   },
   {
     "id": 84,
@@ -6999,7 +7082,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 72,
-    "captaincyLabel": "Senior Keeper-Batter"
+    "captaincyLabel": "Senior Keeper-Batter",
+    "retentionPrice": 1125
   },
   {
     "id": 85,
@@ -7082,7 +7166,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 76,
-    "captaincyLabel": "Senior Core Leader"
+    "captaincyLabel": "Senior Core Leader",
+    "retentionPrice": 1150
   },
   {
     "id": 86,
@@ -7165,7 +7250,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 1400
   },
   {
     "id": 87,
@@ -7248,7 +7334,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 99,
-    "captaincyLabel": "5× IPL & 3× ICC Trophy Captain"
+    "captaincyLabel": "5× IPL & 3× ICC Trophy Captain",
+    "retentionPrice": null
   },
   {
     "id": 88,
@@ -7331,7 +7418,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 1100
   },
   {
     "id": 89,
@@ -7414,7 +7502,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 400
   },
   {
     "id": 90,
@@ -7497,7 +7586,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 100
   },
   {
     "id": 91,
@@ -7508,7 +7598,7 @@ const PLAYERS = [
     "set": 4,
     "basePrice": 200,
     "ovr": 87,
-    "retainedBy": null,
+    "retainedBy": "MI",
     "style": "LHB / WK",
     "form": "STEADY",
     "tags": [
@@ -7580,7 +7670,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 100
   },
   {
     "id": 92,
@@ -7591,7 +7682,7 @@ const PLAYERS = [
     "set": 4,
     "basePrice": 100,
     "ovr": 85,
-    "retainedBy": "DC",
+    "retainedBy": null,
     "style": "LHB / WK",
     "form": "RISING",
     "tags": [
@@ -7663,7 +7754,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 93,
@@ -7674,7 +7766,7 @@ const PLAYERS = [
     "set": 4,
     "basePrice": 150,
     "ovr": 88,
-    "retainedBy": null,
+    "retainedBy": "LSG",
     "style": "RHB / WK",
     "form": "HOT",
     "tags": [
@@ -7747,7 +7839,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 860
   },
   {
     "id": 94,
@@ -7830,7 +7923,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 95,
@@ -7913,7 +8007,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 200
   },
   {
     "id": 96,
@@ -7996,7 +8091,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 200
   },
   {
     "id": 97,
@@ -8079,7 +8175,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 200
   },
   {
     "id": 98,
@@ -8162,7 +8259,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 150
   },
   {
     "id": 99,
@@ -8245,7 +8343,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 30
   },
   {
     "id": 100,
@@ -8328,7 +8427,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 101,
@@ -8411,7 +8511,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 65
   },
   {
     "id": 102,
@@ -8422,7 +8523,7 @@ const PLAYERS = [
     "set": 4,
     "basePrice": 50,
     "ovr": 80,
-    "retainedBy": "MI",
+    "retainedBy": null,
     "style": "LHB / WK",
     "form": "RISING",
     "tags": [
@@ -8494,7 +8595,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 103,
@@ -8577,7 +8679,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 95
   },
   {
     "id": 104,
@@ -8660,7 +8763,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 105,
@@ -8743,7 +8847,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 84,
-    "captaincyLabel": "West Indies ODI Captain"
+    "captaincyLabel": "West Indies ODI Captain",
+    "retentionPrice": null
   },
   {
     "id": 106,
@@ -8826,7 +8931,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 107,
@@ -8909,7 +9015,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 108,
@@ -8992,7 +9099,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 109,
@@ -9003,7 +9111,7 @@ const PLAYERS = [
     "set": 4,
     "basePrice": 100,
     "ovr": 82,
-    "retainedBy": null,
+    "retainedBy": "RCB",
     "style": "RHB / WK",
     "form": "RISING",
     "tags": [
@@ -9075,7 +9183,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 100
   },
   {
     "id": 110,
@@ -9158,7 +9267,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 111,
@@ -9241,7 +9351,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 112,
@@ -9324,7 +9435,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 113,
@@ -9407,7 +9519,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 114,
@@ -9490,7 +9603,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 78,
-    "captaincyLabel": "Senior KKR Tactician"
+    "captaincyLabel": "Senior KKR Tactician",
+    "retentionPrice": 1200
   },
   {
     "id": 115,
@@ -9573,7 +9687,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 88,
-    "captaincyLabel": "IPL Franchise Captain (DC)"
+    "captaincyLabel": "IPL Franchise Captain (DC)",
+    "retentionPrice": 1650
   },
   {
     "id": 116,
@@ -9656,7 +9771,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 82,
-    "captaincyLabel": "Former CSK Captain & Senior Leader"
+    "captaincyLabel": "Former CSK Captain & Senior Leader",
+    "retentionPrice": 1400
   },
   {
     "id": 117,
@@ -9739,7 +9855,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 76,
-    "captaincyLabel": "Senior Core Leader"
+    "captaincyLabel": "Senior Core Leader",
+    "retentionPrice": 2520
   },
   {
     "id": 118,
@@ -9822,7 +9939,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 1200
   },
   {
     "id": 119,
@@ -9905,7 +10023,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 600
   },
   {
     "id": 120,
@@ -9988,7 +10107,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 72,
-    "captaincyLabel": "Senior Match-Winner"
+    "captaincyLabel": "Senior Match-Winner",
+    "retentionPrice": null
   },
   {
     "id": 121,
@@ -10071,7 +10191,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 122,
@@ -10154,7 +10275,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 600
   },
   {
     "id": 123,
@@ -10237,7 +10359,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 1100
   },
   {
     "id": 124,
@@ -10320,7 +10443,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 700
   },
   {
     "id": 125,
@@ -10403,7 +10527,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 90,
-    "captaincyLabel": "Australia T20I Captain"
+    "captaincyLabel": "Australia T20I Captain",
+    "retentionPrice": 340
   },
   {
     "id": 126,
@@ -10486,7 +10611,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 82,
-    "captaincyLabel": "Former PBKS Captain"
+    "captaincyLabel": "Former PBKS Captain",
+    "retentionPrice": 240
   },
   {
     "id": 127,
@@ -10569,7 +10695,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 93,
-    "captaincyLabel": "England Test Captain & World Champion"
+    "captaincyLabel": "England Test Captain & World Champion",
+    "retentionPrice": null
   },
   {
     "id": 128,
@@ -10652,7 +10779,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 82,
-    "captaincyLabel": "Former LSG Captain & Senior All-Rounder"
+    "captaincyLabel": "Former LSG Captain & Senior All-Rounder",
+    "retentionPrice": 575
   },
   {
     "id": 129,
@@ -10735,7 +10863,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 320
   },
   {
     "id": 130,
@@ -10746,7 +10875,7 @@ const PLAYERS = [
     "set": 5,
     "basePrice": 200,
     "ovr": 86,
-    "retainedBy": null,
+    "retainedBy": "RCB",
     "style": "LHB / RAM",
     "form": "STEADY",
     "tags": [
@@ -10818,7 +10947,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 700
   },
   {
     "id": 131,
@@ -10901,7 +11031,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 525
   },
   {
     "id": 132,
@@ -10984,7 +11115,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 200
   },
   {
     "id": 133,
@@ -11067,7 +11199,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 88,
-    "captaincyLabel": "New Zealand White-Ball Captain"
+    "captaincyLabel": "New Zealand White-Ball Captain",
+    "retentionPrice": 200
   },
   {
     "id": 134,
@@ -11150,7 +11283,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 135,
@@ -11161,7 +11295,7 @@ const PLAYERS = [
     "set": 5,
     "basePrice": 150,
     "ovr": 87,
-    "retainedBy": "RCB",
+    "retainedBy": null,
     "style": "LHB / SLA",
     "form": "HOT",
     "tags": [
@@ -11233,7 +11367,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 136,
@@ -11316,7 +11451,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 150
   },
   {
     "id": 137,
@@ -11399,7 +11535,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 400
   },
   {
     "id": 138,
@@ -11482,7 +11619,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 400
   },
   {
     "id": 139,
@@ -11565,7 +11703,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Golden-Arm Partnership Breaker"
+    "captaincyLabel": "Golden-Arm Partnership Breaker",
+    "retentionPrice": 200
   },
   {
     "id": 140,
@@ -11648,7 +11787,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 240
   },
   {
     "id": 141,
@@ -11731,7 +11871,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 150
   },
   {
     "id": 142,
@@ -11814,7 +11955,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 86,
-    "captaincyLabel": "Former West Indies Captain"
+    "captaincyLabel": "Former West Indies Captain",
+    "retentionPrice": 200
   },
   {
     "id": 143,
@@ -11897,7 +12039,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 75
   },
   {
     "id": 144,
@@ -11980,7 +12123,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 300
   },
   {
     "id": 145,
@@ -12063,7 +12207,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 146,
@@ -12074,7 +12219,7 @@ const PLAYERS = [
     "set": 5,
     "basePrice": 100,
     "ovr": 84,
-    "retainedBy": "SRH",
+    "retainedBy": null,
     "style": "LHB / Ambi",
     "form": "HOT",
     "tags": [
@@ -12146,7 +12291,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 147,
@@ -12229,7 +12375,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 100
   },
   {
     "id": 148,
@@ -12312,7 +12459,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 149,
@@ -12395,7 +12543,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 240
   },
   {
     "id": 150,
@@ -12478,7 +12627,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 150
   },
   {
     "id": 151,
@@ -12561,7 +12711,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 40
   },
   {
     "id": 152,
@@ -12572,7 +12723,7 @@ const PLAYERS = [
     "set": 5,
     "basePrice": 50,
     "ovr": 80,
-    "retainedBy": "RCB",
+    "retainedBy": null,
     "style": "RHB / SLA",
     "form": "STEADY",
     "tags": [
@@ -12644,7 +12795,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 153,
@@ -12727,7 +12879,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 50
   },
   {
     "id": 154,
@@ -12810,7 +12963,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 30
   },
   {
     "id": 155,
@@ -12893,7 +13047,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 156,
@@ -12976,7 +13131,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 157,
@@ -13059,7 +13215,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 130
   },
   {
     "id": 158,
@@ -13142,7 +13299,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 159,
@@ -13225,7 +13383,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 160,
@@ -13308,7 +13467,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 161,
@@ -13391,7 +13551,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 162,
@@ -13474,7 +13635,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 163,
@@ -13557,7 +13719,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 164,
@@ -13640,7 +13803,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 165,
@@ -13723,7 +13887,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 166,
@@ -13806,7 +13971,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 167,
@@ -13889,7 +14055,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 168,
@@ -13972,7 +14139,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 169,
@@ -14055,7 +14223,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 82,
-    "captaincyLabel": "Former SRH Captain & Swing Legend"
+    "captaincyLabel": "Former SRH Captain & Swing Legend",
+    "retentionPrice": 1075
   },
   {
     "id": 170,
@@ -14138,7 +14307,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 66,
-    "captaincyLabel": "Express Pace Spearhead"
+    "captaincyLabel": "Express Pace Spearhead",
+    "retentionPrice": 1250
   },
   {
     "id": 171,
@@ -14221,7 +14391,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 72,
-    "captaincyLabel": "Senior Australian Pace Leader"
+    "captaincyLabel": "Senior Australian Pace Leader",
+    "retentionPrice": 1250
   },
   {
     "id": 172,
@@ -14232,7 +14403,7 @@ const PLAYERS = [
     "set": 6,
     "basePrice": 200,
     "ovr": 91,
-    "retainedBy": "MI",
+    "retainedBy": null,
     "style": "LAFM",
     "form": "HOT",
     "tags": [
@@ -14304,7 +14475,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Senior Powerplay Specialist"
+    "captaincyLabel": "Senior Powerplay Specialist",
+    "retentionPrice": null
   },
   {
     "id": 173,
@@ -14387,7 +14559,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 66,
-    "captaincyLabel": "Senior Fast Bowler"
+    "captaincyLabel": "Senior Fast Bowler",
+    "retentionPrice": 1225
   },
   {
     "id": 174,
@@ -14470,7 +14643,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Senior Pace Leader"
+    "captaincyLabel": "Senior Pace Leader",
+    "retentionPrice": 800
   },
   {
     "id": 175,
@@ -14553,7 +14727,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 76,
-    "captaincyLabel": "World Cup Pace Spearhead"
+    "captaincyLabel": "World Cup Pace Spearhead",
+    "retentionPrice": null
   },
   {
     "id": 176,
@@ -14564,7 +14739,7 @@ const PLAYERS = [
     "set": 6,
     "basePrice": 200,
     "ovr": 91,
-    "retainedBy": "KKR",
+    "retainedBy": null,
     "style": "RAF",
     "form": "HOT",
     "tags": [
@@ -14636,7 +14811,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 76,
-    "captaincyLabel": "Senior Core Leader"
+    "captaincyLabel": "Senior Core Leader",
+    "retentionPrice": null
   },
   {
     "id": 177,
@@ -14719,7 +14895,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 66,
-    "captaincyLabel": "2× Purple Cap Death Bowler"
+    "captaincyLabel": "2× Purple Cap Death Bowler",
+    "retentionPrice": 400
   },
   {
     "id": 178,
@@ -14802,7 +14979,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 340
   },
   {
     "id": 179,
@@ -14885,7 +15063,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 64,
-    "captaincyLabel": "2025 Purple Cap Winner"
+    "captaincyLabel": "2025 Purple Cap Winner",
+    "retentionPrice": 950
   },
   {
     "id": 180,
@@ -14968,7 +15147,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 400
   },
   {
     "id": 181,
@@ -15051,7 +15231,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 1100
   },
   {
     "id": 182,
@@ -15134,7 +15315,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 500
   },
   {
     "id": 183,
@@ -15217,7 +15399,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 480
   },
   {
     "id": 184,
@@ -15300,7 +15483,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 200
   },
   {
     "id": 185,
@@ -15383,7 +15567,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 800
   },
   {
     "id": 186,
@@ -15394,7 +15579,7 @@ const PLAYERS = [
     "set": 6,
     "basePrice": 150,
     "ovr": 85,
-    "retainedBy": "MI",
+    "retainedBy": null,
     "style": "RAMF",
     "form": "STEADY",
     "tags": [
@@ -15466,7 +15651,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 187,
@@ -15549,7 +15735,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 64,
-    "captaincyLabel": "Veteran Swing & Death Specialist"
+    "captaincyLabel": "Veteran Swing & Death Specialist",
+    "retentionPrice": 400
   },
   {
     "id": 188,
@@ -15560,7 +15747,7 @@ const PLAYERS = [
     "set": 6,
     "basePrice": 100,
     "ovr": 84,
-    "retainedBy": "RR",
+    "retainedBy": null,
     "style": "RAFM",
     "form": "STEADY",
     "tags": [
@@ -15632,7 +15819,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 189,
@@ -15715,7 +15903,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 190,
@@ -15798,7 +15987,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 500
   },
   {
     "id": 191,
@@ -15881,7 +16071,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 180
   },
   {
     "id": 192,
@@ -15964,7 +16155,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 400
   },
   {
     "id": 193,
@@ -16047,7 +16239,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 194,
@@ -16130,7 +16323,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 195,
@@ -16213,7 +16407,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 100
   },
   {
     "id": 196,
@@ -16296,7 +16491,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 200
   },
   {
     "id": 197,
@@ -16379,7 +16575,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 198,
@@ -16462,7 +16659,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 199,
@@ -16545,7 +16743,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 200,
@@ -16628,7 +16827,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 100
   },
   {
     "id": 201,
@@ -16711,7 +16911,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 160
   },
   {
     "id": 202,
@@ -16794,7 +16995,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 120
   },
   {
     "id": 203,
@@ -16877,7 +17079,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 350
   },
   {
     "id": 204,
@@ -16888,7 +17091,7 @@ const PLAYERS = [
     "set": 6,
     "basePrice": 100,
     "ovr": 84,
-    "retainedBy": "RR",
+    "retainedBy": null,
     "style": "LAF",
     "form": "RISING",
     "tags": [
@@ -16960,7 +17163,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 205,
@@ -17043,7 +17247,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 80
   },
   {
     "id": 206,
@@ -17126,7 +17331,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 207,
@@ -17209,7 +17415,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 208,
@@ -17292,7 +17499,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 209,
@@ -17375,7 +17583,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 210,
@@ -17458,7 +17667,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 211,
@@ -17541,7 +17751,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 212,
@@ -17624,7 +17835,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 213,
@@ -17635,7 +17847,7 @@ const PLAYERS = [
     "set": 6,
     "basePrice": 100,
     "ovr": 83,
-    "retainedBy": null,
+    "retainedBy": "RCB",
     "style": "RAFM",
     "form": "HOT",
     "tags": [
@@ -17707,7 +17919,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 150
   },
   {
     "id": 214,
@@ -17718,7 +17931,7 @@ const PLAYERS = [
     "set": 6,
     "basePrice": 100,
     "ovr": 83,
-    "retainedBy": null,
+    "retainedBy": "PBKS",
     "style": "LAFM",
     "form": "HOT",
     "tags": [
@@ -17790,7 +18003,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 440
   },
   {
     "id": 215,
@@ -17873,7 +18087,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 216,
@@ -17956,7 +18171,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 217,
@@ -18039,7 +18255,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 218,
@@ -18122,7 +18339,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 219,
@@ -18205,7 +18423,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 220,
@@ -18288,7 +18507,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 221,
@@ -18371,7 +18591,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 222,
@@ -18454,7 +18675,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 223,
@@ -18537,7 +18759,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 160
   },
   {
     "id": 224,
@@ -18620,7 +18843,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 180
   },
   {
     "id": 225,
@@ -18703,7 +18927,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 600
   },
   {
     "id": 226,
@@ -18714,7 +18939,7 @@ const PLAYERS = [
     "set": 6,
     "basePrice": 100,
     "ovr": 82,
-    "retainedBy": "SRH",
+    "retainedBy": null,
     "style": "LAFM",
     "form": "STEADY",
     "tags": [
@@ -18786,7 +19011,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 227,
@@ -18869,7 +19095,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 228,
@@ -18952,7 +19179,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 229,
@@ -19035,7 +19263,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 230,
@@ -19118,7 +19347,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 100
   },
   {
     "id": 231,
@@ -19201,7 +19431,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 232,
@@ -19284,7 +19515,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 233,
@@ -19367,7 +19599,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 220
   },
   {
     "id": 234,
@@ -19450,7 +19683,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 66,
-    "captaincyLabel": "Mystery Spin Leader"
+    "captaincyLabel": "Mystery Spin Leader",
+    "retentionPrice": 1200
   },
   {
     "id": 235,
@@ -19533,7 +19767,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Premier Wrist-Spinner"
+    "captaincyLabel": "Premier Wrist-Spinner",
+    "retentionPrice": 1325
   },
   {
     "id": 236,
@@ -19616,7 +19851,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 64,
-    "captaincyLabel": "Senior Leg-Spinner"
+    "captaincyLabel": "Senior Leg-Spinner",
+    "retentionPrice": 1800
   },
   {
     "id": 237,
@@ -19699,7 +19935,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 76,
-    "captaincyLabel": "Senior Core Leader"
+    "captaincyLabel": "Senior Core Leader",
+    "retentionPrice": 1000
   },
   {
     "id": 238,
@@ -19782,7 +20019,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 600
   },
   {
     "id": 239,
@@ -19865,7 +20103,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 200
   },
   {
     "id": 240,
@@ -19948,7 +20187,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 260
   },
   {
     "id": 241,
@@ -20031,7 +20271,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 320
   },
   {
     "id": 242,
@@ -20114,7 +20355,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 30
   },
   {
     "id": 243,
@@ -20197,7 +20439,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 40
   },
   {
     "id": 244,
@@ -20280,7 +20523,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 245,
@@ -20363,7 +20607,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 246,
@@ -20446,7 +20691,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": 200
   },
   {
     "id": 247,
@@ -20457,7 +20703,7 @@ const PLAYERS = [
     "set": 7,
     "basePrice": 150,
     "ovr": 87,
-    "retainedBy": "MI",
+    "retainedBy": null,
     "style": "OB / Mystery",
     "form": "HOT",
     "tags": [
@@ -20529,7 +20775,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 248,
@@ -20612,7 +20859,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 249,
@@ -20695,7 +20943,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 68,
-    "captaincyLabel": "Experienced Starter"
+    "captaincyLabel": "Experienced Starter",
+    "retentionPrice": null
   },
   {
     "id": 250,
@@ -20778,7 +21027,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 251,
@@ -20861,7 +21111,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 252,
@@ -20944,7 +21195,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 253,
@@ -21027,7 +21279,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 254,
@@ -21110,7 +21363,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 255,
@@ -21193,7 +21447,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 256,
@@ -21276,7 +21531,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 257,
@@ -21359,7 +21615,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 258,
@@ -21442,7 +21699,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 259,
@@ -21525,7 +21783,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 260,
@@ -21536,7 +21795,7 @@ const PLAYERS = [
     "set": 7,
     "basePrice": 75,
     "ovr": 82,
-    "retainedBy": "MI",
+    "retainedBy": null,
     "style": "RALB",
     "form": "STEADY",
     "tags": [
@@ -21608,7 +21867,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 261,
@@ -21691,7 +21951,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 262,
@@ -21774,7 +22035,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 75
   },
   {
     "id": 263,
@@ -21857,7 +22119,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 264,
@@ -21940,7 +22203,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 30
   },
   {
     "id": 265,
@@ -22023,7 +22287,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 266,
@@ -22106,7 +22371,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 267,
@@ -22189,7 +22455,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 75
   },
   {
     "id": 268,
@@ -22272,7 +22539,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 269,
@@ -22355,7 +22623,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 270,
@@ -22438,7 +22707,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 271,
@@ -22521,7 +22791,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 272,
@@ -22604,7 +22875,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 273,
@@ -22687,7 +22959,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 274,
@@ -22770,7 +23043,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": 30
   },
   {
     "id": 275,
@@ -22853,7 +23127,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 276,
@@ -22936,7 +23211,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 277,
@@ -23019,7 +23295,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 278,
@@ -23102,7 +23379,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 279,
@@ -23185,7 +23463,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 280,
@@ -23268,7 +23547,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 281,
@@ -23351,7 +23631,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 282,
@@ -23434,7 +23715,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 283,
@@ -23517,7 +23799,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 130
   },
   {
     "id": 284,
@@ -23600,7 +23883,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 285,
@@ -23683,7 +23967,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 286,
@@ -23694,7 +23979,7 @@ const PLAYERS = [
     "set": 8,
     "basePrice": 30,
     "ovr": 79,
-    "retainedBy": "RR",
+    "retainedBy": null,
     "style": "RAF",
     "form": "STEADY",
     "tags": [
@@ -23766,7 +24051,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 287,
@@ -23849,7 +24135,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 288,
@@ -23932,7 +24219,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 289,
@@ -24015,7 +24303,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 290,
@@ -24098,7 +24387,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 291,
@@ -24181,7 +24471,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 292,
@@ -24264,7 +24555,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 293,
@@ -24347,7 +24639,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 294,
@@ -24430,7 +24723,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 295,
@@ -24513,7 +24807,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 296,
@@ -24596,7 +24891,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 297,
@@ -24679,7 +24975,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 298,
@@ -24762,7 +25059,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 299,
@@ -24845,7 +25143,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 300,
@@ -24928,7 +25227,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 301,
@@ -25011,7 +25311,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 302,
@@ -25094,7 +25395,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 303,
@@ -25177,7 +25479,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 304,
@@ -25260,7 +25563,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 305,
@@ -25343,7 +25647,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 306,
@@ -25426,7 +25731,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 307,
@@ -25509,7 +25815,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 308,
@@ -25592,7 +25899,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 309,
@@ -25675,7 +25983,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 310,
@@ -25758,7 +26067,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 311,
@@ -25841,7 +26151,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 312,
@@ -25924,7 +26235,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 313,
@@ -25935,7 +26247,7 @@ const PLAYERS = [
     "set": 8,
     "basePrice": 30,
     "ovr": 77,
-    "retainedBy": null,
+    "retainedBy": "SRH",
     "style": "RAF",
     "form": "RISING",
     "tags": [
@@ -26007,7 +26319,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 314,
@@ -26018,7 +26331,7 @@ const PLAYERS = [
     "set": 8,
     "basePrice": 30,
     "ovr": 78,
-    "retainedBy": null,
+    "retainedBy": "RR",
     "style": "LAFM",
     "form": "RISING",
     "tags": [
@@ -26090,7 +26403,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": 30
   },
   {
     "id": 315,
@@ -26173,7 +26487,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 316,
@@ -26256,7 +26571,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 317,
@@ -26339,7 +26655,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 318,
@@ -26422,7 +26739,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 319,
@@ -26505,7 +26823,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 320,
@@ -26588,7 +26907,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 321,
@@ -26671,7 +26991,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 322,
@@ -26754,7 +27075,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 323,
@@ -26837,7 +27159,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 324,
@@ -26920,7 +27243,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 325,
@@ -27003,7 +27327,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 326,
@@ -27086,7 +27411,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 60,
-    "captaincyLabel": "Squad Regular"
+    "captaincyLabel": "Squad Regular",
+    "retentionPrice": null
   },
   {
     "id": 327,
@@ -27169,7 +27495,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 328,
@@ -27252,7 +27579,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 329,
@@ -27335,7 +27663,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 330,
@@ -27418,7 +27747,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 331,
@@ -27501,7 +27831,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 332,
@@ -27584,7 +27915,8 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
   },
   {
     "id": 333,
@@ -27667,8 +27999,948 @@ const PLAYERS = [
       }
     },
     "captaincy": 52,
-    "captaincyLabel": "Developing Player"
+    "captaincyLabel": "Developing Player",
+    "retentionPrice": null
+  },
+  {
+    "id": 334,
+    "name": "Cooper Connolly",
+    "country": "Australia",
+    "overseas": true,
+    "role": "AR",
+    "set": 5,
+    "basePrice": 100,
+    "ovr": 88,
+    "retainedBy": "PBKS",
+    "retentionPrice": 300,
+    "style": "LHB / SLA",
+    "form": "HOT",
+    "tags": [
+      "Explosive LHB",
+      "Breakout 2026",
+      "Left-Arm Spin"
+    ],
+    "stats": {
+      "ipl": {
+        "matches": 14,
+        "innings": 14,
+        "runs": 491,
+        "hs": "107*",
+        "avg": 40.9,
+        "sr": 162.0,
+        "fifties": 3,
+        "hundreds": 1,
+        "fours": 43,
+        "sixes": 32,
+        "overs": 18.0,
+        "wkts": 7,
+        "econ": 8.2,
+        "bowlAvg": 21.1,
+        "bowlSr": 15.4,
+        "bbi": "2/24",
+        "fourW": 0,
+        "fiveW": 0,
+        "season2026": "491 runs @ 162.0 SR (107*) for PBKS"
+      },
+      "intl": {
+        "matches": 14,
+        "innings": 11,
+        "runs": 218,
+        "hs": "56*",
+        "avg": 27.3,
+        "sr": 146.3,
+        "fifties": 1,
+        "hundreds": 0,
+        "fours": 18,
+        "sixes": 12,
+        "overs": 16.0,
+        "wkts": 6,
+        "econ": 7.6,
+        "bowlAvg": 20.3,
+        "bowlSr": 16.0,
+        "bbi": "2/18",
+        "fourW": 0,
+        "fiveW": 0
+      },
+      "domestic": {
+        "league": "BBL",
+        "matches": 34,
+        "innings": 30,
+        "runs": 765,
+        "hs": "84*",
+        "avg": 33.3,
+        "sr": 148.5,
+        "fifties": 5,
+        "hundreds": 0,
+        "fours": 62,
+        "sixes": 38,
+        "overs": 42.0,
+        "wkts": 19,
+        "econ": 7.5,
+        "bowlAvg": 16.6,
+        "bowlSr": 13.3,
+        "bbi": "3/19",
+        "fourW": 0,
+        "fiveW": 0
+      }
+    },
+    "captaincy": 74,
+    "captaincyLabel": "Emerging Leader"
+  },
+  {
+    "id": 335,
+    "name": "Mukul Choudhary",
+    "country": "India",
+    "overseas": false,
+    "role": "WK",
+    "set": 8,
+    "basePrice": 30,
+    "ovr": 80,
+    "retainedBy": "LSG",
+    "retentionPrice": 260,
+    "style": "RHB / WK",
+    "form": "RISING",
+    "tags": [
+      "Uncapped WK",
+      "Power Hitter"
+    ],
+    "stats": {
+      "ipl": {
+        "matches": 6,
+        "innings": 6,
+        "runs": 142,
+        "hs": "46*",
+        "avg": 28.4,
+        "sr": 149.5,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 13,
+        "sixes": 8,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0,
+        "season2026": "Retained Indian WK for LSG"
+      },
+      "intl": {
+        "matches": 0,
+        "innings": 0,
+        "runs": 0,
+        "hs": "-",
+        "avg": 0,
+        "sr": 0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      },
+      "domestic": {
+        "league": "SMAT",
+        "matches": 22,
+        "innings": 20,
+        "runs": 540,
+        "hs": "78*",
+        "avg": 31.8,
+        "sr": 146.2,
+        "fifties": 4,
+        "hundreds": 0,
+        "fours": 48,
+        "sixes": 26,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      }
+    },
+    "captaincy": 62,
+    "captaincyLabel": "Squad Member"
+  },
+  {
+    "id": 336,
+    "name": "Akshat Raghuwanshi",
+    "country": "India",
+    "overseas": false,
+    "role": "BAT",
+    "set": 8,
+    "basePrice": 30,
+    "ovr": 80,
+    "retainedBy": "LSG",
+    "retentionPrice": 220,
+    "style": "RHB",
+    "form": "RISING",
+    "tags": [
+      "Top-Order",
+      "Uncapped"
+    ],
+    "stats": {
+      "ipl": {
+        "matches": 5,
+        "innings": 5,
+        "runs": 134,
+        "hs": "51",
+        "avg": 26.8,
+        "sr": 141.0,
+        "fifties": 1,
+        "hundreds": 0,
+        "fours": 14,
+        "sixes": 5,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0,
+        "season2026": "Promising Indian batter retained by LSG"
+      },
+      "intl": {
+        "matches": 0,
+        "innings": 0,
+        "runs": 0,
+        "hs": "-",
+        "avg": 0,
+        "sr": 0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      },
+      "domestic": {
+        "league": "SMAT",
+        "matches": 24,
+        "innings": 23,
+        "runs": 612,
+        "hs": "86",
+        "avg": 30.6,
+        "sr": 142.8,
+        "fifties": 5,
+        "hundreds": 0,
+        "fours": 60,
+        "sixes": 22,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      }
+    },
+    "captaincy": 62,
+    "captaincyLabel": "Squad Member"
+  },
+  {
+    "id": 337,
+    "name": "Akash Singh",
+    "country": "India",
+    "overseas": false,
+    "role": "BOWL",
+    "set": 6,
+    "basePrice": 30,
+    "ovr": 82,
+    "retainedBy": "LSG",
+    "retentionPrice": 30,
+    "style": "LFM",
+    "form": "RISING",
+    "tags": [
+      "Left-Arm Seam",
+      "Powerplay Swing"
+    ],
+    "stats": {
+      "ipl": {
+        "matches": 14,
+        "innings": 3,
+        "runs": 12,
+        "hs": "8*",
+        "avg": 6.0,
+        "sr": 100.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 1,
+        "sixes": 0,
+        "overs": 45.0,
+        "wkts": 16,
+        "econ": 8.9,
+        "bowlAvg": 25.0,
+        "bowlSr": 16.9,
+        "bbi": "3/26",
+        "fourW": 0,
+        "fiveW": 0,
+        "season2026": "20.0 bowling avg for LSG"
+      },
+      "intl": {
+        "matches": 0,
+        "innings": 0,
+        "runs": 0,
+        "hs": "-",
+        "avg": 0,
+        "sr": 0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      },
+      "domestic": {
+        "league": "SMAT",
+        "matches": 38,
+        "innings": 10,
+        "runs": 38,
+        "hs": "14*",
+        "avg": 7.6,
+        "sr": 105.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 4,
+        "sixes": 1,
+        "overs": 134.0,
+        "wkts": 48,
+        "econ": 7.9,
+        "bowlAvg": 22.1,
+        "bowlSr": 16.8,
+        "bbi": "4/21",
+        "fourW": 1,
+        "fiveW": 0
+      }
+    },
+    "captaincy": 63,
+    "captaincyLabel": "Squad Member"
+  },
+  {
+    "id": 338,
+    "name": "Vicky Ostwal",
+    "country": "India",
+    "overseas": false,
+    "role": "BOWL",
+    "set": 7,
+    "basePrice": 30,
+    "ovr": 80,
+    "retainedBy": "RCB",
+    "retentionPrice": 30,
+    "style": "SLA",
+    "form": "STEADY",
+    "tags": [
+      "Left-Arm Spin",
+      "U19 Star"
+    ],
+    "stats": {
+      "ipl": {
+        "matches": 4,
+        "innings": 1,
+        "runs": 8,
+        "hs": "8*",
+        "avg": 8.0,
+        "sr": 114.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 1,
+        "sixes": 0,
+        "overs": 14.0,
+        "wkts": 5,
+        "econ": 7.8,
+        "bowlAvg": 21.8,
+        "bowlSr": 16.8,
+        "bbi": "2/22",
+        "fourW": 0,
+        "fiveW": 0,
+        "season2026": "Economical SLA retained by RCB"
+      },
+      "intl": {
+        "matches": 0,
+        "innings": 0,
+        "runs": 0,
+        "hs": "-",
+        "avg": 0,
+        "sr": 0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      },
+      "domestic": {
+        "league": "SMAT",
+        "matches": 29,
+        "innings": 12,
+        "runs": 96,
+        "hs": "24*",
+        "avg": 16.0,
+        "sr": 121.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 8,
+        "sixes": 3,
+        "overs": 102.0,
+        "wkts": 36,
+        "econ": 6.9,
+        "bowlAvg": 19.5,
+        "bowlSr": 17.0,
+        "bbi": "4/18",
+        "fourW": 1,
+        "fiveW": 0
+      }
+    },
+    "captaincy": 64,
+    "captaincyLabel": "Squad Member"
+  },
+  {
+    "id": 339,
+    "name": "Kanishk Chouhan",
+    "country": "India",
+    "overseas": false,
+    "role": "AR",
+    "set": 8,
+    "basePrice": 30,
+    "ovr": 79,
+    "retainedBy": "RCB",
+    "retentionPrice": 30,
+    "style": "RHB / OB",
+    "form": "RISING",
+    "tags": [
+      "Bowling All-Rounder",
+      "Uncapped"
+    ],
+    "stats": {
+      "ipl": {
+        "matches": 4,
+        "innings": 3,
+        "runs": 48,
+        "hs": "24*",
+        "avg": 24.0,
+        "sr": 145.5,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 4,
+        "sixes": 2,
+        "overs": 10.0,
+        "wkts": 4,
+        "econ": 8.1,
+        "bowlAvg": 20.3,
+        "bowlSr": 15.0,
+        "bbi": "2/25",
+        "fourW": 0,
+        "fiveW": 0,
+        "season2026": "Retained young AR for RCB"
+      },
+      "intl": {
+        "matches": 0,
+        "innings": 0,
+        "runs": 0,
+        "hs": "-",
+        "avg": 0,
+        "sr": 0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      },
+      "domestic": {
+        "league": "SMAT",
+        "matches": 18,
+        "innings": 14,
+        "runs": 265,
+        "hs": "49*",
+        "avg": 26.5,
+        "sr": 139.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 22,
+        "sixes": 11,
+        "overs": 54.0,
+        "wkts": 21,
+        "econ": 7.4,
+        "bowlAvg": 19.0,
+        "bowlSr": 15.4,
+        "bbi": "3/18",
+        "fourW": 0,
+        "fiveW": 0
+      }
+    },
+    "captaincy": 61,
+    "captaincyLabel": "Squad Member"
+  },
+  {
+    "id": 340,
+    "name": "Yash Punja",
+    "country": "India",
+    "overseas": false,
+    "role": "BOWL",
+    "set": 8,
+    "basePrice": 30,
+    "ovr": 78,
+    "retainedBy": "RR",
+    "retentionPrice": 30,
+    "style": "LB",
+    "form": "RISING",
+    "tags": [
+      "Leg-Spin",
+      "Uncapped"
+    ],
+    "stats": {
+      "ipl": {
+        "matches": 3,
+        "innings": 1,
+        "runs": 4,
+        "hs": "4*",
+        "avg": 4.0,
+        "sr": 100.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 10.0,
+        "wkts": 4,
+        "econ": 8.2,
+        "bowlAvg": 20.5,
+        "bowlSr": 15.0,
+        "bbi": "2/24",
+        "fourW": 0,
+        "fiveW": 0,
+        "season2026": "Uncapped wrist-spinner retained by RR"
+      },
+      "intl": {
+        "matches": 0,
+        "innings": 0,
+        "runs": 0,
+        "hs": "-",
+        "avg": 0,
+        "sr": 0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      },
+      "domestic": {
+        "league": "SMAT",
+        "matches": 16,
+        "innings": 4,
+        "runs": 22,
+        "hs": "11",
+        "avg": 7.3,
+        "sr": 104.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 2,
+        "sixes": 0,
+        "overs": 58.0,
+        "wkts": 23,
+        "econ": 7.3,
+        "bowlAvg": 18.4,
+        "bowlSr": 15.1,
+        "bbi": "3/17",
+        "fourW": 0,
+        "fiveW": 0
+      }
+    },
+    "captaincy": 60,
+    "captaincyLabel": "Squad Member"
+  },
+  {
+    "id": 341,
+    "name": "Salil Arora",
+    "country": "India",
+    "overseas": false,
+    "role": "WK",
+    "set": 8,
+    "basePrice": 30,
+    "ovr": 81,
+    "retainedBy": "SRH",
+    "retentionPrice": 150,
+    "style": "RHB / WK",
+    "form": "RISING",
+    "tags": [
+      "Finisher WK",
+      "Clean Striker"
+    ],
+    "stats": {
+      "ipl": {
+        "matches": 7,
+        "innings": 6,
+        "runs": 164,
+        "hs": "54*",
+        "avg": 32.8,
+        "sr": 154.7,
+        "fifties": 1,
+        "hundreds": 0,
+        "fours": 15,
+        "sixes": 9,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0,
+        "season2026": "Impact Indian WK retained by SRH"
+      },
+      "intl": {
+        "matches": 0,
+        "innings": 0,
+        "runs": 0,
+        "hs": "-",
+        "avg": 0,
+        "sr": 0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      },
+      "domestic": {
+        "league": "SMAT",
+        "matches": 21,
+        "innings": 19,
+        "runs": 510,
+        "hs": "82*",
+        "avg": 34.0,
+        "sr": 151.3,
+        "fifties": 4,
+        "hundreds": 0,
+        "fours": 44,
+        "sixes": 24,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      }
+    },
+    "captaincy": 63,
+    "captaincyLabel": "Squad Member"
+  },
+  {
+    "id": 342,
+    "name": "Krains Fuletra",
+    "country": "India",
+    "overseas": false,
+    "role": "BOWL",
+    "set": 8,
+    "basePrice": 30,
+    "ovr": 78,
+    "retainedBy": "SRH",
+    "retentionPrice": 30,
+    "style": "SLA",
+    "form": "RISING",
+    "tags": [
+      "Left-Arm Spin",
+      "Uncapped"
+    ],
+    "stats": {
+      "ipl": {
+        "matches": 3,
+        "innings": 1,
+        "runs": 5,
+        "hs": "5*",
+        "avg": 5.0,
+        "sr": 100.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 1,
+        "sixes": 0,
+        "overs": 9.0,
+        "wkts": 3,
+        "econ": 8.0,
+        "bowlAvg": 24.0,
+        "bowlSr": 18.0,
+        "bbi": "2/26",
+        "fourW": 0,
+        "fiveW": 0,
+        "season2026": "Uncapped spinner retained by SRH"
+      },
+      "intl": {
+        "matches": 0,
+        "innings": 0,
+        "runs": 0,
+        "hs": "-",
+        "avg": 0,
+        "sr": 0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      },
+      "domestic": {
+        "league": "SMAT",
+        "matches": 15,
+        "innings": 5,
+        "runs": 28,
+        "hs": "12*",
+        "avg": 9.3,
+        "sr": 112.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 3,
+        "sixes": 0,
+        "overs": 52.0,
+        "wkts": 19,
+        "econ": 7.1,
+        "bowlAvg": 19.4,
+        "bowlSr": 16.4,
+        "bbi": "3/19",
+        "fourW": 0,
+        "fiveW": 0
+      }
+    },
+    "captaincy": 60,
+    "captaincyLabel": "Squad Member"
+  },
+  {
+    "id": 343,
+    "name": "Praful Hinge",
+    "country": "India",
+    "overseas": false,
+    "role": "BOWL",
+    "set": 8,
+    "basePrice": 30,
+    "ovr": 81,
+    "retainedBy": "SRH",
+    "retentionPrice": 30,
+    "style": "RFM",
+    "form": "HOT",
+    "tags": [
+      "Seam Bowler",
+      "4/34 in IPL 2026"
+    ],
+    "stats": {
+      "ipl": {
+        "matches": 6,
+        "innings": 2,
+        "runs": 10,
+        "hs": "7*",
+        "avg": 10.0,
+        "sr": 111.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 1,
+        "sixes": 0,
+        "overs": 21.0,
+        "wkts": 10,
+        "econ": 8.4,
+        "bowlAvg": 17.6,
+        "bowlSr": 12.6,
+        "bbi": "4/34",
+        "fourW": 1,
+        "fiveW": 0,
+        "season2026": "Breakout 4/34 spell for SRH"
+      },
+      "intl": {
+        "matches": 0,
+        "innings": 0,
+        "runs": 0,
+        "hs": "-",
+        "avg": 0,
+        "sr": 0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      },
+      "domestic": {
+        "league": "SMAT",
+        "matches": 20,
+        "innings": 6,
+        "runs": 32,
+        "hs": "14*",
+        "avg": 10.7,
+        "sr": 115.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 3,
+        "sixes": 1,
+        "overs": 72.0,
+        "wkts": 28,
+        "econ": 7.6,
+        "bowlAvg": 19.5,
+        "bowlSr": 15.4,
+        "bbi": "4/22",
+        "fourW": 1,
+        "fiveW": 0
+      }
+    },
+    "captaincy": 61,
+    "captaincyLabel": "Squad Member"
+  },
+  {
+    "id": 344,
+    "name": "Shivang Kumar",
+    "country": "India",
+    "overseas": false,
+    "role": "BOWL",
+    "set": 8,
+    "basePrice": 30,
+    "ovr": 78,
+    "retainedBy": "SRH",
+    "retentionPrice": 30,
+    "style": "RFM",
+    "form": "RISING",
+    "tags": [
+      "Uncapped Pace",
+      "Middle Overs"
+    ],
+    "stats": {
+      "ipl": {
+        "matches": 3,
+        "innings": 1,
+        "runs": 3,
+        "hs": "3",
+        "avg": 3.0,
+        "sr": 100.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 10.0,
+        "wkts": 4,
+        "econ": 8.5,
+        "bowlAvg": 21.3,
+        "bowlSr": 15.0,
+        "bbi": "2/28",
+        "fourW": 0,
+        "fiveW": 0,
+        "season2026": "Uncapped seamer retained by SRH"
+      },
+      "intl": {
+        "matches": 0,
+        "innings": 0,
+        "runs": 0,
+        "hs": "-",
+        "avg": 0,
+        "sr": 0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 0,
+        "sixes": 0,
+        "overs": 0,
+        "wkts": 0,
+        "econ": 0,
+        "bowlAvg": 0,
+        "bowlSr": 0,
+        "bbi": "-",
+        "fourW": 0,
+        "fiveW": 0
+      },
+      "domestic": {
+        "league": "SMAT",
+        "matches": 14,
+        "innings": 4,
+        "runs": 18,
+        "hs": "9*",
+        "avg": 9.0,
+        "sr": 105.0,
+        "fifties": 0,
+        "hundreds": 0,
+        "fours": 2,
+        "sixes": 0,
+        "overs": 48.0,
+        "wkts": 17,
+        "econ": 7.8,
+        "bowlAvg": 22.0,
+        "bowlSr": 16.9,
+        "bbi": "3/21",
+        "fourW": 0,
+        "fiveW": 0
+      }
+    },
+    "captaincy": 60,
+    "captaincyLabel": "Squad Member"
   }
 ];
 
-module.exports = { PLAYERS, SET_NAMES };
+// Official TATA IPL 2027 Mini-Auction Remaining Purses in ₹ Lakhs (Nov 2026 BCCI/IPL Advisories, ₹130 Cr Cap)
+const IPL_2027_PURSES = {
+  "CSK": 2805,
+  "DC": 3950,
+  "GT": 875,
+  "KKR": 4165,
+  "LSG": 4745,
+  "MI": 3025,
+  "PBKS": 1860,
+  "RCB": 1415,
+  "RR": 2705,
+  "SRH": 4015
+};
+
+module.exports = { PLAYERS, SET_NAMES, IPL_2027_PURSES };
