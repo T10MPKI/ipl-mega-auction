@@ -321,6 +321,7 @@ function snapshotRoomForStorage(room) {
     soldHistory: (room.soldHistory || []).map(p => ({ id: p.id, soldPrice: p.soldPrice, soldTo: p.soldTo, bids: p.bids || 0, rivals: p.rivals || 0 })),
     teamBidCounts: room.teamBidCounts || {},
     isAccelerated: Boolean(room.isAccelerated),
+    setBreak: room.phase === 'SET_BREAK' && room.setBreak ? { completedSet: room.setBreak.completedSet } : null,
     chat: (room.chat || []).slice(-60),
     trades: (room.trades || []).slice(-30),
     withdrawnTeams: (room.withdrawnTeams || []).slice(),
@@ -421,6 +422,7 @@ function hydrateRoomFromSnapshot(snap) {
     soldHistory: (snap.soldHistory || []).map(hydrateSold).filter(Boolean),
     teamBidCounts: snap.teamBidCounts || {},
     isAccelerated: Boolean(snap.isAccelerated),
+    setBreak: snap.phase === 'SET_BREAK' && snap.setBreak ? { completedSet: snap.setBreak.completedSet, deadline: null } : null,
     chat: snap.chat || [],
     trades: snap.trades || [],
     withdrawnTeams: snap.withdrawnTeams || [],
@@ -534,7 +536,8 @@ async function loadRoomFromStorage(code) {
   if (!restored) return null;
 
   // If the previous live auction was interrupted during a player transition, advance cleanly when resumed
-  if (restored.status === 'PAUSED' && !restored.currentPlayer && restored.queue.length > 0 && restored.currentIndex + 1 < restored.queue.length) {
+  if (restored.phase === 'SET_BREAK' && !restored.setBreak) restored.phase = 'IDLE';
+  if (restored.status === 'PAUSED' && restored.phase !== 'SET_BREAK' && !restored.currentPlayer && restored.queue.length > 0 && restored.currentIndex + 1 < restored.queue.length) {
     restored.currentIndex += 1;
     restored.currentPlayer = restored.queue[restored.currentIndex];
     restored.currentBid = 0;
@@ -1983,8 +1986,16 @@ function serializeRoom(room) {
       soldPrice: p.soldPrice,
       country: p.country
     })),
+    setBreak: room.phase === 'SET_BREAK' && room.setBreak ? {
+      completedSet: room.setBreak.completedSet,
+      completedName: SET_NAMES[room.setBreak.completedSet] || `Set ${room.setBreak.completedSet}`,
+      summary: setSummary(room, room.setBreak.completedSet),
+      options: remainingSets(room),
+      secondsLeft: room.setBreak.deadline ? Math.max(0, Math.round((room.setBreak.deadline - Date.now()) / 1000)) : null,
+      fallbackSec: SET_BREAK_SEC
+    } : null,
     upcomingInSet: (() => {
-      if (!room.queue.length) return [];
+      if (!room.queue.length || room.phase === 'SET_BREAK') return [];
       const remaining = room.queue.slice(room.currentIndex + 1);
       const activeSet = room.currentPlayer ? room.currentPlayer.set : (remaining[0]?.set ?? null);
       const inSet = room.isAccelerated
@@ -2265,6 +2276,7 @@ function openAcceleratedNominations(room) {
   if (room.interval) clearInterval(room.interval);
   if (room.botTimeout) clearTimeout(room.botTimeout);
   if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
+  clearSetBreak(room);
   room.currentPlayer = null;
   room.highestBidder = null;
   room.currentBid = 0;
@@ -2279,7 +2291,106 @@ function openAcceleratedNominations(room) {
   broadcastRoom(room);
 }
 
-function loadNextPlayer(room) {
+// ---------- Host picks the next set ----------
+// When a set finishes, the auction pauses on a set break and the host chooses which remaining set
+// comes next. If the host has not picked within SET_BREAK_SEC, the next set in order starts.
+const SET_BREAK_SEC = Number(process.env.SET_BREAK_SEC) || 60;
+
+function remainingSets(room) {
+  const rest = (room.queue || []).slice(room.currentIndex + 1);
+  const order = [];
+  const bySet = new Map();
+  rest.forEach(p => {
+    if (!bySet.has(p.set)) { bySet.set(p.set, []); order.push(p.set); }
+    bySet.get(p.set).push(p);
+  });
+  return order.map(set => {
+    const ps = bySet.get(set);
+    const roles = { BAT: 0, WK: 0, AR: 0, BOWL: 0 };
+    ps.forEach(p => { roles[p.role] = (roles[p.role] || 0) + 1; });
+    return {
+      set,
+      name: SET_NAMES[set] || `Set ${set}`,
+      count: ps.length,
+      overseas: ps.filter(p => p.overseas).length,
+      avgOvr: Math.round(ps.reduce((a, p) => a + (p.ovr || 0), 0) / ps.length),
+      stars: ps.filter(p => p.ovr >= 90).length,
+      roles,
+      top: [...ps].sort((a, b) => b.ovr - a.ovr).slice(0, 3).map(p => ({ id: p.id, name: p.name, role: p.role, ovr: p.ovr, overseas: p.overseas }))
+    };
+  });
+}
+
+function setSummary(room, setNum) {
+  const sold = (room.soldHistory || []).filter(p => p.set === setNum);
+  const unsold = (room.unsold || []).filter(p => p.set === setNum);
+  const spend = sold.reduce((a, p) => a + (p.soldPrice || 0), 0);
+  const top = [...sold].sort((a, b) => (b.soldPrice || 0) - (a.soldPrice || 0))[0] || null;
+  return {
+    sold: sold.length,
+    unsold: unsold.length,
+    spend,
+    topBuy: top ? { name: top.name, teamId: top.soldTo, price: top.soldPrice } : null
+  };
+}
+
+function shouldBreakForSet(room) {
+  if (room.isAccelerated || room.settings?.hostPicksSets === false) return false;
+  const prev = room.queue[room.currentIndex - 1];
+  const next = room.queue[room.currentIndex];
+  if (!prev || !next || prev.set === next.set) return false;
+  // Only worth a pause when there is a real choice to make
+  return new Set(room.queue.slice(room.currentIndex).map(p => p.set)).size >= 2;
+}
+
+function armSetBreak(room) {
+  if (room.setBreakTimeout) clearTimeout(room.setBreakTimeout);
+  room.setBreakTimeout = null;
+  if (room.phase !== 'SET_BREAK' || !room.setBreak) return;
+  if (room.status !== 'LIVE') { room.setBreak.deadline = null; return; }
+  room.setBreak.deadline = Date.now() + SET_BREAK_SEC * 1000;
+  room.setBreakTimeout = setTimeout(() => {
+    if (room.phase !== 'SET_BREAK' || room.status !== 'LIVE') return;
+    const next = remainingSets(room)[0];
+    if (next) startChosenSet(room, next.set, true);
+  }, SET_BREAK_SEC * 1000);
+}
+
+function enterSetBreak(room) {
+  room.currentIndex -= 1; // the next player has not been opened yet
+  const done = room.queue[room.currentIndex]?.set;
+  room.phase = 'SET_BREAK';
+  room.currentPlayer = null;
+  room.setBreak = { completedSet: done, deadline: null };
+  const host = room.participants?.[room.hostSessionId];
+  pushSystemMsg(room, `${SET_NAMES[done] || 'Set ' + done} is complete. ${host?.name || 'The host'} is choosing the next set.`);
+  armSetBreak(room);
+  broadcastRoom(room);
+}
+
+function clearSetBreak(room) {
+  if (room.setBreakTimeout) clearTimeout(room.setBreakTimeout);
+  room.setBreakTimeout = null;
+  room.setBreak = null;
+}
+
+// Move the chosen set to the front of what is left, keep every other set in its order, then open it.
+function startChosenSet(room, setNum, auto = false) {
+  const i = room.currentIndex + 1;
+  const rest = room.queue.slice(i);
+  const chosen = rest.filter(p => p.set === setNum);
+  if (!chosen.length) return false;
+  room.queue = room.queue.slice(0, i).concat(chosen, rest.filter(p => p.set !== setNum));
+  clearSetBreak(room);
+  const name = SET_NAMES[setNum] || `Set ${setNum}`;
+  pushSystemMsg(room, auto
+    ? `No set picked in time, so ${name} is up next (${chosen.length} players).`
+    : `Host picked ${name} as the next set (${chosen.length} players).`);
+  loadNextPlayer(room, { noBreak: true });
+  return true;
+}
+
+function loadNextPlayer(room, opts = {}) {
   room.currentIndex += 1;
   if (room.currentIndex >= room.queue.length) {
     const shortTeams = getShortTeams(room);
@@ -2298,6 +2409,10 @@ function loadNextPlayer(room) {
       finishAuction(room);
       return;
     }
+  }
+  if (!opts.noBreak && shouldBreakForSet(room)) {
+    enterSetBreak(room);
+    return;
   }
   room.currentPlayer = room.queue[room.currentIndex];
   room.currentBid = 0;
@@ -4001,11 +4116,13 @@ io.on('connection', (socket) => {
     if (room.status === 'LIVE') {
       room.status = 'PAUSED';
       if (room.botTimeout) clearTimeout(room.botTimeout);
+      armSetBreak(room); // stops the set-break countdown while paused
       pushSystemMsg(room, 'Auction paused by Host');
     } else if (room.status === 'PAUSED') {
       room.status = 'LIVE';
       pushSystemMsg(room, 'Auction resumed by Host');
-      scheduleBotBid(room);
+      if (room.phase === 'SET_BREAK') armSetBreak(room);
+      else scheduleBotBid(room);
     }
     broadcastRoom(room);
   });
@@ -4043,16 +4160,26 @@ io.on('connection', (socket) => {
     finalizeCurrentPlayer(room);
   });
 
+  socket.on('host:chooseSet', ({ setNum } = {}, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId) return cb?.({ ok: false, error: 'Only the host can pick the next set.' });
+    if (room.phase !== 'SET_BREAK') return cb?.({ ok: false, error: 'There is no set to pick right now.' });
+    if (room.status !== 'LIVE') return cb?.({ ok: false, error: 'Resume the auction first.' });
+    const ok = startChosenSet(room, Number(setNum));
+    cb?.(ok ? { ok: true } : { ok: false, error: 'That set has no players left.' });
+  });
+
   socket.on('host:jumpSet', ({ setNum }) => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.hostSessionId !== currentSessionId) return;
+    if (room.phase === 'SET_BREAK') { if (room.status === 'LIVE') startChosenSet(room, Number(setNum)); return; }
     const idx = room.queue.findIndex((p, i) => i > room.currentIndex && p.set === Number(setNum));
     if (idx !== -1) {
       if (room.botTimeout) clearTimeout(room.botTimeout);
       if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
       room.currentIndex = idx - 1;
       pushSystemMsg(room, `Host jumped to ${SET_NAMES[Number(setNum)] || 'Set ' + setNum}`);
-      loadNextPlayer(room);
+      loadNextPlayer(room, { noBreak: true });
     }
   });
 
@@ -4477,6 +4604,7 @@ async function gracefulShutdown() {
       if (room.interval) clearInterval(room.interval);
       if (room.botTimeout) clearTimeout(room.botTimeout);
       if (room.transitionTimeout) clearTimeout(room.transitionTimeout);
+      if (room.setBreakTimeout) clearTimeout(room.setBreakTimeout);
       saves.push(persistRoomNow(room));
     }
     await Promise.allSettled(saves);

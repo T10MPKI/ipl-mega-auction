@@ -2160,4 +2160,134 @@
   if (localStorage.getItem(COACH_KEY) === 'pending') localStorage.removeItem(COACH_KEY);
   new MutationObserver(maybeCoach).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   window.replayCoachTips = () => { localStorage.removeItem(COACH_KEY); coachIdx = 0; showCoachStep(); };
+
+  /* ---------------------------------------------------------------------------
+     SET BREAK: when a set finishes, the host picks which set comes next.
+  --------------------------------------------------------------------------- */
+  let setBreakKey = '';
+  let setBreakClock = null;
+  let setBreakEndsAt = 0;
+  let setBreakPending = false;
+  const SET_ROLE_LABEL = { BAT: 'BAT', WK: 'WK', AR: 'AR', BOWL: 'BOWL' };
+  const shortSetName = (name) => String(name || '').replace(/^Set \d+:\s*/, '');
+
+  function setBreakPanel() {
+    let panel = document.getElementById('setBreakPanel');
+    if (!panel) {
+      const stage = document.querySelector('#viewArena .player-stage');
+      if (!stage) return null;
+      panel = document.createElement('section');
+      panel.id = 'setBreakPanel';
+      panel.className = 'set-break hidden';
+      panel.setAttribute('aria-live', 'polite');
+      stage.querySelector('.stage-meta')?.after(panel);
+    }
+    return panel;
+  }
+
+  function setBreakTick() {
+    const el = document.getElementById('setBreakClock');
+    if (!el) return;
+    if (!state?.setBreak || state.status !== 'LIVE' || !setBreakEndsAt) {
+      el.textContent = state?.status === 'PAUSED' ? 'Paused' : '';
+      return;
+    }
+    const left = Math.max(0, Math.round((setBreakEndsAt - Date.now()) / 1000));
+    el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    el.closest('.set-break-foot')?.classList.toggle('soon', left <= 10);
+  }
+
+  function renderSetBreak() {
+    const sb = state?.setBreak;
+    const stage = document.querySelector('#viewArena .player-stage');
+    const panel = setBreakPanel();
+    if (!stage || !panel) return;
+    const on = Boolean(sb) && (state.status === 'LIVE' || state.status === 'PAUSED');
+    stage.classList.toggle('set-break-on', on);
+    document.getElementById('viewArena')?.classList.toggle('set-break-active', on);
+    panel.classList.toggle('hidden', !on);
+    if (on) {
+      // The "Up next" strip has nothing to show until the host picks
+      const strip = $('upcomingSetStrip');
+      if (strip && lastUpcomingRenderKey !== '__setbreak') {
+        lastUpcomingRenderKey = '__setbreak';
+        strip.innerHTML = `<span class="muted tiny">${isHost() ? 'Pick the next set below.' : 'Waiting for the host to pick the next set.'}</span>`;
+      }
+      if ($('upcomingSetCount')) $('upcomingSetCount').textContent = `${plural(sb.options.length, 'set')} left`;
+    }
+    if (!on) {
+      setBreakKey = ''; setBreakPending = false;
+      if (setBreakClock) { clearInterval(setBreakClock); setBreakClock = null; }
+      return;
+    }
+    if ($('setBadge')) $('setBadge').textContent = `${sb.completedName} · complete`;
+    const host = isHost();
+    const key = JSON.stringify([sb.completedSet, sb.summary, sb.options.map(o => [o.set, o.count]), host, state.status]);
+    if (sb.secondsLeft != null && state.status === 'LIVE') setBreakEndsAt = Date.now() + sb.secondsLeft * 1000;
+    else setBreakEndsAt = 0;
+    if (key !== setBreakKey) {
+      setBreakKey = key;
+      setBreakPending = false;
+      const s = sb.summary || {};
+      const hostName = state.participants?.[state.hostSessionId]?.name || 'The host';
+      const next = sb.options[0];
+      const card = (o, i) => {
+        const roles = Object.entries(o.roles || {}).filter(([, n]) => n).map(([r, n]) => `${SET_ROLE_LABEL[r] || r} ${n}`).join(' · ');
+        const inner = `
+          <span class="sb-opt-top"><span class="sb-num mono">${o.set}</span>${i === 0 ? '<span class="sb-next">Next in order</span>' : ''}</span>
+          <strong>${escapeHtml(shortSetName(o.name))}</strong>
+          <span class="sb-opt-stats"><b class="mono">${o.count}</b> players · avg OVR <b class="mono">${o.avgOvr}</b>${o.stars ? ` · <b class="mono">${o.stars}</b> stars` : ''} · <b class="mono">${o.overseas}</b> overseas</span>
+          ${roles ? `<span class="sb-opt-roles">${roles}</span>` : ''}
+          <span class="sb-opt-names">${o.top.map(p => `${escapeHtml(p.name)} <i class="mono">${p.ovr}</i>`).join('<em>·</em>')}</span>`;
+        return host
+          ? `<button type="button" class="sb-opt" data-set="${o.set}" aria-label="Start ${escapeHtml(o.name)}, ${o.count} players">${inner}<span class="sb-go">Start this set</span></button>`
+          : `<div class="sb-opt">${inner}</div>`;
+      };
+      panel.innerHTML = `
+        <div class="sb-head">
+          <span class="sb-eyebrow">Set complete</span>
+          <h3>${escapeHtml(sb.completedName)}</h3>
+          <div class="sb-summary">
+            <span><b class="mono">${s.sold || 0}</b> sold</span>
+            <span><b class="mono">${s.unsold || 0}</b> unsold</span>
+            <span><b class="mono">${cr(s.spend || 0)}</b> spent</span>
+            ${s.topBuy ? `<span class="sb-top">Top buy ${crest(s.topBuy.teamId)}<b>${escapeHtml(s.topBuy.name)}</b> <span class="mono">${cr(s.topBuy.price)}</span></span>` : ''}
+          </div>
+        </div>
+        <p class="sb-lead">${host
+          ? `Pick the set to auction next. ${plural(sb.options.length, 'set')} left.`
+          : `${escapeHtml(hostName)} is picking the next set. ${plural(sb.options.length, 'set')} left.`}</p>
+        <div class="sb-grid">${sb.options.map(card).join('')}</div>
+        <p class="set-break-foot">${state.status === 'PAUSED'
+          ? 'Auction paused. The countdown restarts when the host resumes.'
+          : `${next ? `If no set is picked, ${escapeHtml(shortSetName(next.name))} starts automatically in` : 'Starting in'} <b id="setBreakClock" class="mono"></b>`}</p>`;
+      panel.querySelectorAll('button.sb-opt').forEach(btn => {
+        btn.onclick = () => {
+          if (setBreakPending) return;
+          if (state.status !== 'LIVE') return showToast('Resume the auction first.', 'err');
+          setBreakPending = true;
+          panel.querySelectorAll('button.sb-opt').forEach(b => { b.disabled = true; });
+          btn.classList.add('picked');
+          socket.emit('host:chooseSet', { setNum: Number(btn.dataset.set) }, (res) => {
+            if (!res?.ok) {
+              setBreakPending = false;
+              panel.querySelectorAll('button.sb-opt').forEach(b => { b.disabled = false; });
+              btn.classList.remove('picked');
+              if (res?.error) showToast(res.error, 'err');
+            }
+          });
+        };
+      });
+    }
+    if (!setBreakClock) setBreakClock = setInterval(setBreakTick, 500);
+    setBreakTick();
+  }
+
+  if (typeof window.renderArena === 'function') {
+    const baseRenderArena = window.renderArena;
+    window.renderArena = function renderArenaV17() {
+      baseRenderArena();
+      renderSetBreak();
+    };
+  }
 })();
