@@ -896,22 +896,33 @@ function syncThemeMeta(theme) {
   const m = $('metaThemeColor');
   if (m) m.setAttribute('content', theme === 'dark' ? '#000000' : '#f5f5f7');
 }
-(function initTheme() {
-  const saved = localStorage.getItem('ipl_auction_theme') || 'light';
-  document.documentElement.setAttribute('data-theme', saved);
-  syncThemeMeta(saved);
+// Appearance preference: 'light' | 'dark' | 'system' (follows the device).
+const systemDarkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+function themePref() { return localStorage.getItem('ipl_auction_theme') || 'system'; }
+function resolveTheme(pref) { return pref === 'system' ? (systemDarkQuery && systemDarkQuery.matches ? 'dark' : 'light') : pref; }
+function paintTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  syncThemeMeta(theme);
   const btn = $('btnTheme');
-  if (btn) btn.innerHTML = saved === 'dark' ? SVG_SUN : SVG_MOON;
+  if (btn) btn.innerHTML = theme === 'dark' ? SVG_SUN : SVG_MOON;
+}
+(function initTheme() {
+  paintTheme(resolveTheme(themePref()));
+  systemDarkQuery?.addEventListener?.('change', () => {
+    if (themePref() === 'system') $('btnTheme').onclick({ pick: 'system' });
+  });
 })();
 
 $('btnTheme').onclick = (ev) => {
   const cur = document.documentElement.getAttribute('data-theme') || 'light';
-  const next = cur === 'dark' ? 'light' : 'dark';
+  const pick = ev && ev.pick;
+  const nextPref = pick || (cur === 'dark' ? 'light' : 'dark');
+  const next = resolveTheme(nextPref);
+  localStorage.setItem('ipl_auction_theme', nextPref);
+  if (next === cur) { paintTheme(next); document.dispatchEvent(new CustomEvent('themepref')); return; }
   const apply = () => {
-    document.documentElement.setAttribute('data-theme', next);
-    localStorage.setItem('ipl_auction_theme', next);
-    syncThemeMeta(next);
-    $('btnTheme').innerHTML = next === 'dark' ? SVG_SUN : SVG_MOON;
+    paintTheme(next);
+    document.dispatchEvent(new CustomEvent('themepref'));
   };
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!document.startViewTransition || reduce) { apply(); return; }
@@ -967,7 +978,7 @@ $('btnUndoBid').onclick = () => {
 };
 $('btnSkip').onclick = () => socket.emit('host:skip');
 $('btnAccel').onclick = () => {
-  if (!confirm('Move to the Accelerated Round nomination screen? (You can return to this exact moment anytime using "Return to Previous Auction".)')) return;
+  if (!confirm('Start the accelerated round? Managers nominate unsold players next. You can come back to this exact moment later.')) return;
   socket.emit('host:accelerated', {}, (res) => {
     if (!res?.ok && res?.error) showToast(res.error, 'err');
   });
@@ -983,11 +994,11 @@ function triggerUndoAccelerated() {
 $('btnUndoAccel')?.addEventListener('click', triggerUndoAccelerated);
 $('btnUndoAccelLive')?.addEventListener('click', triggerUndoAccelerated);
 $('btnFinish').onclick = () => {
-  if (!confirm('End the live auction and proceed to the Post-Auction Trade Window?')) return;
+  if (!confirm('Finish the auction and open the trade window? Bidding ends for everyone.')) return;
   socket.emit('host:finish', { force: false }, (res) => {
     if (res?.ok) return;
     if (res?.canForce) {
-      if (confirm(`${res.error}\n\nForce end the auction and proceed to the Trade Window anyway?`)) {
+      if (confirm(`${res.error}\n\nEnd it anyway and open the trade window?`)) {
         socket.emit('host:finish', { force: true }, (res2) => {
           if (!res2?.ok && res2?.error) showToast(res2.error, 'err');
         });
@@ -1123,10 +1134,19 @@ socket.on('auction:bid', () => playTone(780, 0.09, 'sine'));
 socket.on('auction:result', (res) => {
   const isSold = res.status === 'SOLD';
   playBroadcastGavel(isSold);
+  const myTeamId = state?.participants?.[SESSION_ID]?.teamId;
+  const isMine = isSold && res.teamId && res.teamId === myTeamId;
   const fMeta = (isSold && FRANCHISE_MAP[res.teamId]) ? FRANCHISE_MAP[res.teamId] : null;
+  const ov = $('gavelOverlay');
   const gCard = $('gavelCard');
+  const accent = fMeta ? fMeta.color : '#8e8e93';
+  ov.style.setProperty('--gavel-accent', accent);
+  ov.style.setProperty('--gavel-accent-2', fMeta?.secondary || accent);
+  ov.classList.toggle('is-sold', isSold);
+  ov.classList.toggle('is-unsold', !isSold);
+  ov.classList.toggle('is-mine', Boolean(isMine));
   if (gCard) {
-    gCard.style.setProperty('--gavel-accent', fMeta ? fMeta.color : '#64748b');
+    gCard.style.setProperty('--gavel-accent', accent);
     gCard.classList.toggle('is-sold', isSold);
     gCard.classList.toggle('is-unsold', !isSold);
   }
@@ -1135,22 +1155,34 @@ socket.on('auction:result', (res) => {
     crestWrap.innerHTML = isSold && res.teamId ? renderFranchiseCrest(res.teamId, 'lg') : '';
     crestWrap.classList.toggle('hidden', !isSold);
   }
-  $('gavelStatus').textContent = isSold ? 'SOLD!' : 'UNSOLD';
+  $('gavelStatus').textContent = isMine ? 'Yours' : isSold ? 'Sold' : 'Unsold';
   $('gavelPlayer').textContent = res.player.name;
+  const priceEl = $('gavelPrice');
+  if (priceEl) {
+    priceEl.textContent = isSold ? fmtLakhs(res.price) : '';
+    priceEl.classList.toggle('hidden', !isSold);
+  }
+  const bidBits = [];
+  if (isSold && res.bids > 1) bidBits.push(`${res.bids} bids`);
+  if (isSold && res.rivals > 1) bidBits.push(`${res.rivals} franchises in`);
   $('gavelDetail').textContent = isSold
-    ? `to ${res.teamName} (${res.teamId}) for ${fmtLakhs(res.price)}`
-    : 'Moved to Accelerated Round Pool';
-  $('gavelOverlay').classList.remove('hidden');
+    ? `${isMine ? 'Welcome to ' : 'to '}${res.teamName}${bidBits.length ? ' · ' + bidBits.join(' · ') : ''}`
+    : 'Moves to the accelerated round';
+  ov.classList.remove('hidden', 'is-leaving');
   if (isSold) {
     launchSoldConfetti(fMeta?.color || '#1a73e8', fMeta?.secondary || '#f59e0b');
+    if (isMine && navigator.vibrate) navigator.vibrate([18, 40, 70]);
   }
   setAuctioneerLine(
     isSold
-      ? `HAMMER DOWN! ${res.player.name} SOLD to ${res.teamId} for ${fmtLakhs(res.price)}!`
-      : `No takers — ${res.player.name} goes UNSOLD to the Accelerated pool.`,
+      ? `Sold! ${res.player.name} goes to ${res.teamId} for ${fmtLakhs(res.price)}.`
+      : `No takers. ${res.player.name} goes unsold.`,
     isSold ? 'sold' : 'normal'
   );
-  setTimeout(() => $('gavelOverlay').classList.add('hidden'), 2400);
+  clearTimeout(window.__gavelHide);
+  clearTimeout(window.__gavelLeave);
+  window.__gavelLeave = setTimeout(() => ov.classList.add('is-leaving'), isSold ? 2300 : 1500);
+  window.__gavelHide = setTimeout(() => ov.classList.add('hidden'), isSold ? 2700 : 1900);
 });
 
 function renderAll() {
@@ -1183,11 +1215,11 @@ function renderAll() {
 
   if (state.status === 'LOBBY') {
     $('hostLobbyControls').classList.toggle('hidden', !isHost);
-    if ($('lobbyModeBadge')) $('lobbyModeBadge').textContent = 'Franchise Selection · Mega Auction';
-    if ($('lobbyModeSub')) $('lobbyModeSub').textContent = 'Select an IPL franchise crest below. Unclaimed teams can be managed automatically.';
+    if ($('lobbyModeBadge')) $('lobbyModeBadge').textContent = 'Pick your franchise';
+    if ($('lobbyModeSub')) $('lobbyModeSub').textContent = 'Tap a crest to claim it. Teams nobody claims are run by AI.';
     const isPub = state.settings.isPublic !== false;
-    if ($('lobbyVisibility')) $('lobbyVisibility').textContent = isPub ? 'Public (Open)' : 'Private (Code Only)';
-    if ($('btnToggleVisibility')) $('btnToggleVisibility').textContent = isPub ? 'Public Room' : 'Private Room';
+    if ($('lobbyVisibility')) $('lobbyVisibility').textContent = isPub ? 'Public' : 'Private, code only';
+    if ($('btnToggleVisibility')) $('btnToggleVisibility').textContent = isPub ? 'Public room' : 'Private room';
     $('lobbyPurse').textContent = `₹${state.settings.purseCr} Cr`;
     $('lobbyTimer').textContent = `${state.settings.timerSec}s`;
     $('lobbySquad').textContent = `${state.settings.minSquad}–${state.settings.maxSquad}`;
@@ -1195,7 +1227,16 @@ function renderAll() {
   } else if (state.status === 'LIVE' || state.status === 'PAUSED') {
     $('hostControlsBar').classList.toggle('hidden', !isHost);
     $('btnOpenHostSheet')?.classList.toggle('hidden', !isHost);
-    $('btnPause').textContent = state.status === 'PAUSED' ? 'Resume' : 'Pause';
+    const pauseBtn = $('btnPause');
+    if (pauseBtn) {
+      const paused = state.status === 'PAUSED';
+      pauseBtn.dataset.state = paused ? 'paused' : 'live';
+      pauseBtn.setAttribute('aria-label', paused ? 'Resume auction' : 'Pause auction');
+      pauseBtn.dataset.tip = paused ? 'Resume' : 'Pause';
+    }
+    document.querySelectorAll('.hb-timer [data-timer]').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.timer) === Number(state.settings?.timerSec));
+    });
     $('pauseBadge').classList.toggle('hidden', state.status !== 'PAUSED');
     $('unsoldCount').textContent = state.unsoldCount;
     const hts = $('hostTimerSelect');
@@ -1205,7 +1246,7 @@ function renderAll() {
     if (relSel) {
       const offlineOwned = Object.values(state.teams).filter(t => t.ownerSessionId && (!t.online || t.isBot));
       relSel.classList.toggle('hidden', !(isHost && offlineOwned.length > 0));
-      relSel.innerHTML = '<option value="">Release Offline Team...</option>' +
+      relSel.innerHTML = '<option value="">Release an offline team</option>' +
         offlineOwned.map(t => `<option value="${t.id}">Release ${t.id} (${escapeHtml(t.ownerName || 'Offline')})</option>`).join('');
     }
     renderArena();
@@ -1273,6 +1314,27 @@ function renderLobby() {
   });
 }
 
+const bidUiMemory = { playerId: null, leader: null, outbidAt: 0 };
+let tabFlashTimer = null;
+const baseDocTitle = document.title;
+function flashTabTitle(msg) {
+  if (!document.hidden) return;
+  clearInterval(tabFlashTimer);
+  let on = false;
+  const code = state?.code ? ` · Room ${state.code}` : '';
+  tabFlashTimer = setInterval(() => {
+    on = !on;
+    document.title = on ? `${msg}!${code}` : baseDocTitle;
+  }, 900);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    clearInterval(tabFlashTimer);
+    tabFlashTimer = null;
+    document.title = baseDocTitle;
+  }
+});
+
 function renderArena() {
   // 1) Franchises rail: rebuild ONLY when purse/squad/online/leader changes
   const teamsArr = Object.values(state.teams);
@@ -1280,14 +1342,18 @@ function renderArena() {
     `${t.id}:${t.purseLakhs}:${t.squad.length}:${t.overseasCount}:${t.online ? 1 : 0}:${t.isBot ? 1 : 0}:${t.ownerName || ''}`
   ).join('|');
 
-  if (pursesKey !== lastPursesRenderKey) {
-    lastPursesRenderKey = pursesKey;
+  const myPurseTeam = state.participants[SESSION_ID]?.teamId || '';
+  if (pursesKey + '|' + myPurseTeam !== lastPursesRenderKey) {
+    lastPursesRenderKey = pursesKey + '|' + myPurseTeam;
     const list = $('teamPurseList');
     list.innerHTML = '';
-    teamsArr.forEach(t => {
+    const ordered = [...teamsArr].sort((a, b) => (b.id === myPurseTeam) - (a.id === myPurseTeam));
+    ordered.forEach(t => {
       const item = document.createElement('div');
-      item.className = `purse-item ${state.highestBidder === t.id ? 'leading' : ''}`;
-      const pct = Math.min(100, Math.round((t.squad.length / state.settings.maxSquad) * 100));
+      const isMe = t.id === myPurseTeam;
+      item.className = `purse-item ${state.highestBidder === t.id ? 'leading' : ''} ${isMe ? 'is-me' : ''}`;
+      const start = t.startingPurseLakhs || (state.settings.purseCr * 100) || 1;
+      const pursePct = Math.max(0, Math.min(1, t.purseLakhs / start));
       const minSq = state.settings.minSquad || 18;
       const metMin = t.squad.length >= minSq;
       item.style.setProperty('--team-color', (FRANCHISE_MAP[t.id] || {}).color || 'var(--accent)');
@@ -1296,16 +1362,16 @@ function renderArena() {
           <div class="purse-id-group">
             ${renderFranchiseCrest(t.id, 'sm')}
             <div class="purse-id-text">
-              <strong class="purse-code">${t.id}<span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span></strong>
+              <strong class="purse-code">${t.id}<span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span>${isMe ? '<span class="purse-you">You</span>' : ''}</strong>
               <span class="purse-owner">${escapeHtml(t.ownerName || 'Open')}</span>
             </div>
           </div>
           <div class="purse-money">
             <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
-            <span class="purse-sq mono ${metMin ? 'text-success' : ''}">${t.squad.length}/${state.settings.maxSquad} &middot; OS ${t.overseasCount}/${state.settings.maxOverseas}</span>
+            <span class="purse-sq mono ${metMin ? 'text-success' : ''}">${t.squad.length}/${state.settings.maxSquad} &middot; ${t.overseasCount}/${state.settings.maxOverseas} overseas</span>
           </div>
         </div>
-        <div class="mini-bar"><div class="mini-bar-fill" style="transform:scaleX(${pct / 100})"></div></div>
+        <div class="mini-bar purse-bar" title="${Math.round(pursePct * 100)}% of purse left"><div class="mini-bar-fill" style="transform:scaleX(${pursePct})"></div></div>
       `;
       item.onclick = () => openSquadModal(t);
       list.appendChild(item);
@@ -1399,14 +1465,39 @@ function renderArena() {
     const overLimit = myTeam && p.overseas && myTeam.overseasCount >= state.settings.maxOverseas;
     const squadFull = myTeam && myTeam.squad.length >= state.settings.maxSquad;
 
-    btn.innerHTML = isPermOut
-      ? 'You\u2019re out on this player'
-      : exceedsSafeMax
-      ? `Purse guard \u00b7 max ${fmtLakhs(myTeam.maxAllowedBid)}`
-      : isTempOut
-      ? `Rejoin at ${fmtLakhs(state.nextBid)} <span class="kbd">Space</span>`
-      : `Bid ${fmtLakhs(state.nextBid)} <span class="kbd">Space</span>`;
-    btn.disabled = !myTeam || state.status !== 'LIVE' || state.phase !== 'BIDDING' || state.highestBidder === myTeamId || isPermOut || exceedsSafeMax || overLimit || squadFull;
+    const iLead = Boolean(myTeamId && state.highestBidder === myTeamId);
+    const leaderId = state.highestBidder;
+    const wasLeading = bidUiMemory.playerId === p.id && bidUiMemory.leader === myTeamId && myTeamId;
+    if (wasLeading && leaderId && leaderId !== myTeamId) {
+      bidUiMemory.outbidAt = Date.now();
+      if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+      flashTabTitle(`Outbid by ${leaderId}`);
+    }
+    if (bidUiMemory.playerId !== p.id) bidUiMemory.outbidAt = 0;
+    bidUiMemory.playerId = p.id;
+    bidUiMemory.leader = leaderId || null;
+    const recentlyOutbid = Boolean(myTeamId && leaderId && !iLead && bidUiMemory.outbidAt && Date.now() - bidUiMemory.outbidAt < 6000);
+
+    let bidState = 'ready';
+    if (!myTeam) bidState = 'watching';
+    else if (isPermOut) bidState = 'out';
+    else if (iLead) bidState = 'leading';
+    else if (squadFull) bidState = 'full';
+    else if (overLimit) bidState = 'os-full';
+    else if (exceedsSafeMax) bidState = 'limit';
+    else if (recentlyOutbid) bidState = 'outbid';
+    btn.dataset.state = bidState;
+    const kbd = ' <span class="kbd">Space</span>';
+    btn.innerHTML = bidState === 'watching' ? 'Watching'
+      : bidState === 'out' ? 'You’re out on this player'
+      : bidState === 'leading' ? `<span class="bid-lead-dot" aria-hidden="true"></span>You’re leading · ${fmtLakhs(state.currentBid)}`
+      : bidState === 'full' ? 'Squad full'
+      : bidState === 'os-full' ? 'Overseas slots full'
+      : bidState === 'limit' ? `<span class="bid-stack"><small>Over your safe limit</small><span>Max ${fmtLakhs(myTeam.maxAllowedBid)}</span></span>`
+      : bidState === 'outbid' ? `<span class="bid-stack"><small>Outbid by ${escapeHtml(leaderId)}</small><span>Bid ${fmtLakhs(state.nextBid)}</span></span>`
+      : isTempOut ? `Rejoin at ${fmtLakhs(state.nextBid)}${kbd}`
+      : `Bid ${fmtLakhs(state.nextBid)}${kbd}`;
+    btn.disabled = !myTeam || state.status !== 'LIVE' || state.phase !== 'BIDDING' || iLead || isPermOut || exceedsSafeMax || overLimit || squadFull;
 
     if (btnW) {
       btnW.innerHTML = isPermOut ? 'Out' : isTempOut ? 'Passed' : 'Pass';
@@ -1427,19 +1518,19 @@ function renderArena() {
     }
 
     if (!myTeam) {
-      $('bidStatusMsg').textContent = 'Spectator mode — claim an open AI team to bid.';
+      $('bidStatusMsg').textContent = 'You\u2019re watching. Claim an open team to bid.';
       $('maxAllowedMsg').textContent = '';
     } else {
       $('bidStatusMsg').textContent = isPermOut
-        ? `Permanently withdrawn from ${p.name}. Bidding unlocks on the next player.`
+        ? `You\u2019re out on ${p.name}. Bidding opens again on the next player.`
         : isTempOut
-        ? `Temporarily passed on ${p.name}. Tap Rejoin & Bid to jump back in.`
+        ? `You passed on ${p.name}. Bid again to jump back in.`
         : state.highestBidder === myTeamId
-        ? `${myTeamId} holds the highest bid!`
+        ? `${myTeamId} holds the paddle. Sit tight.`
         : exceedsSafeMax
-        ? `Reserve Guard active: ₹${(myTeam.reservedLakhs/100).toFixed(2)} Cr locked for ${Math.max(0, myTeam.slotsToMin - 1)} remaining min-18 slots`
-        : `Bidding as ${myTeamId} · Purse: ${fmtLakhs(myTeam.purseLakhs)}`;
-      $('maxAllowedMsg').textContent = `Safe Max Bid: ${fmtLakhs(myTeam.maxAllowedBid)}`;
+        ? `Purse guard: ${fmtLakhs(myTeam.reservedLakhs)} held back for ${Math.max(0, myTeam.slotsToMin - 1)} more players to reach ${state.settings.minSquad || 18}`
+        : `Bidding as ${myTeamId} \u00b7 ${fmtLakhs(myTeam.purseLakhs)} left`;
+      $('maxAllowedMsg').textContent = `Safe max ${fmtLakhs(myTeam.maxAllowedBid)}`;
     }
   }
 
@@ -1468,7 +1559,7 @@ function renderArena() {
 
   // 5) Latest Buys: clean horizontal scrollable flow strip (zero continuous GPU marquee drain!)
   const buys = state.latestBuys || [];
-  $('latestBuysCount').textContent = `${state.soldCount || 0} SOLD`;
+  $('latestBuysCount').textContent = `${state.soldCount || 0} sold`;
   const buysKey = buys.map(b => `${b.id}:${b.soldTo}:${b.soldPrice}`).join('|');
 
   if (buysKey !== lastBuysRenderKey) {
@@ -1499,7 +1590,7 @@ function renderArena() {
 
   // 6) Upcoming in Set: clean horizontal flow strip
   const upcoming = state.upcomingInSet || [];
-  $('upcomingSetCount').textContent = `${upcoming.length} REMAINING`;
+  $('upcomingSetCount').textContent = `${upcoming.length} to come`;
   const upKey = upcoming.map(u => u.id).join('|');
 
   if (upKey !== lastUpcomingRenderKey) {
@@ -1670,337 +1761,7 @@ function metricBarClass(v) {
   return 'bar-low';
 }
 
-function renderRatings() {
-  const r = state.ratings;
-  if (!r) return;
-  const isHost = state.hostSessionId === SESSION_ID;
-  const published = Boolean(state.ratingsPublished);
-
-  $('ratingsWaitCard')?.classList.toggle('hidden', published || isHost);
-  $('hostPublishBanner')?.classList.toggle('hidden', published || !isHost);
-  $('ratingsMainContent')?.classList.toggle('hidden', !published && !isHost);
-  if (!published && !isHost) return;
-
-  const rKey = `${activeRatingSort}|${isHost ? 1 : 0}|${published ? 1 : 0}|${r.hostReordered ? 1 : 0}|` +
-    r.rankings.map(t => `${t.teamId}:${t.overall}:${t.playing12Rating}:${t.squadDepthRating}:${t.ownerName}:${t.ownerPicture || ''}`).join('|') +
-    `|${(r.playing12Order || []).join(',')}|${(r.squadOrder || []).join(',')}`;
-  if (rKey === lastRatingsRenderKey) return;
-  lastRatingsRenderKey = rKey;
-
-  // Update 3-Leaderboard Tab Active States
-  document.querySelectorAll('#ratingSortPills .filter-pill').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.rsort === activeRatingSort);
-  });
-
-  // Resolve exact ordered list for the active leaderboard (Combined, Playing XII, or Full Squad Depth)
-  const byId = new Map(r.rankings.map(t => [t.teamId, t]));
-  let list = [...r.rankings];
-  if (activeRatingSort === 'playing12') {
-    if (Array.isArray(r.playing12Order) && r.playing12Order.length === r.rankings.length) {
-      list = r.playing12Order.map(id => byId.get(id)).filter(Boolean);
-    } else {
-      list.sort((a, b) => b.playing12Rating - a.playing12Rating || b.overall - a.overall);
-    }
-  } else if (activeRatingSort === 'squad') {
-    if (Array.isArray(r.squadOrder) && r.squadOrder.length === r.rankings.length) {
-      list = r.squadOrder.map(id => byId.get(id)).filter(Boolean);
-    } else {
-      list.sort((a, b) => b.squadDepthRating - a.squadDepthRating || b.overall - a.overall);
-    }
-  }
-
-  const boardMeta = activeRatingSort === 'playing12'
-    ? { label: 'Playing XII Score', scoreKey: 'playing12Rating', gradeKey: 'playing12Grade', medals: ['#1 Top Playing XII', '#2 Playing XII', '#3 Playing XII'] }
-    : activeRatingSort === 'squad'
-    ? { label: 'Full Squad Depth', scoreKey: 'squadDepthRating', gradeKey: 'squadGrade', medals: ['#1 Deepest Squad', '#2 Squad Depth', '#3 Squad Depth'] }
-    : { label: 'Combined Rating', scoreKey: 'overall', gradeKey: 'grade', medals: ['1st · Champion', '2nd · Runner-Up', '3rd · Contender'] };
-
-  // Render Top 3 Championship Podium (with Franchise Crest + Manager Profile Picture!)
-  const podiumEl = $('ratingsPodium');
-  if (podiumEl) {
-    const top3 = list.slice(0, 3);
-    if (top3.length >= 2) {
-      podiumEl.classList.remove('hidden');
-      podiumEl.innerHTML = top3.map((t, i) => `
-        <div class="podium-card podium-${i + 1}" >
-          <div class="podium-stripe" style="background:${t.color || 'var(--accent)'}"></div>
-          <div class="podium-top-row">
-            <span class="podium-medal">${boardMeta.medals[i]}</span>
-            ${renderFranchiseCrest(t.teamId, 'sm')}
-          </div>
-          <div>
-            <h3 style="font-size:17.5px;font-weight:800;letter-spacing:-0.015em;">${escapeHtml(t.teamName)}</h3>
-            <div class="podium-owner-row">
-              ${renderAvatarHtml(t.ownerName, t.ownerPicture, 'mgr-avatar-sm')}
-              <div class="podium-owner-meta">
-                <strong>${escapeHtml(t.ownerName)}</strong>
-                <span>${t.captain ? `Captain: ${escapeHtml(t.captain.name)} (C)` : (t.ownerTagline ? escapeHtml(t.ownerTagline) : t.teamId)}</span>
-              </div>
-            </div>
-          </div>
-          <div class="podium-score-row">
-            <div class="podium-big-score mono">${t[boardMeta.scoreKey]}<span>/100</span></div>
-            <span class="podium-grade-pill">Grade ${t[boardMeta.gradeKey]}</span>
-          </div>
-          <div class="podium-split">
-            <div class="podium-mini">Playing XII<strong class="mono">${t.playing12Rating}/100 (${t.playing12Grade})</strong></div>
-            <div class="podium-mini">Squad Depth<strong class="mono">${t.squadDepthRating}/100 (${t.squadGrade})</strong></div>
-          </div>
-        </div>
-      `).join('');
-    } else {
-      podiumEl.classList.add('hidden');
-    }
-  }
-
-  const aw = r.awards;
-  $('awardsGrid').innerHTML = `
-    <div class="award-card">
-      <div class="award-ico amber"><svg class="ico" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></div>
-      <div><div class="muted tiny">Overall Champion</div><h3>${aw.champion ? `${aw.champion.teamId} (${aw.champion.overall}/100)` : '—'}</h3></div>
-    </div>
-    <div class="award-card">
-      <div class="award-ico"><svg class="ico" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>
-      <div><div class="muted tiny">Top Playing XII</div><h3>${aw.bestPlaying12Team ? `${aw.bestPlaying12Team.teamId} (${aw.bestPlaying12Team.score}/100)` : '—'}</h3></div>
-    </div>
-    <div class="award-card">
-      <div class="award-ico green"><svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-      <div><div class="muted tiny">Top Squad Depth</div><h3>${aw.bestBenchTeam ? `${aw.bestBenchTeam.teamId} (${aw.bestBenchTeam.score}/100)` : '—'}</h3></div>
-    </div>
-    <div class="award-card">
-      <div class="award-ico amber"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
-      <div><div class="muted tiny">Highest Signing</div><h3>${aw.mostExpensive ? `${escapeHtml(aw.mostExpensive.name)} · ${fmtLakhs(aw.mostExpensive.price)} (${aw.mostExpensive.teamId})` : '—'}</h3></div>
-    </div>
-    <div class="award-card">
-      <div class="award-ico green"><svg class="ico" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></div>
-      <div><div class="muted tiny">Best Value Steal</div><h3>${aw.bestSteal ? `${escapeHtml(aw.bestSteal.name)} · ${fmtLakhs(aw.bestSteal.price)} (${aw.bestSteal.teamId})` : '—'}</h3></div>
-    </div>
-  `;
-
-  const canEditOrder = isHost && !published;
-  $('btnResetAIRankings')?.classList.toggle('hidden', !(canEditOrder && r.hostReordered));
-  if ($('rankingsCountLabel')) {
-    const sortTitle = activeRatingSort === 'playing12' ? `Playing XII Leaderboard · ${list.length} Franchises`
-      : activeRatingSort === 'squad' ? `Full Squad & Bench Depth Leaderboard · ${list.length} Franchises`
-      : `Combined Overall Standings (60% XII + 40% Squad) · ${list.length} Franchises`;
-    $('rankingsCountLabel').textContent = sortTitle;
-  }
-
-  $('rankingsList').innerHTML = list.map((t, idx) => {
-    const bc = t.backupChecklist || {};
-    const displayRank = idx + 1;
-    const rankPad = String(displayRank).padStart(2, '0');
-    const minReq = t.minSquadRequired || 18;
-    const rep = t.aiReport || null;
-    const cap = t.captain || null;
-    const capMetric = t.metrics.captaincy ?? 70;
-    // Host can customize order on all 3 leaderboards ONLY before publishing; locked once published
-    const reorderBtns = canEditOrder ? `
-      <span class="host-reorder-ctrls">
-        <button type="button" class="btn btn-secondary btn-xs" onclick="hostMoveRank('${t.teamId}', 'up', '${activeRatingSort}')" ${idx === 0 ? 'disabled' : ''} title="Move up">&uarr;</button>
-        <button type="button" class="btn btn-secondary btn-xs" onclick="hostMoveRank('${t.teamId}', 'down', '${activeRatingSort}')" ${idx === list.length - 1 ? 'disabled' : ''} title="Move down">&darr;</button>
-      </span>
-    ` : '';
-
-    return `
-    <article class="rank-card ${displayRank === 1 ? 'champ' : ''}" >
-      <div class="rank-accent-bar" style="background:${t.color || 'var(--accent)'}"></div>
-      <div class="rank-head">
-        <div class="rank-title-wrap">
-          <div class="rank-num-badge mono">${rankPad}</div>
-          ${renderFranchiseCrest(t.teamId, 'md')}
-          <div>
-            <div class="rank-title-row">
-              <h3>${escapeHtml(t.teamName)} (${t.teamId})</h3>
-              ${cap ? `<span class="cap-tag-inline">Captain: ${escapeHtml(cap.name)} (C)</span>` : ''}
-              ${reorderBtns}
-            </div>
-            <div class="rank-owner-row">
-              ${renderAvatarHtml(t.ownerName, t.ownerPicture, 'mgr-avatar-md')}
-              <div class="rank-owner-meta">
-                <strong>${escapeHtml(t.ownerName)}</strong>
-                <span>${t.ownerTagline ? escapeHtml(t.ownerTagline) : `${t.squadCount}/25 Players · OS ${t.overseasCount}/8 · Spent ${fmtLakhs(t.spentLakhs)}`}</span>
-              </div>
-            </div>
-            <div class="rank-meta-pills">
-              <span class="rank-meta-chip mono">${t.squadCount}/25 Players</span>
-              <span class="rank-meta-chip">BAT ${t.roleSplit.BAT} · WK ${t.roleSplit.WK} · AR ${t.roleSplit.AR} · BOWL ${t.roleSplit.BOWL}</span>
-              <span class="rank-meta-chip">OS ${t.overseasCount}/8</span>
-              <span class="rank-meta-chip mono">Spent ${fmtLakhs(t.spentLakhs)}</span>
-            </div>
-          </div>
-        </div>
-        <div class="dual-rating-boxes">
-          <div class="rating-box ${activeRatingSort === 'combined' ? 'primary' : ''}">
-            <span class="rbox-lbl">Combined (60/40)</span>
-            <div class="rbox-val"><strong class="mono">${t.overall}/100</strong> <span class="rbox-grade">${t.grade}</span></div>
-            <small class="tiny muted">Rank #${t.rank} of ${list.length}</small>
-          </div>
-          <div class="rating-box ${activeRatingSort === 'playing12' ? 'primary' : ''}">
-            <span class="rbox-lbl">Playing XII</span>
-            <div class="rbox-val"><strong class="mono">${t.playing12Rating}/100</strong> <span class="rbox-grade">${t.playing12Grade}</span></div>
-            <small class="tiny muted">XII Rank #${t.playing12Rank}</small>
-          </div>
-          <div class="rating-box ${activeRatingSort === 'squad' ? 'primary' : ''}">
-            <span class="rbox-lbl">Full Squad Depth</span>
-            <div class="rbox-val"><strong class="mono">${t.squadDepthRating}/100</strong> <span class="rbox-grade">${t.squadGrade}</span></div>
-            <small class="tiny muted">Squad Rank #${t.squadRank}</small>
-          </div>
-        </div>
-      </div>
-
-      <button type="button" class="rank-expand-toggle" onclick="toggleRankCardExpand(this)" aria-expanded="false">
-        <span>Full Scouting Report, XI &amp; Metrics</span>
-        <span class="rank-expand-chev">&#9662;</span>
-      </button>
-
-      <div class="rank-details-body">
-      <div class="rank-analytics-split">
-        <div class="rank-radar-box">
-          ${renderTeamRadarSvg({
-            batting: t.metrics.batting,
-            bowling: t.metrics.bowling,
-            captaincy: capMetric,
-            allRound: t.metrics.allRound,
-            depth: t.squadDepthRating
-          }, t.color || '#1a73e8')}
-          <button type="button" class="btn btn-outline btn-xs" style="margin-top:8px;width:100%;" onclick="exportRatingSquadCard('${t.teamId}')">Download Squad Card (PNG)</button>
-        </div>
-        <div class="metrics-grid">
-        ${Object.entries({
-          'XII Batting': t.metrics.batting,
-          'XII Bowling': t.metrics.bowling,
-          'Captaincy': capMetric,
-          'All-Round': t.metrics.allRound,
-          'Balance': t.metrics.balance,
-          'Recent Form': t.metrics.formStars,
-          'Backup Cover': t.metrics.backupCoverage,
-          'Bench Quality': t.metrics.benchQuality,
-          'Purse Value': t.metrics.value
-        }).map(([k, v]) => `
-          <div class="metric-tile">
-            <div class="metric-tile-top"><span>${k}</span><strong class="mono">${v}</strong></div>
-            <div class="bar-bg"><div class="bar-fg ${metricBarClass(v)}" style="width:${v}%"></div></div>
-          </div>
-        `).join('')}
-        </div>
-      </div>
-
-      ${(t.strengths?.length || t.gaps?.length) ? `
-        <div class="sg-grid">
-          <div class="sg-box strengths">
-            <div class="sg-title">Key Strengths</div>
-            <ul>${(t.strengths || []).slice(0, 3).map(s => `<li>&bull; ${escapeHtml(s)}</li>`).join('')}</ul>
-          </div>
-          <div class="sg-box gaps">
-            <div class="sg-title">Watchouts &amp; Gaps</div>
-            <ul>${(t.gaps || []).slice(0, 3).map(g => `<li>&bull; ${escapeHtml(g)}</li>`).join('')}</ul>
-          </div>
-        </div>
-      ` : ''}
-
-      <div class="backup-check-row">
-        <span class="bcheck ${t.meetsMinSquad ? 'ok' : 'miss'}">${t.meetsMinSquad ? `Min ${minReq} Met (${t.squadCount})` : `Under Min (${t.squadCount}/${minReq})`}</span>
-        <span class="bcheck ${bc.backupWK ? 'ok' : 'miss'}">${bc.backupWK ? 'Backup WK' : 'No Backup WK'}</span>
-        <span class="bcheck ${bc.backupBat ? 'ok' : 'miss'}">${bc.backupBat ? 'Backup Batter' : 'No Backup Batter'}</span>
-        <span class="bcheck ${bc.backupAR ? 'ok' : 'miss'}">${bc.backupAR ? 'Backup AR' : 'No Backup AR'}</span>
-        <span class="bcheck ${bc.backupBowl ? 'ok' : 'miss'}">${bc.backupBowl ? '2+ Backup Bowlers' : 'Thin Bowl Bench'}</span>
-        <span class="bcheck ${bc.backupOS ? 'ok' : 'miss'}">${bc.backupOS ? 'OS Reserve' : 'No OS Reserve'}</span>
-      </div>
-
-      ${rep ? `
-        <div class="eval-report-box">
-          <div class="eval-report-head">
-            <span class="eval-report-title">Scouting Report &middot; #${displayRank} (${t[boardMeta.scoreKey]}/100, Grade ${t[boardMeta.gradeKey]})</span>
-            <span class="eval-formula-pill mono">60% XII (${t.playing12Rating}) + 40% Squad (${t.squadDepthRating}) = ${t.overall}</span>
-          </div>
-          <div class="eval-report-body">
-            <p class="eval-lead">${escapeHtml(rep.headline)}</p>
-            <div class="eval-pillars-grid">
-              <div class="eval-subblock">
-                <div class="eval-subblock-head"><span>Batting Order</span><span class="mono">${t.metrics.batting}/100</span></div>
-                <p>${escapeHtml(rep.batting)}</p>
-              </div>
-              <div class="eval-subblock">
-                <div class="eval-subblock-head"><span>Bowling &amp; Phases</span><span class="mono">${t.metrics.bowling}/100</span></div>
-                <p>${escapeHtml(rep.bowling)}</p>
-              </div>
-              ${rep.captaincy ? `
-                <div class="eval-subblock">
-                  <div class="eval-subblock-head"><span>Captaincy &amp; Leadership</span><span class="mono">${capMetric}/100</span></div>
-                  <p>${escapeHtml(rep.captaincy)}</p>
-                </div>
-              ` : ''}
-              <div class="eval-subblock">
-                <div class="eval-subblock-head"><span>Squad Depth &amp; Value</span><span class="mono">${t.squadDepthRating}/100</span></div>
-                <p>${escapeHtml(rep.depth)}</p>
-              </div>
-            </div>
-            <div class="eval-takeaway"><strong>Verdict:</strong> ${escapeHtml(rep.takeaway)}</div>
-          </div>
-        </div>
-      ` : (t.aiExplanation ? `
-        <div class="eval-report-box">
-          <div class="eval-report-head">
-            <span class="eval-report-title">Scouting Report &middot; #${displayRank} (${t[boardMeta.scoreKey]}/100, Grade ${t[boardMeta.gradeKey]})</span>
-          </div>
-          <div class="eval-report-body"><p class="eval-lead">${escapeHtml(t.aiExplanation)}</p></div>
-        </div>
-      ` : '')}
-
-      <div style="margin-top:16px;"><strong class="tiny muted">Batting Order (#1–#${t.bestXI.length}) &amp; Impact Players (${(t.impactSubs || []).length})</strong></div>
-      <div class="xi-grid">
-        ${t.bestXI.map((p, bi) => {
-          const isCap = cap && cap.id === p.id;
-          return `<span class="xi-chip ${isCap ? 'cap-chip' : ''}"><strong class="mono">#${bi + 1}</strong> ${escapeHtml(p.name)}${isCap ? ' (C)' : ''} &middot; ${p.role}${p.overseas ? ' OS' : ''} &middot; <strong class="mono">${p.ovr}</strong></span>`;
-        }).join('')}
-        ${(t.impactSubs && t.impactSubs.length ? t.impactSubs : (t.impactSub ? [t.impactSub] : [])).map(p => `<span class="xi-chip impact-chip">IMP ${escapeHtml(p.name)} &middot; ${p.role}${p.overseas ? ' OS' : ''} &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
-      </div>
-      ${t.bowlingPlan ? `
-        <div class="bowl-phase-summary">
-          <span class="bowl-phase-tag"><strong>Powerplay (1–6):</strong> ${(t.bowlingPlan.powerplay || []).map(b => escapeHtml(b.name)).join(', ') || '—'}</span>
-          <span class="bowl-phase-tag"><strong>Middle (7–15):</strong> ${(t.bowlingPlan.middle || []).map(b => escapeHtml(b.name)).join(', ') || '—'}</span>
-          <span class="bowl-phase-tag"><strong>Death (16–20):</strong> ${(t.bowlingPlan.death || []).map(b => escapeHtml(b.name)).join(', ') || '—'}</span>
-        </div>
-      ` : ''}
-
-      ${t.bench && t.bench.length ? `
-        <div style="margin-top:12px;"><strong class="tiny muted">Bench Reserves (${t.bench.length})</strong></div>
-        <div class="xi-grid">
-          ${t.bench.map(p => `<span class="xi-chip">${escapeHtml(p.name)} &middot; ${p.role}${p.overseas ? ' OS' : ''} &middot; <strong class="mono">${p.ovr}</strong></span>`).join('')}
-        </div>
-      ` : ''}
-      </div>
-    </article>
-  `;
-  }).join('');
-}
-
-
-document.querySelectorAll('#ratingSortPills .filter-pill').forEach(btn => {
-  btn.onclick = () => {
-    activeRatingSort = btn.dataset.rsort || 'combined';
-    renderRatings();
-  };
-});
-
-$('btnCopyReport').onclick = () => {
-  if (!state?.ratings) return;
-  const text = state.ratings.rankings.map(t =>
-    `#${t.rank} ${t.teamId} | Playing XII: ${t.playing12Rating}/100 (${t.playing12Grade}) | Full Squad: ${t.squadDepthRating}/100 (${t.squadGrade}) | ${t.squadCount}/25 players`
-  ).join('\n');
-  navigator.clipboard?.writeText(text);
-  showToast('Standings copied to clipboard!', 'ok');
-};
-
-$('btnDownloadReport').onclick = () => {
-  if (!state?.ratings) return;
-  const blob = new Blob([JSON.stringify(state.ratings, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `ipl-auction-ratings-${state.code}.json`;
-  a.click();
-};
+// v17: standings render lives in studio17.js
 
 // Squad Inspector Modal
 function openSquadModal(team) {
@@ -2071,34 +1832,73 @@ $('btnRegister').onclick = async () => {
   renderRegisterList();
 };
 $('closeRegisterModal').onclick = () => $('registerModal').classList.add('hidden');
+const regFilter = { set: '', role: '', origin: '', status: '' };
 $('regSearch').oninput = renderRegisterList;
-$('regSet').onchange = renderRegisterList;
-$('regRole').onchange = renderRegisterList;
+$('regSort').onchange = renderRegisterList;
+[['regSetTabs', 'set'], ['regRoleChips', 'role'], ['regOriginChips', 'origin'], ['regStatusChips', 'status']].forEach(([id, key]) => {
+  $(id)?.querySelectorAll('button').forEach(b => {
+    b.onclick = () => {
+      regFilter[key] = b.dataset[key] || '';
+      $(id).querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      renderRegisterList();
+    };
+  });
+});
+
+function registerSoldMap() {
+  const map = new Map();
+  if (!state?.teams) return map;
+  Object.values(state.teams).forEach(t => t.squad.forEach(p => map.set(p.id, { teamId: t.id, price: p.soldPrice })));
+  (state.unsoldIds || []).forEach(id => { if (!map.has(id)) map.set(id, { unsold: true }); });
+  return map;
+}
 
 function renderRegisterList() {
   const q = $('regSearch').value.trim().toLowerCase();
-  const s = $('regSet').value;
-  const role = $('regRole').value;
+  const inRoom = Boolean(state?.teams);
+  $('regStatusChips')?.classList.toggle('hidden', !inRoom);
+  const soldMap = registerSoldMap();
+  const sort = $('regSort').value;
   const filtered = allPlayersCache.filter(p => {
-    if (s && String(p.set) !== s) return false;
-    if (role && p.role !== role) return false;
+    if (regFilter.set && String(p.set) !== regFilter.set) return false;
+    if (regFilter.role && p.role !== regFilter.role) return false;
+    if (regFilter.origin === 'OS' && !p.overseas) return false;
+    if (regFilter.origin === 'IND' && p.overseas) return false;
+    if (inRoom && regFilter.status) {
+      const si = soldMap.get(p.id);
+      if (regFilter.status === 'sold' && !(si && !si.unsold)) return false;
+      if (regFilter.status === 'unsold' && !(si && si.unsold)) return false;
+      if (regFilter.status === 'open' && si) return false;
+    }
     if (q && !p.name.toLowerCase().includes(q) && !(p.retainedBy || '').toLowerCase().includes(q) && !p.country.toLowerCase().includes(q)) return false;
     return true;
   });
-  $('registerBody').innerHTML = `<p class="muted tiny" style="margin-bottom:8px;">Showing ${filtered.length} of ${allPlayersCache.length} registered players</p>` +
-    filtered.slice(0, 150).map(p => `
-      <div class="reg-row clickable" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
-        <div>
-          <strong>${escapeHtml(p.name)}</strong> <span class="muted">(${p.country} • ${p.role} • Set ${p.set})</span>
-          ${p.retainedBy ? `<span class="tag">Ex-${p.retainedBy}</span>` : ''}
-          <div class="tiny muted">IPL 2026: ${escapeHtml(p.stats.ipl.season2026)} <span class="gold">• Tap for full web stats →</span></div>
-        </div>
-        <div style="text-align:right">
-          <div class="mono gold"><strong>OVR ${p.ovr}</strong></div>
-          <div class="tiny muted mono">Base ${fmtLakhs(p.basePrice)}</div>
-        </div>
-      </div>
-    `).join('');
+  filtered.sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name)
+    : sort === 'base' ? (b.basePrice - a.basePrice) || (b.ovr - a.ovr)
+    : sort === 'sold' ? ((soldMap.get(b.id)?.price || 0) - (soldMap.get(a.id)?.price || 0)) || (b.ovr - a.ovr)
+    : (b.ovr - a.ovr));
+  const total = allPlayersCache.length;
+  if ($('regCountLine')) $('regCountLine').textContent = filtered.length === total ? `${total} players across 8 sets` : `${filtered.length} of ${total} players`;
+  const shown = filtered.slice(0, 160);
+  $('registerBody').innerHTML = shown.length ? shown.map(p => {
+    const si = soldMap.get(p.id);
+    const team = si && !si.unsold ? state.teams[si.teamId] : null;
+    const status = team
+      ? `<span class="reg-status sold"><span class="buy-team-tag" style="background:${team.color};color:${team.text}">${team.id}</span><strong class="mono">${fmtLakhs(si.price)}</strong></span>`
+      : si && si.unsold ? '<span class="reg-status unsold">Unsold</span>'
+      : `<span class="reg-status base mono">Base ${fmtLakhs(p.basePrice)}</span>`;
+    return `
+      <button type="button" class="reg-row" onclick="openPlayerDetail(decodeURIComponent('${encodeURIComponent(p.name)}'))">
+        <span class="reg-ovr mono">${p.ovr}</span>
+        <span class="reg-main">
+          <strong>${escapeHtml(p.name)}${p.form === 'HOT' ? ' <i class="reg-hot" title="In form"></i>' : ''}</strong>
+          <span>${escapeHtml(p.country)} &middot; ${p.role}${p.overseas ? ' &middot; Overseas' : ''} &middot; Set ${p.set}${p.retainedBy ? ` &middot; ex-${p.retainedBy}` : ''}</span>
+        </span>
+        <span class="reg-season">${escapeHtml(p.stats?.ipl?.season2026 || '')}</span>
+        ${status}
+      </button>`;
+  }).join('') + (filtered.length > shown.length ? `<p class="reg-more">Showing the top ${shown.length}. Narrow the filters to see more.</p>` : '')
+    : '<div class="empty-cta"><strong>No players match</strong><p>Try a different set or clear the search.</p></div>';
 }
 
 function escapeHtml(str) {
@@ -2298,360 +2098,7 @@ function renderPlayerDossierHTML(name, local, bio, liveStats, webStats, loading)
 // =========================================================
 // POST-AUCTION STARTING XI (11) + 4 IMPACT + BATTING & BOWLING ORDER (v5.13)
 // =========================================================
-function getBatPosLabel(idx) {
-  if (idx === 0 || idx === 1) return `#${idx + 1} Opener`;
-  if (idx === 2) return '#3 One-Down';
-  if (idx === 3 || idx === 4) return `#${idx + 1} Middle`;
-  if (idx === 5 || idx === 6) return `#${idx + 1} Finisher`;
-  return `#${idx + 1} Lower`;
-}
-
-function setXIPickMode(mode) {
-  xiPickMode = mode;
-  $('modePickXI')?.classList.toggle('active', mode === 'xi');
-  $('modePickImpact')?.classList.toggle('active', mode === 'impact');
-  $('modeOrderPlan')?.classList.toggle('active', mode === 'order');
-  $('xiSquadGrid')?.classList.toggle('hidden', mode === 'order');
-  $('xiOrderPanel')?.classList.toggle('hidden', mode !== 'order');
-  renderSelectXI();
-}
-
-$('btnForceRatings').onclick = () => {
-  if (confirm('Generate AI ratings now? Any unlocked team will be auto-picked. Standings stay private for your review until you click Publish.')) {
-    socket.emit('host:finalizeRatings');
-  }
-};
-
-$('btnPublishRatings')?.addEventListener('click', () => {
-  if (!confirm('Publish the final standings to all managers now? Once published, rankings are permanently locked and cannot be edited.')) return;
-  socket.emit('host:publishRatings', {}, (res) => {
-    if (!res?.ok && res?.error) return showToast(res.error, 'err');
-    showToast('Final standings published and permanently locked!', 'ok');
-  });
-});
-
-$('modePickXI').onclick = () => setXIPickMode('xi');
-$('modePickImpact').onclick = () => setXIPickMode('impact');
-$('modeOrderPlan')?.addEventListener('click', () => setXIPickMode('order'));
-
-function renderSelectXI() {
-  if (!state) return;
-  const activeTeams = Object.values(state.teams).filter(t => t.squad.length > 0);
-  $('xiStatusBar').innerHTML = activeTeams.map(t => `
-    <span class="xi-team-pill ${t.xiLocked ? 'locked' : ''}">
-      ${t.xiLocked ? 'Locked' : 'Selecting'} &middot; ${t.id} (${escapeHtml(t.ownerName || 'Bot')})
-    </span>
-  `).join('');
-
-  const myTeamId = state.participants[SESSION_ID]?.teamId;
-  const myTeam = myTeamId ? state.teams[myTeamId] : null;
-  if (!myTeam || myTeam.squad.length === 0) {
-    $('xiBuilderWrap').innerHTML = '<p class="muted">Waiting for franchise managers to lock in their Match Sheets...</p>';
-    return;
-  }
-
-  $('xiTeamTitle').textContent = `${myTeam.name} (${myTeam.id}) — Match Sheet`;
-  const reqXI = Math.min(11, myTeam.squad.length);
-  const reqImp = Math.min(4, Math.max(0, myTeam.squad.length - reqXI));
-
-  const xiSet = new Set(pickedXIOrder);
-  if (pickedCaptainId !== null && !xiSet.has(pickedCaptainId)) {
-    pickedCaptainId = null;
-  }
-
-  if (myTeam.xiLocked) {
-    const capName = myTeam.captain?.name ? ` · Captain: ${myTeam.captain.name} (C)` : '';
-    $('xiCounters').textContent = `Match Sheet locked in${capName}. Waiting for other managers...`;
-    $('btnLockXI').disabled = true;
-    $('btnLockXI').textContent = 'Match Sheet Locked In';
-  } else {
-    const chosenXI = pickedXIOrder.map(id => myTeam.squad.find(p => p.id === id)).filter(Boolean);
-    const chosenImp = myTeam.squad.filter(p => pickedImpactIds.has(p.id));
-    const ovInXI = chosenXI.filter(p => p.overseas).length;
-    const capObj = chosenXI.find(p => p.id === pickedCaptainId);
-    const capText = capObj ? `${capObj.name} (C)` : 'Not selected';
-    $('xiCounters').textContent = `Starting XI: ${chosenXI.length}/${reqXI} · Impact: ${chosenImp.length}/${reqImp} · Overseas: ${ovInXI}/4 · Captain: ${capText}`;
-    $('modePickXI').textContent = `1. Starting XI (${chosenXI.length}/${reqXI})`;
-    $('modePickImpact').textContent = `2. Impact Players (${chosenImp.length}/${reqImp})`;
-    $('modeOrderPlan').textContent = capObj ? `3. Captain (${capObj.name.split(' ').slice(-1)[0]}) & Order` : '3. Captain, Batting & Bowling';
-
-    const ready = chosenXI.length === reqXI && chosenImp.length === reqImp && Boolean(capObj);
-    $('btnLockXI').disabled = !ready;
-    if (chosenXI.length < reqXI || chosenImp.length < reqImp) {
-      $('btnLockXI').textContent = `Select ${reqXI - chosenXI.length} Starters & ${reqImp - chosenImp.length} Impact`;
-    } else if (!capObj) {
-      $('btnLockXI').textContent = 'Select a Captain (C) in Tab 3 to Lock In';
-    } else {
-      $('btnLockXI').textContent = `Lock In Match Sheet (Captain: ${capObj.name})`;
-    }
-  }
-
-  // Render Squad Grid (Tab 1 & Tab 2)
-  $('xiSquadGrid').innerHTML = myTeam.squad.map(p => {
-    const xiIdx = myTeam.xiLocked
-      ? (myTeam.selectedXI || []).findIndex(x => x.id === p.id)
-      : pickedXIOrder.indexOf(p.id);
-    const isXI = xiIdx !== -1;
-    const isImp = myTeam.xiLocked
-      ? (myTeam.selectedImpactSubs || []).some(x => x.id === p.id)
-      : pickedImpactIds.has(p.id);
-    const isCap = myTeam.xiLocked
-      ? (myTeam.captain?.id === p.id)
-      : (pickedCaptainId === p.id);
-    const cls = isXI ? 'selected' : isImp ? 'impact-selected' : '';
-    const badge = isXI ? `#${xiIdx + 1}${isCap ? ' · (C)' : ' XI'}` : isImp ? 'Impact' : '+ Add';
-    return `
-      <div class="xi-pick-card ${cls}" data-pid="${p.id}">
-        <div>
-          <strong>${escapeHtml(p.name)}</strong>
-          <div class="tiny muted">${p.role} · ${escapeHtml(p.country)}${p.overseas ? ' (OS)' : ''} · Cap ${p.captaincy || 60}</div>
-        </div>
-        <div style="text-align:right">
-          <div class="mono"><strong>OVR ${p.ovr}</strong></div>
-          <div class="tiny muted">${badge}</div>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  if (!myTeam.xiLocked) {
-    document.querySelectorAll('#xiSquadGrid .xi-pick-card').forEach(card => {
-      card.onclick = () => {
-        const pid = Number(card.dataset.pid);
-        const player = myTeam.squad.find(x => x.id === pid);
-        if (!player) return;
-
-        if (xiPickMode === 'xi') {
-          if (xiSet.has(pid)) {
-            pickedXIOrder = pickedXIOrder.filter(id => id !== pid);
-            if (pickedCaptainId === pid) pickedCaptainId = null;
-          } else {
-            if (pickedImpactIds.has(pid)) pickedImpactIds.delete(pid);
-            if (pickedXIOrder.length >= reqXI) {
-              showToast(`Starting XI is full (${reqXI}/11). Switch to Tab 2 for Impact Players or Tab 3 for Captain & Order.`, 'info');
-              return;
-            }
-            const curOv = myTeam.squad.filter(x => xiSet.has(x.id) && x.overseas).length;
-            const indAvail = myTeam.squad.filter(x => !x.overseas).length;
-            const maxOv = Math.max(4, reqXI - indAvail);
-            if (player.overseas && curOv >= maxOv) {
-              showToast('Maximum 4 Overseas players allowed in your Starting XI.', 'err');
-              return;
-            }
-            pickedXIOrder.push(pid);
-            if (pickedXIOrder.length === reqXI) {
-              setXIPickMode('impact');
-              showToast('Starting XI complete. Now select 4 Impact Players.', 'ok');
-              return;
-            }
-          }
-        } else if (xiPickMode === 'impact') {
-          if (pickedImpactIds.has(pid)) {
-            pickedImpactIds.delete(pid);
-          } else {
-            if (xiSet.has(pid)) {
-              showToast('Already in Starting XI — remove from Tab 1 first.', 'err');
-              return;
-            }
-            if (pickedImpactIds.size >= reqImp) {
-              showToast(`Maximum ${reqImp} Impact Players allowed.`, 'err');
-              return;
-            }
-            const ovInXI = myTeam.squad.filter(x => xiSet.has(x.id) && x.overseas).length;
-            if (player.overseas && ovInXI >= 4) {
-              showToast('IPL Rule: With 4 Overseas in Starting XI, all Impact Players must be Indian.', 'err');
-              return;
-            }
-            pickedImpactIds.add(pid);
-            if (pickedImpactIds.size === reqImp) {
-              setXIPickMode('order');
-              showToast('Now appoint your Captain (C), Batting Order, and Bowling Phases.', 'ok');
-              return;
-            }
-          }
-        }
-        renderSelectXI();
-      };
-    });
-  }
-
-  // Render Tab 3: Captain (C), Batting Order (#1-#11) & Bowling Phases (PP / MID / DEATH)
-  const batListEl = $('xiBattingOrderList');
-  const bowlListEl = $('xiBowlingOrderList');
-  if (batListEl && bowlListEl) {
-    const activeXI = myTeam.xiLocked
-      ? (myTeam.selectedXI || [])
-      : pickedXIOrder.map(id => myTeam.squad.find(p => p.id === id)).filter(Boolean);
-    const activeImp = myTeam.xiLocked
-      ? (myTeam.selectedImpactSubs || [])
-      : myTeam.squad.filter(p => pickedImpactIds.has(p.id));
-    const currentCapId = myTeam.xiLocked ? myTeam.captain?.id : pickedCaptainId;
-
-    if (activeXI.length === 0) {
-      batListEl.innerHTML = '<p class="muted tiny">Pick your Starting XI in Tab 1 first.</p>';
-    } else {
-      batListEl.innerHTML = activeXI.map((p, idx) => {
-        const isCap = currentCapId === p.id;
-        return `
-          <div class="xi-order-row">
-            <div class="xi-order-left">
-              <span class="bat-pos-badge">${getBatPosLabel(idx)}</span>
-              <strong>${escapeHtml(p.name)}</strong>
-              <span class="tiny muted">${p.role} &middot; Cap ${p.captaincy || 60}</span>
-              ${isCap ? '<span class="cap-tag-inline">Captain</span>' : ''}
-            </div>
-            ${!myTeam.xiLocked ? `
-              <div class="xi-order-btns">
-                <button type="button" class="cap-pick-btn ${isCap ? 'active' : ''}" onclick="setCaptain(${p.id})" title="Appoint Captain (Leadership ${p.captaincy || 60})">C</button>
-                <button type="button" class="btn btn-secondary btn-xs" onclick="moveBatOrder(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>&uarr;</button>
-                <button type="button" class="btn btn-secondary btn-xs" onclick="moveBatOrder(${idx}, 1)" ${idx === activeXI.length - 1 ? 'disabled' : ''}>&darr;</button>
-              </div>
-            ` : ''}
-          </div>
-        `;
-      }).join('');
-    }
-
-    const bowlCandidates = [...activeXI, ...activeImp].filter(p => p.role === 'BOWL' || p.role === 'AR');
-    const displayBowl = bowlCandidates.length > 0 ? bowlCandidates : activeXI;
-    if (displayBowl.length === 0) {
-      bowlListEl.innerHTML = '<p class="muted tiny">Pick your Starting XI &amp; Impact Players first.</p>';
-    } else {
-      bowlListEl.innerHTML = displayBowl.map(p => {
-        const isPP = myTeam.xiLocked
-          ? (myTeam.bowlingPlan?.powerplay || []).some(x => x.id === p.id)
-          : pickedBowlingPlan.powerplay.has(p.id);
-        const isMid = myTeam.xiLocked
-          ? (myTeam.bowlingPlan?.middle || []).some(x => x.id === p.id)
-          : pickedBowlingPlan.middle.has(p.id);
-        const isDeath = myTeam.xiLocked
-          ? (myTeam.bowlingPlan?.death || []).some(x => x.id === p.id)
-          : pickedBowlingPlan.death.has(p.id);
-        const dis = myTeam.xiLocked ? 'disabled' : '';
-        return `
-          <div class="xi-order-row">
-            <div class="xi-order-left">
-              <strong>${escapeHtml(p.name)}</strong>
-              <span class="tiny muted">${p.role} &middot; OVR ${p.ovr}</span>
-            </div>
-            <div class="xi-order-btns">
-              <button type="button" class="bowl-phase-btn ${isPP ? 'active' : ''}" onclick="toggleBowlPhase('powerplay', ${p.id})" ${dis}>PP</button>
-              <button type="button" class="bowl-phase-btn ${isMid ? 'active' : ''}" onclick="toggleBowlPhase('middle', ${p.id})" ${dis}>MID</button>
-              <button type="button" class="bowl-phase-btn ${isDeath ? 'active' : ''}" onclick="toggleBowlPhase('death', ${p.id})" ${dis}>DEATH</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-  }
-}
-
-window.setCaptain = (pid) => {
-  pickedCaptainId = Number(pid);
-  renderSelectXI();
-};
-
-window.moveBatOrder = (idx, delta) => {
-  const target = idx + delta;
-  if (target < 0 || target >= pickedXIOrder.length) return;
-  const [item] = pickedXIOrder.splice(idx, 1);
-  pickedXIOrder.splice(target, 0, item);
-  renderSelectXI();
-};
-
-window.toggleBowlPhase = (phase, pid) => {
-  const set = pickedBowlingPlan[phase];
-  if (!set) return;
-  if (set.has(pid)) set.delete(pid);
-  else set.add(pid);
-  renderSelectXI();
-};
-
-$('btnAutoPickXI').onclick = () => {
-  const myTeamId = state?.participants[SESSION_ID]?.teamId;
-  const myTeam = myTeamId ? state.teams[myTeamId] : null;
-  if (!myTeam || myTeam.xiLocked) return;
-  pickedXIOrder = [];
-  pickedImpactIds.clear();
-  pickedCaptainId = null;
-  pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
-
-  const sorted = [...myTeam.squad].sort((a, b) => b.ovr - a.ovr);
-  const xiObjs = [];
-  let ov = 0;
-  const tryAdd = (p) => {
-    if (xiObjs.some(x => x.id === p.id) || xiObjs.length >= 11) return;
-    if (p.overseas && ov >= 4) return;
-    xiObjs.push(p);
-    if (p.overseas) ov++;
-  };
-  const wk = sorted.find(p => p.role === 'WK');
-  if (wk) tryAdd(wk);
-  sorted.filter(p => p.role === 'BAT').slice(0, 3).forEach(tryAdd);
-  sorted.filter(p => p.role === 'AR').slice(0, 2).forEach(tryAdd);
-  sorted.filter(p => p.role === 'BOWL').slice(0, 3).forEach(tryAdd);
-  sorted.forEach(tryAdd);
-
-  // Order XI naturally: BAT -> WK -> AR -> BOWL
-  const roleRank = { BAT: 1, WK: 2, AR: 3, BOWL: 4 };
-  xiObjs.sort((a, b) => (roleRank[a.role] || 5) - (roleRank[b.role] || 5) || b.ovr - a.ovr);
-  pickedXIOrder = xiObjs.map(p => p.id);
-
-  // Auto-appoint highest captaincy-rated player in the Starting XI
-  const bestCap = [...xiObjs].sort((a, b) => ((b.captaincy || 60) - (a.captaincy || 60)) || (b.ovr - a.ovr))[0];
-  pickedCaptainId = bestCap ? bestCap.id : null;
-
-  // Auto-pick 4 Impact Players obeying the 4-OS rule
-  const impObjs = [];
-  for (const p of sorted) {
-    if (pickedImpactIds.size >= 4) break;
-    if (pickedXIOrder.includes(p.id)) continue;
-    if (p.overseas && ov >= 4) continue;
-    pickedImpactIds.add(p.id);
-    impObjs.push(p);
-  }
-
-  // Auto-populate Powerplay, Middle, Death bowling phases
-  const bowlers = [...xiObjs, ...impObjs].filter(p => p.role === 'BOWL' || p.role === 'AR').sort((a, b) => b.ovr - a.ovr);
-  bowlers.slice(0, 3).forEach(p => pickedBowlingPlan.powerplay.add(p.id));
-  bowlers.slice(1, 5).forEach(p => pickedBowlingPlan.middle.add(p.id));
-  bowlers.slice(0, 3).forEach(p => pickedBowlingPlan.death.add(p.id));
-
-  setXIPickMode('order');
-};
-
-$('btnClearXI').onclick = () => {
-  pickedXIOrder = [];
-  pickedImpactIds.clear();
-  pickedCaptainId = null;
-  pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
-  setXIPickMode('xi');
-};
-
-$('btnLockXI').onclick = () => {
-  if (!pickedCaptainId) {
-    setXIPickMode('order');
-    showToast('Please appoint a Captain (C) in Tab 3 before locking in.', 'err');
-    return;
-  }
-  socket.emit('team:submitXI', {
-    xiIds: pickedXIOrder,
-    impactSubIds: Array.from(pickedImpactIds),
-    captainId: pickedCaptainId,
-    bowlingPlan: {
-      powerplay: Array.from(pickedBowlingPlan.powerplay),
-      middle: Array.from(pickedBowlingPlan.middle),
-      death: Array.from(pickedBowlingPlan.death)
-    }
-  }, (res) => {
-    if (!res?.ok && res?.error) {
-      showToast(res.error, 'err');
-      return;
-    }
-    showToast('Match Sheet, Captain, and Bowling Plan locked in.', 'ok');
-  });
-};
-
+// v17: match sheet builder lives in studio17.js
 
 // =========================================================
 // LIVE AUCTION TABLE BRIEF SCOUT RATING (v4.5)
@@ -2690,260 +2137,7 @@ window.inspectTeamById = (teamId) => {
   if (state?.teams?.[teamId]) openSquadModal(state.teams[teamId]);
 };
 
-function renderTradeDealPreview() {
-  const box = $('tradeDealPreview');
-  if (!box || !state) return;
-
-  const myTeamId = state.participants[SESSION_ID]?.teamId;
-  const myTeam = myTeamId ? state.teams[myTeamId] : null;
-  const targetId = $('tradeTargetTeam')?.value;
-  const targetTeam = targetId ? state.teams[targetId] : null;
-
-  if (!myTeam || !targetTeam) {
-    box.innerHTML = '<div class="muted tiny">Claim a franchise and select a target team to preview the trade breakdown.</div>';
-    return;
-  }
-
-  const reqPid = Number($('tradeRequestPlayer')?.value || 0);
-  const offPid = Number($('tradeOfferPlayer')?.value || 0);
-  const cash = Math.max(0, Math.round(Number($('tradeCashLakhs')?.value) || 0));
-
-  const reqP = targetTeam.squad.find(p => p.id === reqPid) || null;
-  const offP = offPid ? myTeam.squad.find(p => p.id === offPid) : null;
-
-  const newMyPurse = myTeam.purseLakhs - cash;
-  const newTargetPurse = targetTeam.purseLakhs + cash;
-  const purseWarn = cash > myTeam.purseLakhs;
-
-  box.innerHTML = `
-    <div class="deal-preview-grid">
-      <div class="deal-side">
-        <div class="deal-side-head">
-          <span>You Send</span>
-          <span class="buy-team-tag" style="background:${myTeam.color};color:${myTeam.text}">${myTeam.id}</span>
-        </div>
-        ${offP ? `
-          <div class="deal-player-name">${escapeHtml(offP.name)}</div>
-          <div class="deal-player-meta">
-            <span>${offP.role}${offP.overseas ? ' · OS' : ' · IND'}</span>
-            <strong class="mono">OVR ${offP.ovr}</strong>
-          </div>
-        ` : `<div class="deal-player-name" style="color:var(--muted);">No Player (All-Cash)</div>`}
-        ${cash > 0 ? `<span class="deal-cash-badge mono">+ ${fmtLakhs(cash)} Cash</span>` : ''}
-      </div>
-
-      <div class="deal-swap-arrow" aria-hidden="true">&#8644;</div>
-
-      <div class="deal-side">
-        <div class="deal-side-head">
-          <span>You Receive</span>
-          <span class="buy-team-tag" style="background:${targetTeam.color};color:${targetTeam.text}">${targetTeam.id}</span>
-        </div>
-        ${reqP ? `
-          <div class="deal-player-name">${escapeHtml(reqP.name)}</div>
-          <div class="deal-player-meta">
-            <span>${reqP.role}${reqP.overseas ? ' · OS' : ' · IND'}</span>
-            <strong class="mono">OVR ${reqP.ovr}</strong>
-            <span class="mono">Bought ${fmtLakhs(reqP.soldPrice)}</span>
-          </div>
-        ` : `<div class="deal-player-name" style="color:var(--muted);">Select a player</div>`}
-      </div>
-    </div>
-    <div class="deal-preview-foot">
-      <span>${myTeam.id} Purse after deal: <strong class="mono ${purseWarn ? 'text-danger' : ''}">${fmtLakhs(Math.max(0, newMyPurse))}</strong>${purseWarn ? ' (Exceeds Purse!)' : ''}</span>
-      <span>${targetTeam.id} Purse after deal: <strong class="mono">${fmtLakhs(newTargetPurse)}</strong></span>
-    </div>
-  `;
-}
-
-function renderTradeWindow() {
-  if (!state) return;
-  if ($('tradeWindowEyebrow')) $('tradeWindowEyebrow').textContent = 'Post-Auction Desk';
-  if ($('tradeWindowTitle')) $('tradeWindowTitle').textContent = 'Post-Auction Trade Window';
-  if ($('tradeWindowSub')) $('tradeWindowSub').textContent = 'Swap players, make all-cash bids from remaining purse, or bundle player + cash before locking Match Sheets.';
-  if ($('tradeRulesNote')) $('tradeRulesNote').textContent = 'All deals validate the 18-player minimum, 25-player cap, 8-overseas limit, and available purse.';
-  if ($('btnCloseTrades')) $('btnCloseTrades').textContent = 'Proceed to Match Sheet ›';
-
-  const myTeamId = state.participants[SESSION_ID]?.teamId;
-  const myTeam = myTeamId ? state.teams[myTeamId] : null;
-
-  if (myTeam) {
-    $('tradeMyPurseInfo').innerHTML = `
-      <span class="buy-team-tag" style="background:${myTeam.color};color:${myTeam.text};margin-right:6px;">${myTeam.id}</span>
-      <span class="trade-stat-pill accent mono">Purse ${fmtLakhs(myTeam.purseLakhs)}</span>
-      <span class="trade-stat-pill mono">Squad ${myTeam.squad.length}/25</span>
-      <span class="trade-stat-pill mono">OS ${myTeam.overseasCount}/8</span>
-    `;
-  } else {
-    $('tradeMyPurseInfo').textContent = 'Spectator mode — viewing live franchise trades.';
-  }
-
-  // Quick Squad Inspector chips for every active franchise
-  const qBar = $('tradeTeamQuickBar');
-  if (qBar) {
-    const activeTeams = Object.values(state.teams).filter(t => t.squad.length > 0);
-    qBar.innerHTML = activeTeams.map(t => `
-      <button type="button" class="trade-inspect-chip" onclick="inspectTeamById('${t.id}')" title="Inspect ${escapeHtml(t.name)} squad">
-        ${renderFranchiseCrest(t.id, 'xs')}
-        <span class="buy-team-tag" style="background:${t.color};color:${t.text}">${t.id}</span>
-        <span class="mono">${fmtLakhs(t.purseLakhs)}</span>
-      </button>
-    `).join('');
-  }
-
-  // Populate Target Franchise dropdown
-  const otherTeams = Object.values(state.teams).filter(t => t.id !== myTeamId && t.squad.length > 0);
-  const targetSel = $('tradeTargetTeam');
-  const prevTarget = targetSel.value;
-  targetSel.innerHTML = otherTeams.map(t => `<option value="${t.id}" ${t.id === prevTarget ? 'selected' : ''}>${t.id} — ${t.name} (${t.squad.length} players, ${fmtLakhs(t.purseLakhs)})</option>`).join('');
-
-  populateTradePlayers();
-
-  // Filter Pills & Ledger Count
-  const allTrades = (state.trades || []).slice().reverse();
-  if ($('tradeLedgerCount')) {
-    const doneCnt = allTrades.filter(tr => tr.status === 'ACCEPTED').length;
-    $('tradeLedgerCount').textContent = `${allTrades.length} Deal${allTrades.length === 1 ? '' : 's'} · ${doneCnt} Done`;
-  }
-  const mLedgerBtn = document.querySelector('#mobileTradeSeg [data-mtrade="ledger"]');
-  if (mLedgerBtn) {
-    const pendCnt = allTrades.filter(tr => tr.status === 'PENDING').length;
-    mLedgerBtn.textContent = pendCnt > 0 ? `Trade Ledger (${pendCnt} Pending)` : `Trade Ledger (${allTrades.length})`;
-  }
-  document.querySelectorAll('#tradeFilterPills .filter-pill').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tfilter === activeTradeFilter);
-  });
-
-  const filteredTrades = allTrades.filter(tr => {
-    if (activeTradeFilter === 'PENDING') return tr.status === 'PENDING';
-    if (activeTradeFilter === 'ACCEPTED') return tr.status === 'ACCEPTED';
-    return true;
-  });
-
-  const feed = $('tradeFeedList');
-  if (filteredTrades.length === 0) {
-    feed.innerHTML = `
-      <div class="empty-state-box">
-        <strong>${activeTradeFilter === 'ALL' ? 'No trade proposals yet' : `No ${activeTradeFilter.toLowerCase()} trades`}</strong>
-        <p class="muted tiny">Build a player swap or all-cash offer on the left to negotiate with another franchise.</p>
-      </div>
-    `;
-  } else {
-    feed.innerHTML = filteredTrades.map(tr => {
-      const isIncoming = tr.status === 'PENDING' && tr.toTeam === myTeamId;
-      const isOutgoing = tr.status === 'PENDING' && tr.fromTeam === myTeamId;
-      const fromT = state.teams[tr.fromTeam];
-      const toT = state.teams[tr.toTeam];
-      const fromStyle = fromT ? `background:${fromT.color};color:${fromT.text}` : '';
-      const toStyle = toT ? `background:${toT.color};color:${toT.text}` : '';
-      const offerHtml = tr.offerPlayerName
-        ? `<strong>${escapeHtml(tr.offerPlayerName)}</strong>${tr.cashLakhs > 0 ? `<div class="tiny mono gold" style="margin-top:2px;">+ ${fmtLakhs(tr.cashLakhs)} Cash</div>` : ''}`
-        : `<strong class="mono gold">${fmtLakhs(tr.cashLakhs)}</strong><div class="tiny muted">All-Cash Offer</div>`;
-      const stLower = tr.status.toLowerCase();
-      return `
-        <div class="trade-item ${stLower}">
-          <div class="trade-item-top">
-            <span class="trade-teams-pair">
-              <span class="buy-team-tag" style="${fromStyle}">${tr.fromTeam}</span>
-              <span class="muted">&#8644;</span>
-              <span class="buy-team-tag" style="${toStyle}">${tr.toTeam}</span>
-              ${tr.createdAt ? `<span class="tiny muted mono">${escapeHtml(tr.createdAt)}</span>` : ''}
-            </span>
-            <span class="trade-status-badge ${stLower}">${tr.status}</span>
-          </div>
-          <div class="trade-legs-grid">
-            <div class="trade-leg-box">
-              <span class="trade-leg-lbl">${tr.fromTeam} Sends</span>
-              ${offerHtml}
-            </div>
-            <div class="muted" style="text-align:center;font-weight:700;">&rarr;</div>
-            <div class="trade-leg-box">
-              <span class="trade-leg-lbl">${tr.toTeam} Sends</span>
-              <strong>${escapeHtml(tr.requestPlayerName || 'Player')}</strong>
-            </div>
-          </div>
-          ${isIncoming ? `
-            <div class="trade-item-actions">
-              <button class="btn btn-primary btn-xs" onclick="respondTrade('${tr.id}', true)">Accept Trade</button>
-              <button class="btn btn-danger btn-xs" onclick="respondTrade('${tr.id}', false)">Decline</button>
-            </div>
-          ` : ''}
-          ${isOutgoing ? `
-            <div class="trade-item-actions">
-              <button class="btn btn-secondary btn-xs" onclick="respondTrade('${tr.id}', false)">Cancel Offer</button>
-            </div>
-          ` : ''}
-        </div>
-      `;
-    }).join('');
-  }
-}
-
-function populateTradePlayers() {
-  if (!state) return;
-  const myTeamId = state.participants[SESSION_ID]?.teamId;
-  const myTeam = myTeamId ? state.teams[myTeamId] : null;
-  const targetTeam = state.teams[$('tradeTargetTeam').value];
-
-  const reqSel = $('tradeRequestPlayer');
-  const prevReq = reqSel.value;
-  reqSel.innerHTML = targetTeam
-    ? targetTeam.squad.map(p => `<option value="${p.id}" ${String(p.id) === prevReq ? 'selected' : ''}>${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''} · OVR ${p.ovr} · ${fmtLakhs(p.soldPrice)})</option>`).join('')
-    : '<option value="">No players</option>';
-
-  const offSel = $('tradeOfferPlayer');
-  const prevOff = offSel.value;
-  offSel.innerHTML = '<option value="">None (All-Cash Trade using remaining purse)</option>' +
-    (myTeam ? myTeam.squad.map(p => `<option value="${p.id}" ${String(p.id) === prevOff ? 'selected' : ''}>${escapeHtml(p.name)} (${p.role}${p.overseas ? ' · OS' : ''} · OVR ${p.ovr})</option>`).join('') : '');
-
-  renderTradeDealPreview();
-}
-
-$('tradeTargetTeam').onchange = populateTradePlayers;
-$('tradeRequestPlayer').onchange = renderTradeDealPreview;
-$('tradeOfferPlayer').onchange = renderTradeDealPreview;
-$('tradeCashLakhs').oninput = renderTradeDealPreview;
-
-document.querySelectorAll('.cash-chip').forEach(btn => {
-  btn.onclick = () => {
-    const add = Number(btn.dataset.addCash) || 0;
-    const input = $('tradeCashLakhs');
-    if (!input) return;
-    if (add === 0) input.value = '0';
-    else input.value = String((Number(input.value) || 0) + add);
-    renderTradeDealPreview();
-  };
-});
-
-document.querySelectorAll('#tradeFilterPills .filter-pill').forEach(btn => {
-  btn.onclick = () => {
-    activeTradeFilter = btn.dataset.tfilter || 'ALL';
-    renderTradeWindow();
-  };
-});
-
-$('btnProposeTrade').onclick = () => {
-  const toTeamId = $('tradeTargetTeam').value;
-  const requestPlayerId = $('tradeRequestPlayer').value ? Number($('tradeRequestPlayer').value) : null;
-  const offerPlayerId = $('tradeOfferPlayer').value ? Number($('tradeOfferPlayer').value) : null;
-  const cashLakhs = Number($('tradeCashLakhs').value) || 0;
-  socket.emit('trade:propose', { toTeamId, offerPlayerId, requestPlayerId, cashLakhs }, (res) => {
-    if (!res?.ok) {
-      showToast(res?.error || 'Trade could not be sent', 'err');
-      return;
-    }
-    showToast(res.autoAccepted ? `Trade accepted by ${toTeamId} (AI)!` : `Trade offer sent to ${toTeamId}!`, 'ok');
-    $('tradeCashLakhs').value = '0';
-    renderTradeDealPreview();
-  });
-};
-
-window.respondTrade = (tradeId, accept) => {
-  socket.emit('trade:respond', { tradeId, accept }, (res) => {
-    if (!res?.ok && res?.error) showToast(res.error, 'err');
-  });
-};
-
+// v17: trade desk lives in studio17.js
 
 // ============================================================================
 // ONLINE MANAGERS LIST & WITHDRAW HANDLER (v5.2)
@@ -2974,7 +2168,7 @@ function renderOnlineManagers() {
       <span class="online-mgr-pill ${isOff ? 'offline' : ''}">
         <span class="online-mgr-dot"></span>
         ${m.picture ? renderAvatarHtml(m.name, m.picture, 'mgr-avatar-sm') : ''}
-        <span class="online-mgr-team" style="${badgeStyle}">${escapeHtml(m.teamId || 'SPEC')}</span>
+        <span class="online-mgr-team" style="${badgeStyle}">${escapeHtml(m.teamId || 'Watching')}</span>
         <span>${escapeHtml(m.name)}${isMe ? ' (You)' : ''}${isOff ? ' · Offline' : ''}</span>
       </span>
     `;
@@ -3199,38 +2393,6 @@ document.querySelectorAll('#mobileTradeSeg .seg-btn').forEach(btn => {
   };
 });
 
-// Mobile Final Standings Accordion Expand/Collapse
-window.toggleRankCardExpand = (btn) => {
-  const card = btn?.closest('.rank-card');
-  if (!card) return;
-  const expanded = card.classList.toggle('mobile-expanded');
-  btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-  const chev = btn.querySelector('.rank-expand-chev');
-  if (chev) chev.innerHTML = expanded ? '&#9652;' : '&#9662;';
-};
-
-
-// Host Final Rankings Reorder & Reset (locked permanently after publish)
-window.hostMoveRank = (teamId, direction, category = 'combined') => {
-  if (state?.ratingsPublished) {
-    return showToast('Final standings are published and permanently locked.', 'err');
-  }
-  socket.emit('host:reorderRankings', { teamId, direction, category }, (res) => {
-    if (!res?.ok && res?.error) showToast(res.error, 'err');
-  });
-};
-
-$('btnResetAIRankings')?.addEventListener('click', () => {
-  if (state?.ratingsPublished) {
-    return showToast('Final standings are published and permanently locked.', 'err');
-  }
-  socket.emit('host:reorderRankings', { reset: true }, (res) => {
-    if (!res?.ok && res?.error) showToast(res.error, 'err');
-    else showToast('Leaderboard reset to official AI rankings.', 'ok');
-  });
-});
-
-
 window.hostReleaseTeamFromModal = (teamId) => {
   if (!confirm(`Release ${teamId} from its offline manager so another person can claim it?`)) return;
   socket.emit('host:releaseTeam', { teamId }, (res) => {
@@ -3267,9 +2429,14 @@ async function loadPastGames() {
     const games = d.games || [];
     if (games.length === 0) {
       box.innerHTML = `
-        <div class="empty-state-box" style="grid-column:1 / -1;">
-          <strong>No past games yet</strong>
-          <p class="muted tiny">Host or join a room to start building your manager history.</p>
+        <div class="empty-cta" style="grid-column:1 / -1;">
+          <div class="empty-cta-art" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m14.5 12.5-8 8a2.12 2.12 0 0 1-3-3l8-8"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg></div>
+          <strong>Start your first auction</strong>
+          <p>Your rooms, ranks and squads will live here. A demo against nine AI franchises takes about ten minutes.</p>
+          <div class="empty-cta-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('btnLandingQuickDemo')?.click()">Try the live demo</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.scrollTo({top:0,behavior:'smooth'})">Host a room</button>
+          </div>
         </div>
       `;
       return;
@@ -3852,18 +3019,25 @@ $('btnToggleVisibility')?.addEventListener('click', () => {
   });
 });
 
+const SKELETON_CARDS = '<div class="sk-card" aria-hidden="true"><i class="sk-line w40"></i><i class="sk-line w80"></i><i class="sk-line w60"></i></div>'.repeat(3);
 async function loadPublicRooms() {
   const box = $('publicRoomsList');
   if (!box) return;
+  if (!box.querySelector('.public-room-card')) box.innerHTML = SKELETON_CARDS;
   try {
     const r = await fetch('/api/public-rooms');
     const d = await r.json();
     const list = d?.rooms || [];
     if (list.length === 0) {
       box.innerHTML = `
-        <div class="empty-state-box" style="grid-column:1 / -1;">
-          <strong>No live public rooms right now</strong>
-          <p class="muted tiny">Create a Public room above and other players will see it here instantly, or launch a 1-Click Live Demo vs 9 AI Bots.</p>
+        <div class="empty-cta" style="grid-column:1 / -1;">
+          <div class="empty-cta-art" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></div>
+          <strong>No public rooms right now</strong>
+          <p>Open one yourself and it shows up here for everyone, or warm up against the AI.</p>
+          <div class="empty-cta-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.scrollTo({top:0,behavior:'smooth'})">Host a public room</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('btnLandingQuickDemo')?.click()">Try the live demo</button>
+          </div>
         </div>
       `;
       return;
@@ -3871,7 +3045,7 @@ async function loadPublicRooms() {
     box.innerHTML = list.map(rm => {
       const isLive = rm.status === 'LIVE';
       const statusCls = isLive ? 'live' : (rm.status === 'LOBBY' ? 'open' : 'paused');
-      const statusLbl = isLive ? 'LIVE BIDDING' : (rm.status === 'LOBBY' ? 'OPEN LOBBY' : 'PAUSED');
+      const statusLbl = isLive ? 'Live bidding' : (rm.status === 'LOBBY' ? 'Open lobby' : 'Paused');
       const poolLbl = rm.poolMode === 'blitz60' ? '60 Blitz' : rm.poolMode === 'top120' ? 'Top 120' : '344 Pool';
       return `
         <div class="public-room-card">
@@ -3885,7 +3059,7 @@ async function loadPublicRooms() {
           </div>
           <div class="prc-foot">
             <span class="prc-players mono">${rm.onlineHumans} online · ${rm.claimedTeams}/10 claimed</span>
-            <button type="button" class="btn btn-primary btn-xs" onclick="joinPublicRoom('${rm.code}')">Join Room &rsaquo;</button>
+            <button type="button" class="btn btn-primary btn-xs" onclick="joinPublicRoom('${rm.code}')">Join &rsaquo;</button>
           </div>
         </div>
       `;
@@ -4021,9 +3195,9 @@ setInterval(() => {
     $('mGroupExit').classList.toggle('hidden', !inRoom && !hasUser);
     $('mRowInstall').classList.toggle('hidden', !isShown('btnInstallPwa'));
 
-    const theme = document.documentElement.getAttribute('data-theme') || 'light';
+    const pref = themePref();
     sheet.querySelectorAll('[data-theme-pick]').forEach(b => {
-      const on = b.dataset.themePick === theme;
+      const on = b.dataset.themePick === pref;
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     });
@@ -4133,9 +3307,9 @@ setInterval(() => {
   });
 
   sheet.querySelectorAll('[data-theme-pick]').forEach(b => b.addEventListener('click', () => {
-    const current = document.documentElement.getAttribute('data-theme') || 'light';
-    if (b.dataset.themePick !== current) $('btnTheme').onclick({ revealFrom: b.getBoundingClientRect() });
+    if (b.dataset.themePick !== themePref()) $('btnTheme').onclick({ revealFrom: b.getBoundingClientRect(), pick: b.dataset.themePick });
   }));
+  document.addEventListener('themepref', schedule);
   $('mSoundToggle').addEventListener('change', (e) => {
     if (e.target.checked !== soundEnabled) $('btnSound')?.click();
   });
