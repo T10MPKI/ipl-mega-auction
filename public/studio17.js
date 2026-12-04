@@ -1116,6 +1116,8 @@
       $('stWhyBadge').innerHTML = '';
       $('stWhyLead').textContent = 'Auction value is a single index: squad rating per crore spent. Switch to Overall, Playing XII or Squad depth to see how the model reasoned.';
       $('stWhyFormula').innerHTML = ''; $('stWhyPairs').innerHTML = '';
+      $('stWhyHeat').innerHTML = ''; $('stWhyVerdicts').innerHTML = '';
+      $('stWhyPairsTitle')?.classList.add('hidden');
       return;
     }
     sec.classList.remove('hidden');
@@ -1123,6 +1125,18 @@
     $('stWhyBadge').innerHTML = '<span class="st-why-badge model">AI verdict</span>';
     $('stWhyLead').textContent = w.lead;
     $('stWhyFormula').innerHTML = whyFormula(w.mode);
+    $('stWhyHeat').innerHTML = heatHtml(list, w.mode);
+    bindHeatTips($('stWhyHeat'));
+    $('stWhyVerdicts').innerHTML = verdictListHtml(list, w.mode);
+    $('stWhyVerdicts').querySelectorAll('[data-report]').forEach(btn => {
+      btn.onclick = () => {
+        stExpanded = btn.dataset.report; lastRatingsRenderKey = ''; renderRatings();
+        const row = document.querySelector(`#rankingsList [data-expand="${btn.dataset.report}"]`);
+        row?.closest('.st-row')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        row?.focus({ preventScroll: true });
+      };
+    });
+    $('stWhyPairsTitle')?.classList.remove('hidden');
     $('stWhyPairs').innerHTML = w.pairs.map(p => `
       <li class="st-why-pair">
         <div class="st-why-pair-head">
@@ -1134,7 +1148,7 @@
       </li>`).join('');
   }
 
-  // The model's working for one team: every weight, score and point, then any host adjustment.
+  // The model's working for one team: every weight, score and point.
   function modelHtml(t, list) {
     if (!t.breakdown || !t.breakdown.xii) return '';
     const b = t.breakdown, cy = t.captaincy || {};
@@ -1145,14 +1159,9 @@
     const missed = cy.missed >= 0.5 && cy.best?.captain
       ? `<p class="st-model-warn">Best pair was ${escapeHtml(cy.best.captain.name)}${cy.best.vice ? ` with ${escapeHtml(cy.best.vice.name)}` : ''} (${sgn(cy.best.total)}): ${f1(cy.missed)} XII points left unused.</p>` : '';
     const exact = 0.6 * b.xii.total + 0.4 * b.depth.total;
-    const i = list.indexOf(t);
-    const mode = WHY_MODE[activeRatingSort] ? activeRatingSort : 'combined';
-    const vs = [];
-    if (i > 0 && WHY_MODE[activeRatingSort]) vs.push(`<p><span>vs #${i} ${list[i - 1].teamId}</span>${escapeHtml(whyPair(list[i - 1], t, i - 1, mode).text)}</p>`);
-    if (i < list.length - 1 && i >= 0 && WHY_MODE[activeRatingSort]) vs.push(`<p><span>vs #${i + 2} ${list[i + 1].teamId}</span>${escapeHtml(whyPair(t, list[i + 1], i, mode).text)}</p>`);
     return `
       <div class="st-model">
-        <h4>How the model scored ${escapeHtml(t.teamId)}</h4>
+        <h4>The working: how ${escapeHtml(t.teamId)} scored</h4>
         <div class="st-model-grid">
           <table class="st-model-table">
             <thead><tr><th>Playing XII</th><th>Weight</th><th>Score</th><th>Points</th></tr></thead>
@@ -1173,15 +1182,262 @@
         </div>
         <p class="st-model-eq mono">Overall = 60% &times; ${b.xii.total} + 40% &times; ${b.depth.total} = ${f1(exact)} &rarr; ${Math.round(exact)}</p>
         ${missed}
-        ${vs.length ? `<div class="st-model-vs">${vs.join('')}</div>` : ''}
       </div>`;
   }
 
   function whyPlainText(r, list) {
     const w = buildWhy(r, list);
     if (!w) return '';
-    return [`Why this order (${WHY_MODE[w.mode].name})`, w.lead,
+    return [`Why this order (${WHY_MODE[w.mode].name})`, w.lead, '', 'Team by team',
+      ...list.map((t, i) => `${i + 1}. ${t.teamId}: ${teamVerdict(t, i, list, w.mode)}`), '', 'Head to head',
       ...w.pairs.map(p => `#${p.i + 1} ${p.A.teamId} over ${p.B.teamId}: ${p.text}`)].join('\n');
+  }
+
+  /* ---------------------------------------------------------------------------
+     TEAM REPORTS + HEAT TABLE: league context for every component, a written
+     analyst report per franchise, and where each team gains or loses points.
+     Everything reads the published working, so it always matches the board.
+  --------------------------------------------------------------------------- */
+  const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+  const PHASE_LONG = Object.fromEntries(PHASES.map(([k, , long]) => [k, long.toLowerCase()]));
+  const SHORT_LABEL = { 'All-round': 'All-rd', 'Injury cover': 'Cover', 'Bench quality': 'Bench', 'Squad size': 'Size', 'Purse value': 'Value' };
+  const reportMode = () => (WHY_MODE[activeRatingSort] ? activeRatingSort : 'combined');
+
+  // Every component that feeds the score in this mode, with its weight in that mode.
+  function heatColumns(list, mode) {
+    const m = WHY_MODE[mode], cols = [], t0 = list[0];
+    if (m.wx) {
+      t0.breakdown.xii.parts.forEach((p, i) => cols.push({ label: p.label, w: p.weight * m.wx, get: t => t.breakdown.xii.parts[i]?.score ?? 0 }));
+      cols.push({ label: 'Armband', w: m.wx, signed: true, get: t => t.breakdown.xii.captain });
+    }
+    if (m.wd) {
+      t0.breakdown.depth.parts.forEach((p, i) => cols.push({ label: p.label, w: p.weight * m.wd, get: t => t.breakdown.depth.parts[i]?.score ?? 0 }));
+      if (list.some(t => t.breakdown.depth.penalty)) cols.push({ label: 'Under 18', w: m.wd, signed: true, get: t => t.breakdown.depth.penalty || 0 });
+    }
+    cols.forEach(c => {
+      const vals = list.map(c.get);
+      c.avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const sorted = [...vals].sort((a, b) => b - a);
+      c.rankOf = (v) => sorted.indexOf(v) + 1;
+      c.short = SHORT_LABEL[c.label] || c.label;
+    });
+    return cols;
+  }
+  // Points gained or lost against an average side, in the current mode's points.
+  const vsAvg = (c, t) => (c.get(t) - c.avg) * c.w;
+  const shownVal = (c, v) => (c.signed ? sgn(v) : String(v));
+  function heatClass(d, mode) {
+    const k = mode === 'combined' ? 1 : 1.6, a = Math.abs(d);
+    const step = a < 0.12 * k ? 0 : a < 0.45 * k ? 1 : a < 1 * k ? 2 : 3;
+    return step === 0 ? 'hx-0' : `${d > 0 ? 'hx-p' : 'hx-n'}${step}`;
+  }
+  const totalOf = (t, mode) => (mode === 'combined' ? t.overall : mode === 'playing12' ? t.playing12Rating : t.squadDepthRating);
+
+  function heatHtml(list, mode) {
+    const cols = heatColumns(list, mode);
+    const name = WHY_MODE[mode].name;
+    const head = `<tr><th scope="col" class="hx-team">Team</th>${cols.map(c => `<th scope="col" title="${escapeHtml(c.label)}: ${c.signed ? 'points added straight to the score' : `${Math.round(c.w * 100)}% of ${escapeHtml(name)}`}">${escapeHtml(c.short)}<small>${c.signed ? 'pts' : Math.round(c.w * 100) + '%'}</small></th>`).join('')}<th scope="col" class="hx-total">${escapeHtml(name)}</th></tr>`;
+    const body = list.map((t, i) => {
+      const cells = cols.map(c => {
+        const v = c.get(t), d = vsAvg(c, t);
+        const tip = `${t.teamId} · ${c.label} ${shownVal(c, v)} · ${ordinal(c.rankOf(v))} of ${list.length} · ${sgn(d)} vs an average side`;
+        return `<td class="${heatClass(d, mode)}" tabindex="0" data-tip="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}"><span class="mono">${shownVal(c, v)}</span></td>`;
+      }).join('');
+      return `<tr><th scope="row" class="hx-team"><span class="hx-tn"><span class="mono">${i + 1}</span>${crest(t.teamId)}<b>${t.teamId}</b></span></th>${cells}<td class="hx-total mono">${totalOf(t, mode)}</td></tr>`;
+    }).join('');
+    return `
+      <div class="hx-head">
+        <h4>Where the points come from</h4>
+        <div class="hx-legend" role="img" aria-label="Colour scale: blue gains points against an average side, red loses them, grey is about average">
+          <span>Loses points</span><i class="hx-n3"></i><i class="hx-n2"></i><i class="hx-n1"></i><i class="hx-0"></i><i class="hx-p1"></i><i class="hx-p2"></i><i class="hx-p3"></i><span>Gains points</span>
+        </div>
+      </div>
+      <p class="hx-note">Each cell is a component score. Its colour shows how many ${escapeHtml(name)} points that score gains or loses against an average side once weighted, so a big number on a light weight can still be pale. Hover or tap a cell for its league rank.</p>
+      <div class="hx-scroll"><table class="hx-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+  }
+
+  function bindHeatTips(root) {
+    let tip = document.getElementById('hxTip');
+    if (!tip) { tip = document.createElement('div'); tip.id = 'hxTip'; tip.className = 'hx-tip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
+    const show = (td) => {
+      tip.textContent = td.dataset.tip;
+      tip.classList.add('on');
+      const r = td.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+      tip.style.top = `${r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8}px`;
+    };
+    const hide = () => tip.classList.remove('on');
+    root.querySelectorAll('td[data-tip]').forEach(td => {
+      td.addEventListener('pointerenter', () => show(td));
+      td.addEventListener('pointerleave', hide);
+      td.addEventListener('focus', () => show(td));
+      td.addEventListener('blur', hide);
+      td.addEventListener('click', () => show(td));
+    });
+    root.querySelector('.hx-scroll')?.addEventListener('scroll', hide, { passive: true });
+    window.addEventListener('scroll', hide, { passive: true, once: true });
+  }
+
+  // League context for one team: each component's value, league rank and worth against an average side.
+  function leagueContext(t, list, mode) {
+    return heatColumns(list, mode).map(c => ({ label: c.label, v: c.get(t), signed: c.signed, rank: c.rankOf(c.get(t)), d: vsAvg(c, t) }));
+  }
+  const ctxLine = (c, n) => `${c.label.toLowerCase()} ${c.signed ? sgn(c.v) : c.v}, ${ordinal(c.rank)} of ${n} (${sgn(c.d)})`;
+  function phaseRank(t, list, key) {
+    const vals = list.map(o => o.phases?.[key] ?? 0).sort((a, b) => b - a);
+    return vals.indexOf(t.phases?.[key] ?? 0) + 1;
+  }
+  const names = (arr, n) => andList((arr || []).filter(Boolean).slice(0, n).map(p => escapeHtml(p.name || String(p))));
+  const orList = (arr) => arr.length <= 1 ? (arr[0] || '') : `${arr.slice(0, -1).join(', ')} or ${arr[arr.length - 1]}`;
+  const article = (w) => (/^[aeiou]/i.test(w) ? 'an' : 'a');
+  const countOf = (n, w) => (n ? plural(n, w) : `no ${w}s`);
+  // Rank of a team's component within the league (ties share a rank).
+  function partRank(t, list, side, idx) {
+    const vals = list.map(o => o.breakdown[side].parts[idx]?.score ?? 0).sort((a, b) => b - a);
+    return vals.indexOf(t.breakdown[side].parts[idx]?.score ?? 0) + 1;
+  }
+  // Same rule as the head-to-heads: equal rounded scores within 0.6 are level, split by the tie-break.
+  const isLevel = (A, B, mode) => { const a = modelScore(A, mode), b = modelScore(B, mode); return Math.round(a) === Math.round(b) && a - b < 0.6; };
+  const gapUp = (t, above, mode) => (isLevel(above, t, mode)
+    ? `level with ${above.teamId} on ${Math.round(modelScore(t, mode))} but behind on the tie-break`
+    : `${f1(modelScore(above, mode) - modelScore(t, mode))} behind ${above.teamId}`);
+  const gapDown = (t, below, mode) => (isLevel(t, below, mode)
+    ? `level with ${below.teamId} on ${Math.round(modelScore(t, mode))} but ahead on the tie-break`
+    : `${f1(modelScore(t, mode) - modelScore(below, mode))} clear of ${below.teamId}`);
+
+  function standingLine(t, i, list, mode) {
+    const n = list.length, rank = i + 1;
+    const above = list[i - 1];
+    let below = list[i + 1];
+    let up = above ? gapUp(t, above, mode) : '', down = below ? gapDown(t, below, mode) : '';
+    if (above && below && isLevel(above, t, mode) && isLevel(t, below, mode)) {
+      up = `level on ${Math.round(modelScore(t, mode))} with ${above.teamId} and ${below.teamId}, placed between them on the tie-break`; down = '';
+      below = null;
+    }
+    const table = mode === 'combined', po = table && n >= 8;
+    const best = { combined: 'Champions', playing12: 'Best Playing XII in the league', squad: 'Deepest squad in the league' }[mode];
+    if (rank === 1) return `${best}${below ? `, ${down}` : ''}.`;
+    if (table && rank === 2) return `Runners-up, ${up}${below ? ` and ${down}` : ''}.`;
+    if (table && rank === 3) return `Third, ${up}${below ? ` and ${down}` : ''}.`;
+    if (po && rank === 4) return `Holds the last playoff place, ${up}${below ? ` and ${down}` : ''}.`;
+    if (po && rank === 5) return `First side outside the playoffs, ${up}${below ? ` and ${down}` : ''}.`;
+    if (rank === n) return `Bottom of the table, ${up}.`;
+    return `${ordinal(rank)} of ${n}, ${up}${below ? ` and ${down}` : ''}.`;
+  }
+
+  // Two or three sentences per team for the "Team by team" list.
+  function teamVerdict(t, i, list, mode) {
+    const ctx = leagueContext(t, list, mode);
+    const best = [...ctx].sort((a, b) => b.d - a.d).filter(c => c.d >= 0.1).slice(0, 2);
+    const worst = [...ctx].sort((a, b) => a.d - b.d).filter(c => c.d <= -0.1).slice(0, 2);
+    const fmt = (c) => `${c.label.toLowerCase()} (${c.signed ? sgn(c.v) : c.v}, ${ordinal(c.rank)})`;
+    return `${standingLine(t, i, list, mode)} ${best.length ? `Gains most on ${andList(best.map(fmt))}` : 'Nothing clearly above the league average'}${worst.length ? `; loses most on ${andList(worst.map(fmt))}` : '; nothing clearly below it'}.`;
+  }
+
+  // The full analyst report inside an expanded row.
+  function reportHtml(t, list) {
+    if (!t.breakdown?.xii) return '';
+    const mode = reportMode(), m = WHY_MODE[mode];
+    const i = list.indexOf(t);
+    if (i < 0) return '';
+    const n = list.length, b = t.breakdown;
+    const xi = t.bestXI || [], bench = t.bench || [], subs = t.impactSubs || [];
+    const ph = t.phases || {}, at = t.attack || {}, au = t.auction || {}, cy = t.captaincy || {};
+    const S = [];
+
+    // Verdict and how the score is built
+    S.push(['Verdict', `${escapeHtml(standingLine(t, i, list, mode))} ${t.identity ? `The model reads them as <b>${escapeHtml(t.identity.label)}</b>: ${escapeHtml(t.identity.line || '')}` : ''} Of the overall ${t.overall}, the Playing XII (${b.xii.total}) supplies ${f1(0.6 * b.xii.total)} and squad depth (${b.depth.total}) the other ${f1(0.4 * b.depth.total)}.`]);
+
+    // Why this rank: neighbours and the gap to the top
+    const why = [];
+    if (i > 0) why.push(`<b>Below #${i} ${list[i - 1].teamId}.</b> ${escapeHtml(whyPair(list[i - 1], t, i - 1, mode).text)}`);
+    if (i < n - 1) why.push(`<b>Above #${i + 2} ${list[i + 1].teamId}.</b> ${escapeHtml(whyPair(t, list[i + 1], i, mode).text)}`);
+    if (i > 1) {
+      const top = list[0];
+      const gap = whyDrivers(top, t, mode).filter(d => d.pts > 0).slice(0, 3);
+      if (gap.length) why.push(`<b>Gap to #1 ${top.teamId}: ${f1(modelScore(top, mode) - modelScore(t, mode))}.</b> Mostly ${escapeHtml(andList(gap.map(d => `${d.label.toLowerCase()} ${d.b} vs ${d.a} (${sgn(-d.pts)})`)))}.`);
+    }
+    S.push([`Why ${ordinal(i + 1)}`, why.join('<br>')]);
+
+    // Against the league
+    const ctx = leagueContext(t, list, mode);
+    const strong = [...ctx].sort((a, c) => c.d - a.d).filter(c => c.d > 0.05).slice(0, 3);
+    const weak = [...ctx].sort((a, c) => a.d - c.d).filter(c => c.d < -0.05).slice(0, 3);
+    S.push(['Against the league', `${strong.length ? `Above an average side on ${escapeHtml(andList(strong.map(c => ctxLine(c, n))))}.` : 'Nowhere clearly above an average side.'} ${weak.length ? `Below it on ${escapeHtml(andList(weak.map(c => ctxLine(c, n))))}.` : 'No component below the league average.'} Figures in brackets are ${escapeHtml(m.name)} points gained or lost after weighting.`]);
+
+    // Batting
+    const order = xi.filter(p => p.role !== 'BOWL');
+    if (order.length >= 5) {
+      const bat = PHASES.slice(0, 3).map(([k]) => `${PHASE_LONG[k]} ${ph[k] ?? '–'} (${ordinal(phaseRank(t, list, k))})`);
+      const stars = xi.filter(p => p.ovr >= 90 && p.role !== 'BOWL');
+      const lb = at.leftBat || 0;
+      S.push(['Batting', `Batting scores ${b.xii.parts[0]?.score}, ${ordinal(partRank(t, list, 'xii', 0))} in the league. ${names(order.slice(0, 2), 2)} open, ${escapeHtml(order[2]?.name || '')} bats at three, ${names(order.slice(3, 5), 2)} run the middle${order.length > 5 ? ` and ${names(order.slice(5, 7), 2)} finish` : ''}. By phase: ${bat.join(', ')}. ${lb ? `${plural(lb, 'left-hander')} in the top seven ${lb >= 2 ? 'force bowlers to keep changing lines' : 'adds some variety'}.` : 'No left-hander in the top seven, so bowlers can settle on one line.'}${stars.length ? ` Star bats (90+): ${names(stars, 4)}.` : ''}`]);
+    }
+
+    // Bowling
+    const bp = t.bowlingPlan || {};
+    const bowl = PHASES.slice(3).map(([k]) => ({ k, v: ph[k] ?? 0, r: phaseRank(t, list, k) }));
+    const soft = [...bowl].sort((a, c) => a.v - c.v)[0];
+    const plan = [['Powerplay', bp.powerplay], ['middle overs', bp.middle], ['death', bp.death]].filter(([, a]) => a && a.length).map(([l, a]) => `${l}: ${names(a, 4)}`);
+    S.push(['Bowling', `Bowling scores ${b.xii.parts[1]?.score}, ${ordinal(partRank(t, list, 'xii', 1))} in the league, from ${plural(at.options ?? 0, 'option')}: ${at.pace ?? 0} pace, ${at.spin ?? 0} spin, ${at.leftArm ?? 0} left-arm. By phase: ${bowl.map(x => `${PHASE_LONG[x.k]} ${x.v} (${ordinal(x.r)})`).join(', ')}. ${plan.length ? `${plan.join('; ')}.` : ''} ${soft ? `Softest spot: ${PHASE_LONG[soft.k]} at ${soft.v}.` : ''}`]);
+
+    // Captaincy
+    if (cy.captain) {
+      const armRank = list.map(o => o.breakdown.xii.captain).sort((a, c) => c - a).indexOf(b.xii.captain) + 1;
+      const pr = cy.parts || {};
+      S.push(['Captaincy', `${escapeHtml(cy.captain.name)} leads as ${article(String(cy.tier))} ${escapeHtml(String(cy.tier).toLowerCase())} captain (leadership ${cy.captain.lead}${cy.captain.label ? `, ${escapeHtml(cy.captain.label)}` : ''}). The armband is worth ${sgn(b.xii.captain)} to the Playing XII, ${ordinal(armRank)} in the league: leadership ${sgn(pr.leadership || 0)}, form ${sgn(pr.form || 0)}, role ${sgn(pr.role || 0)}${pr.place ? `, place in the side ${sgn(pr.place)}` : ''}${cy.vice ? `, vice-captain ${escapeHtml(cy.vice.name)} ${sgn(cy.vcPts)}` : ', no vice-captain'}${cy.groupPts ? `, ${plural(cy.group.length, 'other senior leader')} on the field ${sgn(cy.groupPts)}` : ''}. ${cy.missed >= 0.5 && cy.best?.captain ? `${escapeHtml(cy.best.captain.name)}${cy.best.vice ? ` with ${escapeHtml(cy.best.vice.name)}` : ''} would have scored ${sgn(cy.best.total)}, ${f1(cy.missed)} more.` : 'No other pair in this XI scores higher.'}`]);
+    } else {
+      S.push(['Captaincy', `No captain named, which costs ${sgn(b.xii.captain)} on the Playing XII.`]);
+    }
+
+    // Squad depth
+    const bc = t.backupChecklist || {};
+    const missing = [!bc.backupWK && 'a backup keeper', !bc.backupBat && 'a reserve batter', !bc.backupAR && 'a reserve all-rounder', !bc.backupBowl && 'a second reserve bowler', !bc.backupOS && 'overseas cover'].filter(Boolean);
+    const topBench = [...bench].sort((a, c) => c.ovr - a.ovr).slice(0, 3);
+    const dp = b.depth.parts;
+    S.push(['Squad depth', `Depth scores ${b.depth.total}: ${dp.map(p => `${p.label.toLowerCase()} ${p.score}`).join(', ')}${b.depth.penalty ? `, then ${b.depth.penalty} for finishing under 18 players` : ''}. ${plural(t.squadCount || 0, 'player')} signed, ${t.overseasCount || 0} overseas. Impact subs: ${names(subs, 4) || 'none'}. Best reserves: ${topBench.map(p => `${escapeHtml(p.name)} (${p.role}, ${p.ovr})`).join(', ') || 'none'}. ${missing.length ? `Missing ${andList(missing)}.` : 'Every role has cover on the bench.'}`]);
+
+    // Auction
+    if (au.spent != null) {
+      S.push(['Auction', `Spent ${cr(au.spent)} with ${cr(t.purseLeftLakhs || 0)} left. Average buy ${cr(au.avgPrice)}; the squad cost ${((au.premiumPct || 0) / 100).toFixed(1)}× its combined base price. ${countOf(au.stars || 0, 'star')} (90+) and ${countOf(au.bargains || 0, 'bargain')} at base price. ${au.biggestBuy ? `Biggest buy ${escapeHtml(au.biggestBuy.name)} at ${cr(au.biggestBuy.price)}.` : ''} ${au.bestValue ? `Best value ${escapeHtml(au.bestValue.name)}, OVR ${au.bestValue.ovr} for ${cr(au.bestValue.price)}.` : ''} ${au.paddles ? `Raised the paddle ${au.paddles} times` : 'Barely bid'}${au.tradesDone ? ` and completed ${plural(au.tradesDone, 'trade')}` : ''}.`]);
+    }
+
+    // What moves them
+    if (i > 0) {
+      const above = list[i - 1];
+      const level = isLevel(above, t, mode);
+      // Level sides need to go clear on the rounded score; otherwise just pass the side above.
+      const need = level ? Math.max(0.1, Math.round(modelScore(above, mode)) + 0.5 - modelScore(t, mode)) : Math.max(0.1, modelScore(above, mode) - modelScore(t, mode) + 0.1);
+      const parts = [...(m.wx ? b.xii.parts.map(p => ({ ...p, w: p.weight * m.wx })) : []), ...(m.wd ? b.depth.parts.filter(p => p.key !== 'size').map(p => ({ ...p, w: p.weight * m.wd })) : [])];
+      const levers = parts.map(p => ({ ...p, gain: Math.ceil(need / p.w) })).filter(p => p.score + p.gain <= 100).sort((a, c) => a.gain - c.gain).slice(0, 3)
+        .map(p => `${p.label.toLowerCase()} from ${p.score} to ${p.score + p.gain}`);
+      const arm = (cy.missed || 0) * m.wx;
+      const extra = [];
+      if (arm >= 0.1) extra.push(arm >= need ? `The best armband pair alone would do it (${sgn(arm)}).` : `The best armband pair would add ${sgn(arm)} on its own.`);
+      if (missing.length && m.wd) extra.push(`Adding ${missing[0]} would lift injury cover.`);
+      const lead = level ? `Level with ${above.teamId} on ${Math.round(modelScore(t, mode))}, split only by the tie-break. ${f1(need)} more would put them clear.` : `Needs ${f1(need)} more to pass ${above.teamId}.`;
+      S.push(['To climb a place', `${lead} ${levers.length ? `${level ? 'Smallest moves' : 'Any one of these would do it'}: ${escapeHtml(orList(levers))}.` : 'No single component can close it alone.'} ${extra.join(' ')} ${weak[0] ? `Biggest drag today: ${escapeHtml(ctxLine(weak[0], n))}.` : ''}`]);
+    } else if (list[1]) {
+      const chaser = list[1];
+      const threat = whyDrivers(chaser, t, mode).filter(d => d.pts > 0)[0];
+      S.push(['Holding on', `${chaser.teamId} are ${isLevel(t, chaser, mode) ? `level on ${Math.round(modelScore(t, mode))}, behind only on the tie-break,` : `${f1(modelScore(t, mode) - modelScore(chaser, mode))} behind`}${threat ? ` and lead on ${escapeHtml(driverText(threat))}` : ''}. ${weak[0] ? `The flank to protect: ${escapeHtml(ctxLine(weak[0], n))}.` : 'There is no weak flank to protect.'}`]);
+    }
+
+    return `
+      <div class="st-analyst">
+        <div class="st-analyst-head"><h4>AI analyst report</h4><span>${escapeHtml(m.name)} view</span></div>
+        <div class="st-analyst-grid">
+          ${S.map(([h, body]) => `<section><h5>${h}</h5><p>${body}</p></section>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function verdictListHtml(list, mode) {
+    return `
+      <h4 class="st-verdicts-title">Team by team</h4>
+      <ol class="st-verdicts">
+        ${list.map((t, i) => `<li><span class="mono st-why-rank">${i + 1}</span>${crest(t.teamId)}<div><strong>${escapeHtml(t.teamName)}</strong><p>${escapeHtml(teamVerdict(t, i, list, mode))}</p></div><button type="button" class="btn btn-ghost btn-sm" data-report="${t.teamId}">Full report</button></li>`).join('')}
+      </ol>`;
   }
 
   function renderBoard(r, list) {
@@ -1202,7 +1458,7 @@
             <span class="st-score"><strong class="mono">${score}</strong>${grade ? `<em class="st-grade ${gradeClass(grade)}">${grade}</em>` : ''}</span>
             <svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
-          ${open ? detailHtml(t, canEdit, i, list.length) + modelHtml(t, list) : ''}
+          ${open ? detailHtml(t, canEdit, i, list.length) + reportHtml(t, list) + modelHtml(t, list) : ''}
         </article>`;
     }).join('');
     el.querySelectorAll('[data-expand]').forEach(b => {
