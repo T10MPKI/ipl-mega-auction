@@ -1002,14 +1002,13 @@
   }
 
   /* ---------------------------------------------------------------------------
-     WHY THIS ORDER: the model's reasoning, rebuilt whenever the order changes.
-     Uses t.breakdown (the model's own working, never touched by host reorders),
-     so a host call is always weighed against what the numbers say.
+     WHY THIS ORDER: the AI's reasoning for the published order, rebuilt whenever
+     the order changes. t.breakdown always adds up to the scores on the board.
   --------------------------------------------------------------------------- */
   const WHY_MODE = {
-    combined: { name: 'Overall', wx: 0.6, wd: 0.4, rankKey: 'origAiRank', shown: t => t.overall },
-    playing12: { name: 'Playing XII', wx: 1, wd: 0, rankKey: 'origPlaying12Rank', shown: t => t.playing12Rating },
-    squad: { name: 'Squad depth', wx: 0, wd: 1, rankKey: 'origSquadRank', shown: t => t.squadDepthRating }
+    combined: { name: 'Overall', wx: 0.6, wd: 0.4 },
+    playing12: { name: 'Playing XII', wx: 1, wd: 0 },
+    squad: { name: 'Squad depth', wx: 0, wd: 1 }
   };
   const f1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
   const sgn = (n) => `${n > 0.04 ? '+' : n < -0.04 ? '−' : '±'}${Math.abs(n).toFixed(1)}`;
@@ -1021,7 +1020,6 @@
     const m = WHY_MODE[mode], b = t.breakdown;
     return m.wx * Math.min(99, b.xii.base + b.xii.captain) + m.wd * Math.max(0, b.depth.base + b.depth.penalty);
   }
-  const modelRank = (t, mode) => t[WHY_MODE[mode].rankKey] || null;
 
   // Each component's contribution to the gap between A and B, in model points.
   function whyDrivers(A, B, mode) {
@@ -1054,72 +1052,31 @@
   // One head-to-head between neighbours on the board, as data for HTML and plain text.
   function whyPair(A, B, i, mode) {
     const sa = modelScore(A, mode), sb = modelScore(B, mode);
-    const ra = modelRank(A, mode), rb = modelRank(B, mode);
-    const hostCall = Boolean(ra && rb && ra > rb);
+    const margin = sa - sb;
     const ds = whyDrivers(A, B, mode);
     const pros = ds.filter(d => d.pts > 0), cons = ds.filter(d => d.pts < 0);
     let text;
-    if (!hostCall) {
-      const margin = sa - sb;
-      const lead = Math.abs(margin) < 0.05
-        ? `Level on ${f1(sa)}; ${A.teamId} edge it before rounding (${f1(modelExact(A, mode))} vs ${f1(modelExact(B, mode))}).`
-        : `${A.teamId} ${f1(sa)}, ${B.teamId} ${f1(sb)}: ${margin < 0.6 ? 'a photo finish, ' : ''}${f1(margin)} clear.`;
-      text = `${lead}${pros.length ? ` Won on ${andList(pros.slice(0, 3).map(driverText))}.` : ''}${cons.length ? ` ${B.teamId} claw back through ${andList(cons.slice(0, 2).map(driverText))}.` : ''}`;
+    if (Math.round(sa) === Math.round(sb) && margin < 0.6) {
+      const tb = pros[0];
+      text = `Level on ${Math.round(sa)}. ${A.teamId} take the tie-break on ${tb ? `${tb.label.toLowerCase()} (${tb.a} vs ${tb.b})` : 'overall balance'}.${pros.length > 1 ? ` Also ahead on ${andList(pros.slice(1, 3).map(driverText))}.` : ''}${cons.length ? ` ${B.teamId} answer with ${andList(cons.slice(0, 2).map(driverText))}.` : ''}`;
     } else {
-      const edges = phaseEdges(A, B).slice(0, 2).map(e => `${e.label.toLowerCase()} ${e.a} vs ${e.b}`);
-      const backing = [...pros.slice(0, 2).map(driverText), ...edges];
-      text = `The model has ${B.teamId} ahead, ${f1(sb)} to ${f1(sa)} (${f1(sb - sa)}). ${backing.length ? `The case for ${A.teamId}: ${andList(backing)}.` : `No single number backs ${A.teamId} here; it is a judgement call.`}${cons.length ? ` The model weighs ${B.teamId}'s ${andList(cons.slice(0, 2).map(driverText))} more heavily.` : ''}`;
+      text = `${A.teamId} ${f1(sa)}, ${B.teamId} ${f1(sb)}: ${margin < 0.6 ? 'a photo finish, ' : ''}${f1(margin)} clear.${pros.length ? ` Won on ${andList(pros.slice(0, 3).map(driverText))}.` : ''}${cons.length ? ` ${B.teamId} claw back through ${andList(cons.slice(0, 2).map(driverText))}.` : ''}`;
     }
-    return { A, B, i, hostCall, margin: sa - sb, text, chips: [...pros.slice(0, 3), ...cons.slice(0, 2)] };
+    return { A, B, i, margin: Math.max(0, margin), text, chips: [...pros.slice(0, 3), ...cons.slice(0, 2)] };
   }
 
-  // Teams the host moved: where the model had them, and what would justify the new spot.
-  function whyMoves(list, mode) {
+  function whyLead(list, mode, pairs) {
     const m = WHY_MODE[mode];
-    return list.map((t, i) => ({ t, shown: i + 1, model: modelRank(t, mode) })).filter(x => x.model && x.model !== x.shown).map(x => {
-      const below = list.slice(x.shown).filter(o => modelRank(o, mode) < x.model);
-      const above = list.slice(0, x.shown - 1).filter(o => modelRank(o, mode) > x.model);
-      const own = modelScore(x.t, mode);
-      if (x.shown < x.model) {
-        const need = Math.max(...below.map(o => modelScore(o, mode) - own)) + 0.1;
-        const levers = [];
-        const missed = (x.t.captaincy?.missed || 0) * m.wx;
-        if (missed >= 0.1) levers.push(`${sgn(missed)} from the armband points ${x.t.teamId} left unused`);
-        const parts = [...(m.wx ? x.t.breakdown.xii.parts.map(p => ({ ...p, w: p.weight * m.wx })) : []), ...(m.wd ? x.t.breakdown.depth.parts.map(p => ({ ...p, w: p.weight * m.wd })) : [])];
-        const lever = parts.map(p => ({ ...p, gain: Math.ceil(need / p.w) })).filter(p => p.score + p.gain <= 100).sort((a, b) => a.gain - b.gain)[0];
-        if (lever) levers.push(`+${lever.gain} ${lever.label.toLowerCase()} (${lever.score} to ${lever.score + lever.gain})`);
-        return {
-          t: x.t, up: true, shown: x.shown, model: x.model,
-          text: `${x.t.teamId} up ${x.model - x.shown}: model #${x.model} (${f1(own)}), host #${x.shown}. Passes ${andList(below.map(o => `${o.teamId} (${sgn(modelScore(o, mode) - own)} on the model)`))}. To earn #${x.shown} on the numbers it needs ${f1(need)} more${levers.length ? `, for example ${andList(levers)}` : ''}.`
-        };
-      }
-      return {
-        t: x.t, up: false, shown: x.shown, model: x.model,
-        text: `${x.t.teamId} down ${x.shown - x.model}: model #${x.model} (${f1(own)}), host #${x.shown}. The host prefers ${andList(above.map(o => `${o.teamId} (${sgn(modelScore(o, mode) - own)} on the model)`))}.`
-      };
-    });
-  }
-
-  function whyAgreement(list, mode) {
-    let conc = 0, tot = 0;
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      tot++; if ((modelRank(list[i], mode) || 0) < (modelRank(list[j], mode) || 0)) conc++;
-    }
-    return { conc, tot, pct: tot ? Math.round((conc / tot) * 100) : 100 };
-  }
-
-  function whyLead(list, mode, pairs, moves, agree) {
-    const m = WHY_MODE[mode];
-    if (moves.length) {
-      const big = [...moves].filter(x => x.up).sort((a, b) => (b.model - b.shown) - (a.model - a.shown))[0] || moves[0];
-      return `Host order. The host has overruled the model in ${agree.tot - agree.conc} of ${agree.tot} head-to-heads (${agree.pct}% agreement). Biggest call: ${big.text} Scores on the board are host-adjusted so the order reads cleanly; the model's own numbers are shown here and in each team's breakdown.`;
-    }
     const [first, second] = list;
     const p0 = pairs[0];
     const topDriver = p0 && p0.chips.find(d => d.pts > 0);
     const tight = [...pairs].sort((a, b) => Math.abs(a.margin) - Math.abs(b.margin))[0];
-    let s = `${m.name} is ranked exactly as the model scored it. ${first.teamId} top it on ${f1(modelScore(first, mode))}, ${f1(modelScore(first, mode) - modelScore(second, mode))} ahead of ${second.teamId}${topDriver ? `, mostly on ${driverText(topDriver)}` : ''}.`;
-    if (tight && tight !== p0) s += ` Tightest race: #${tight.i + 1} ${tight.A.teamId} vs ${tight.B.teamId}, ${Math.abs(tight.margin) < 0.05 ? `level on ${f1(modelScore(tight.A, mode))} and split only before rounding` : `${f1(Math.abs(tight.margin))} apart`}.`;
+    const topGap = modelScore(first, mode) - modelScore(second, mode);
+    const topLevel = Math.round(modelScore(first, mode)) === Math.round(modelScore(second, mode)) && topGap < 0.6;
+    let s = topLevel
+      ? `${m.name}, as scored by the AI model. ${first.teamId} and ${second.teamId} finish level on ${Math.round(modelScore(first, mode))}; ${first.teamId} take the top spot on the tie-break${topDriver ? `, ${driverText(topDriver)}` : ''}.`
+      : `${m.name}, as scored by the AI model. ${first.teamId} top it on ${f1(modelScore(first, mode))}, ${f1(topGap)} ahead of ${second.teamId}${topDriver ? `, mostly on ${driverText(topDriver)}` : ''}.`;
+    if (tight && tight !== p0) s += ` Tightest race: #${tight.i + 1} ${tight.A.teamId} vs ${tight.B.teamId}, ${Math.round(modelScore(tight.A, mode)) === Math.round(modelScore(tight.B, mode)) ? `level on ${Math.round(modelScore(tight.A, mode))}, settled on the tie-break` : `${f1(Math.abs(tight.margin))} apart`}.`;
     if (m.wx) {
       const arm = [...list].sort((a, b) => b.breakdown.xii.captain - a.breakdown.xii.captain);
       const hi = arm[0], lo = arm[arm.length - 1];
@@ -1146,9 +1103,7 @@
     const mode = activeRatingSort;
     if (!WHY_MODE[mode] || !hasModel(r)) return null;
     const pairs = list.slice(0, -1).map((A, i) => whyPair(A, list[i + 1], i, mode));
-    const moves = whyMoves(list, mode);
-    const agree = whyAgreement(list, mode);
-    return { mode, pairs, moves, agree, lead: whyLead(list, mode, pairs, moves, agree) };
+    return { mode, pairs, lead: whyLead(list, mode, pairs) };
   }
 
   function renderWhy(r, list) {
@@ -1160,22 +1115,19 @@
       $('stWhyMode').textContent = 'Auction value';
       $('stWhyBadge').innerHTML = '';
       $('stWhyLead').textContent = 'Auction value is a single index: squad rating per crore spent. Switch to Overall, Playing XII or Squad depth to see how the model reasoned.';
-      $('stWhyFormula').innerHTML = ''; $('stWhyMoves').innerHTML = ''; $('stWhyPairs').innerHTML = '';
+      $('stWhyFormula').innerHTML = ''; $('stWhyPairs').innerHTML = '';
       return;
     }
     sec.classList.remove('hidden');
-    $('stWhyMode').textContent = `${WHY_MODE[w.mode].name} · ${w.moves.length ? 'host order' : 'model order'}`;
-    $('stWhyBadge').innerHTML = w.moves.length
-      ? `<span class="st-why-badge host">${w.agree.pct}% agreement with the model</span>`
-      : '<span class="st-why-badge model">Matches the model</span>';
+    $('stWhyMode').textContent = `${WHY_MODE[w.mode].name} · AI model`;
+    $('stWhyBadge').innerHTML = '<span class="st-why-badge model">AI verdict</span>';
     $('stWhyLead').textContent = w.lead;
     $('stWhyFormula').innerHTML = whyFormula(w.mode);
-    $('stWhyMoves').innerHTML = w.moves.map(x => `<p class="st-why-move ${x.up ? 'up' : 'down'}"><span class="mono">${x.up ? '&uarr;' : '&darr;'}${Math.abs(x.model - x.shown)}</span>${crest(x.t.teamId)}<span>${escapeHtml(x.text)}</span></p>`).join('');
     $('stWhyPairs').innerHTML = w.pairs.map(p => `
-      <li class="st-why-pair ${p.hostCall ? 'host' : ''}">
+      <li class="st-why-pair">
         <div class="st-why-pair-head">
           <span class="mono st-why-rank">#${p.i + 1}</span>${crest(p.A.teamId)}<strong>${p.A.teamId}</strong><span class="st-why-over">over</span>${crest(p.B.teamId)}<strong>${p.B.teamId}</strong>
-          <em class="mono ${p.hostCall ? 'host' : ''}">${p.hostCall ? 'Host call' : sgn(p.margin)}</em>
+          <em class="mono">${p.margin >= 0.05 ? sgn(p.margin) : 'Tie-break'}</em>
         </div>
         <p>${escapeHtml(p.text)}</p>
         ${p.chips.length ? `<div class="st-why-chips">${p.chips.map(driverChip).join('')}</div>` : ''}
@@ -1193,7 +1145,6 @@
     const missed = cy.missed >= 0.5 && cy.best?.captain
       ? `<p class="st-model-warn">Best pair was ${escapeHtml(cy.best.captain.name)}${cy.best.vice ? ` with ${escapeHtml(cy.best.vice.name)}` : ''} (${sgn(cy.best.total)}): ${f1(cy.missed)} XII points left unused.</p>` : '';
     const exact = 0.6 * b.xii.total + 0.4 * b.depth.total;
-    const adj = t.overall - Math.round(exact);
     const i = list.indexOf(t);
     const mode = WHY_MODE[activeRatingSort] ? activeRatingSort : 'combined';
     const vs = [];
@@ -1220,7 +1171,7 @@
             </tbody>
           </table>
         </div>
-        <p class="st-model-eq mono">Overall = 60% &times; ${b.xii.total} + 40% &times; ${b.depth.total} = ${f1(exact)} &rarr; ${Math.round(exact)}${adj ? ` <span class="host">host-adjusted to ${t.overall} (${adj > 0 ? '+' : '−'}${Math.abs(adj)}) to fit #${i + 1}</span>` : ''}</p>
+        <p class="st-model-eq mono">Overall = 60% &times; ${b.xii.total} + 40% &times; ${b.depth.total} = ${f1(exact)} &rarr; ${Math.round(exact)}</p>
         ${missed}
         ${vs.length ? `<div class="st-model-vs">${vs.join('')}</div>` : ''}
       </div>`;
@@ -1229,8 +1180,8 @@
   function whyPlainText(r, list) {
     const w = buildWhy(r, list);
     if (!w) return '';
-    return [`Why this order (${WHY_MODE[w.mode].name}, ${w.moves.length ? 'host order' : 'model order'})`, w.lead,
-      ...w.moves.map(x => `- ${x.text}`), ...w.pairs.map(p => `#${p.i + 1} ${p.A.teamId} over ${p.B.teamId}${p.hostCall ? ' (host call)' : ''}: ${p.text}`)].join('\n');
+    return [`Why this order (${WHY_MODE[w.mode].name})`, w.lead,
+      ...w.pairs.map(p => `#${p.i + 1} ${p.A.teamId} over ${p.B.teamId}: ${p.text}`)].join('\n');
   }
 
   function renderBoard(r, list) {
@@ -1238,14 +1189,12 @@
     const el = $('rankingsList');
     el.innerHTML = list.map((t, i) => {
       const [score, grade] = scoreOf(t);
-      const ai = activeRatingSort === 'combined' ? (t.origAiRank || t.aiRank) : activeRatingSort === 'playing12' ? t.origPlaying12Rank : activeRatingSort === 'squad' ? t.origSquadRank : null;
-      const move = r.hostReordered && ai && ai !== i + 1 ? `<em class="st-move ${ai > i + 1 ? 'up' : 'down'}">${ai > i + 1 ? '&uarr;' : '&darr;'}${Math.abs(ai - (i + 1))}</em>` : '';
       const open = stExpanded === t.teamId;
       const mine = t.teamId === myTeamId();
       return `
         <article class="st-row ${open ? 'open' : ''} ${mine ? 'mine' : ''}" style="--team-color:${t.color}">
           <button type="button" class="st-row-main" data-expand="${t.teamId}" aria-expanded="${open}">
-            <span class="st-rank mono">${i + 1}${move}</span>
+            <span class="st-rank mono">${i + 1}</span>
             <span class="st-team">${crest(t.teamId, 'sm')}<span><strong>${escapeHtml(t.teamName)}${mine ? ' <b class="st-you">You</b>' : ''}</strong><em>${escapeHtml(t.ownerName)}${t.identity ? ` &middot; ${escapeHtml(t.identity.label)}` : ''}</em></span></span>
             <span class="st-sparks" aria-label="Phase ratings">${phaseBars(t, true)}</span>
             <span class="st-num mono">${t.playing12Rating}</span>
@@ -1314,9 +1263,9 @@
     $('ratingsWaitCard')?.classList.toggle('hidden', published || host);
     $('hostPublishBanner')?.classList.toggle('hidden', published || !host);
     $('ratingsMainContent')?.classList.toggle('hidden', !published && !host);
-    $('btnResetAIRankings')?.classList.toggle('hidden', !(host && !published && r.hostReordered));
+    $('btnResetAIRankings')?.classList.toggle('hidden', !(host && !published));
     if (!published && !host) return;
-    const key = [activeRatingSort, host, published, r.hostReordered, stExpanded, myTeamId(),
+    const key = [activeRatingSort, host, published, stExpanded, myTeamId(),
       r.rankings.map(t => `${t.teamId}:${t.overall}:${t.playing12Rating}:${t.squadDepthRating}:${t.ownerPicture || ''}`).join('|'),
       (r.playing12Order || []).join(','), (r.squadOrder || []).join(',')].join('#');
     if (key === lastRatingsRenderKey) return;

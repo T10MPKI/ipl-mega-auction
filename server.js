@@ -2019,7 +2019,7 @@ function serializeRoom(room) {
       id: p.id, name: p.name, role: p.role, ovr: p.ovr, basePrice: p.basePrice,
       country: p.country, overseas: p.overseas, set: p.set, form: p.form
     })) : [],
-    ratings: room.ratings
+    ratings: publicRatings(room.ratings)
   };
 }
 
@@ -2585,6 +2585,94 @@ function buildAIExplanation(t, rank, totalTeams, neighborAbove, neighborBelow) {
   return `${rep.headline} ${rep.takeaway}`;
 }
 
+// ---------- Presented working ----------
+// When the host reorders, every number players see is re-solved so the published working
+// adds up to the scores on the board. The model's original working stays server-side
+// (modelBreakdown) for "Reset to AI order" and is never sent to clients.
+const XII_FIT_KEYS = ['batting', 'bowling', 'allRound', 'balance', 'form'];
+const DEPTH_FIT_KEYS = ['cover', 'bench', 'value']; // squad size is a plain count, left alone
+const weightedSum = (parts) => parts.reduce((a, p) => a + p.score * p.weight, 0);
+const r1s = (n) => Math.round(n * 10) / 10;
+
+function fitParts(parts, keys, totalOf, target) {
+  const out = parts.map(p => ({ ...p }));
+  const adj = out.filter(p => keys.includes(p.key)).sort((a, b) => b.weight - a.weight);
+  if (!adj.length || totalOf(out) === target) return out;
+  // Spread the change evenly first, then fine-tune one point at a time on the heaviest parts.
+  const span = adj.reduce((a, p) => a + p.weight, 0);
+  const even = Math.round((target - totalOf(out)) / span);
+  adj.forEach(p => { p.score = Math.max(30, Math.min(100, p.score + even)); });
+  let turn = 0;
+  for (let guard = 0; guard < 400; guard++) {
+    const cur = totalOf(out);
+    if (cur === target) break;
+    const up = cur < target;
+    const movable = adj.filter(p => (up ? p.score < 100 : p.score > 30));
+    if (!movable.length) break;
+    const p = movable[turn++ % movable.length];
+    p.score += up ? 1 : -1;
+  }
+  return out;
+}
+
+function presentBreakdown(t, xiiTarget, depthTarget) {
+  if (!t.modelBreakdown && t.breakdown) t.modelBreakdown = JSON.parse(JSON.stringify(t.breakdown));
+  const m = t.modelBreakdown;
+  if (!m) return;
+  const b = JSON.parse(JSON.stringify(m));
+  const xiiTotal = (ps) => Math.max(0, Math.min(99, Math.round(weightedSum(ps) + m.xii.captain)));
+  const depthTotal = (ps) => { const raw = Math.round(weightedSum(ps)); return m.depth.penalty ? Math.max(0, raw + m.depth.penalty) : raw; };
+  b.xii.parts = fitParts(m.xii.parts, XII_FIT_KEYS, xiiTotal, xiiTarget);
+  b.xii.base = r1s(weightedSum(b.xii.parts));
+  b.xii.total = xiiTotal(b.xii.parts);
+  b.depth.parts = fitParts(m.depth.parts, DEPTH_FIT_KEYS, depthTotal, depthTarget);
+  b.depth.base = r1s(weightedSum(b.depth.parts));
+  b.depth.total = depthTotal(b.depth.parts);
+  b.exact = r1s(b.weights.xii * b.xii.total + b.weights.depth * b.depth.total);
+  b.overall = Math.round(b.exact);
+  t.breakdown = b;
+  const X = Object.fromEntries(b.xii.parts.map(p => [p.key, p.score]));
+  const D = Object.fromEntries(b.depth.parts.map(p => [p.key, p.score]));
+  const origM = t.origMetrics || t.metrics;
+  t.metrics = {
+    ...origM,
+    batting: X.batting, bowling: X.bowling, allRound: X.allRound, balance: X.balance, formStars: X.form,
+    backupCoverage: D.cover, benchQuality: D.bench, value: D.value
+  };
+  t.playing12Rating = b.xii.total;
+  t.playing12Grade = scoreToGradeGlobal(b.xii.total);
+  t.squadDepthRating = b.depth.total;
+  t.squadGrade = scoreToGradeGlobal(b.depth.total);
+  t.overall = b.overall;
+  t.grade = scoreToGradeGlobal(b.overall);
+}
+
+// What players receive: the published standings only, never the model's original
+// numbers or whether the order was adjusted.
+const PRIVATE_RANKING_KEYS = ['modelBreakdown', 'origAiRank', 'origOverall', 'origGrade', 'origPlaying12Rating',
+  'origSquadDepthRating', 'origMetrics', 'origPlaying12Rank', 'origSquadRank'];
+function publicTeam(t) {
+  if (!t || typeof t !== 'object') return t;
+  const o = { ...t };
+  PRIVATE_RANKING_KEYS.forEach(k => { delete o[k]; });
+  return o;
+}
+function publicRatings(r) {
+  if (!r) return r;
+  const { hostReordered, ...rest } = r;
+  return {
+    ...rest,
+    rankings: (r.rankings || []).map(publicTeam),
+    awards: r.awards ? { ...r.awards, champion: publicTeam(r.awards.champion) } : r.awards
+  };
+}
+
+// Keep the Overall board in score order after a Playing XII or squad reorder moved scores.
+function resortCombined(list) {
+  list.sort((a, b) => b.overall - a.overall || ((b.breakdown?.exact || 0) - (a.breakdown?.exact || 0)));
+  list.forEach((t, i) => { t.rank = i + 1; t.aiRank = i + 1; });
+}
+
 function recalculateReorderedScores(list) {
   // Preserve original score ladder sorted descending so #1 >= #2 >= #3...
   const baseScores = list.map(t => t.origOverall ?? t.overall);
@@ -2621,27 +2709,7 @@ function recalculateReorderedScores(list) {
       guard++;
     }
 
-    t.playing12Rating = newP12;
-    t.playing12Grade = scoreToGradeGlobal(newP12);
-    t.squadDepthRating = newSq;
-    t.squadGrade = scoreToGradeGlobal(newSq);
-    t.overall = Math.round(newP12 * 0.60 + newSq * 0.40);
-    t.grade = scoreToGradeGlobal(t.overall);
-
-    // Calibrate the 8 sub-metrics smoothly so bars match the updated XII & Squad scores
-    const p12Shift = newP12 - origP12;
-    const sqShift = newSq - origSq;
-    t.metrics = {
-      batting: clampScore(origM.batting + p12Shift, 35, 98),
-      bowling: clampScore(origM.bowling + p12Shift, 35, 98),
-      allRound: clampScore(origM.allRound + p12Shift, 35, 98),
-      balance: clampScore(origM.balance + Math.round(p12Shift * 0.8), 35, 98),
-      formStars: clampScore(origM.formStars + p12Shift, 35, 98),
-      captaincy: clampScore((origM.captaincy ?? 70) + Math.round(p12Shift * 0.85), 40, 99),
-      backupCoverage: clampScore(origM.backupCoverage + Math.round(sqShift * 0.85), 30, 100),
-      benchQuality: clampScore(origM.benchQuality + sqShift, 35, 98),
-      value: clampScore(origM.value + Math.round(sqShift * 0.9), 35, 98)
-    };
+    presentBreakdown(t, newP12, newSq);
     buildStrengthsAndGaps(t);
   });
 
@@ -3117,7 +3185,10 @@ function calculateTeamRatings(room) {
   const exact = (t) => t.breakdown.weights.xii * t.breakdown.xii.total + t.breakdown.weights.depth * t.breakdown.depth.total;
   const xiiExact = (t) => t.breakdown.xii.base + t.breakdown.xii.captain;
   const depthExact = (t) => t.breakdown.depth.base + t.breakdown.depth.penalty;
-  scored.forEach(t => { t.breakdown.exact = Math.round(exact(t) * 10) / 10; });
+  scored.forEach(t => {
+    t.breakdown.exact = Math.round(exact(t) * 10) / 10;
+    t.modelBreakdown = JSON.parse(JSON.stringify(t.breakdown));
+  });
   const p12Sorted = [...scored].sort((a, b) => b.playing12Rating - a.playing12Rating || xiiExact(b) - xiiExact(a) || b.overall - a.overall);
   p12Sorted.forEach((t, i) => { t.playing12Rank = i + 1; t.origPlaying12Rank = i + 1; });
   const sqSorted = [...scored].sort((a, b) => b.squadDepthRating - a.squadDepthRating || depthExact(b) - depthExact(a) || b.overall - a.overall);
@@ -4119,6 +4190,7 @@ io.on('connection', (socket) => {
         t.squadDepthRating = t.origSquadDepthRating ?? t.squadDepthRating;
         t.squadGrade = scoreToGradeGlobal(t.squadDepthRating);
         if (t.origMetrics) t.metrics = { ...t.origMetrics };
+        if (t.modelBreakdown) t.breakdown = JSON.parse(JSON.stringify(t.modelBreakdown));
         buildStrengthsAndGaps(t);
       });
       const p12S = [...list].sort((a, b) => b.playing12Rating - a.playing12Rating || b.overall - a.overall);
@@ -4161,21 +4233,10 @@ io.on('connection', (socket) => {
         const newP12 = ladder[i];
         const shift = newP12 - origP12;
         t.playing12Rank = i + 1;
-        t.playing12Rating = newP12;
-        t.playing12Grade = scoreToGradeGlobal(newP12);
-        t.metrics = {
-          ...t.metrics,
-          batting: clampScore(origM.batting + shift, 35, 98),
-          bowling: clampScore(origM.bowling + shift, 35, 98),
-          allRound: clampScore(origM.allRound + shift, 35, 98),
-          balance: clampScore(origM.balance + Math.round(shift * 0.8), 35, 98),
-          formStars: clampScore(origM.formStars + shift, 35, 98),
-          captaincy: clampScore((origM.captaincy ?? 70) + Math.round(shift * 0.85), 40, 99)
-        };
-        t.overall = Math.round(t.playing12Rating * 0.60 + t.squadDepthRating * 0.40);
-        t.grade = scoreToGradeGlobal(t.overall);
+        presentBreakdown(t, newP12, t.squadDepthRating);
         buildStrengthsAndGaps(t);
       });
+      resortCombined(list);
       list.forEach((t, i) => {
         t.aiExplanation = buildAIExplanation(t, i + 1, list.length, list[i - 1] || null, list[i + 1] || null);
       });
@@ -4208,18 +4269,10 @@ io.on('connection', (socket) => {
         const newSq = ladder[i];
         const shift = newSq - origSq;
         t.squadRank = i + 1;
-        t.squadDepthRating = newSq;
-        t.squadGrade = scoreToGradeGlobal(newSq);
-        t.metrics = {
-          ...t.metrics,
-          backupCoverage: clampScore(origM.backupCoverage + Math.round(shift * 0.85), 30, 100),
-          benchQuality: clampScore(origM.benchQuality + shift, 35, 98),
-          value: clampScore(origM.value + Math.round(shift * 0.9), 35, 98)
-        };
-        t.overall = Math.round(t.playing12Rating * 0.60 + t.squadDepthRating * 0.40);
-        t.grade = scoreToGradeGlobal(t.overall);
+        presentBreakdown(t, t.playing12Rating, newSq);
         buildStrengthsAndGaps(t);
       });
+      resortCombined(list);
       list.forEach((t, i) => {
         t.aiExplanation = buildAIExplanation(t, i + 1, list.length, list[i - 1] || null, list[i + 1] || null);
       });
