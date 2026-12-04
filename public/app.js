@@ -2667,13 +2667,15 @@ function computeLiveSquadMetrics(team) {
   const sq = team?.squad || [];
   if (sq.length === 0) return { batting: 0, bowling: 0, captaincy: 0, allRound: 0, depth: 0 };
   const avg = (arr) => arr.length ? arr.reduce((s, p) => s + (p.ovr || 75), 0) / arr.length : 0;
+  // Best six by OVR, not the first six signed
+  const top6 = (arr) => [...arr].sort((a, b) => (b.ovr || 75) - (a.ovr || 75)).slice(0, 6);
   const bats = sq.filter(p => p.role === 'BAT' || p.role === 'WK');
   const bowls = sq.filter(p => p.role === 'BOWL');
   const ars = sq.filter(p => p.role === 'AR');
   const bestCap = Math.max(...sq.map(p => p.captaincy || 60));
   return {
-    batting: Math.min(99, Math.round(avg([...bats, ...ars].slice(0, 6)) * 0.9 + Math.min(14, bats.length * 2.5))),
-    bowling: Math.min(99, Math.round(avg([...bowls, ...ars].slice(0, 6)) * 0.9 + Math.min(14, bowls.length * 2.5))),
+    batting: Math.min(99, Math.round(avg(top6([...bats, ...ars])) * 0.9 + Math.min(14, bats.length * 2.5))),
+    bowling: Math.min(99, Math.round(avg(top6([...bowls, ...ars])) * 0.9 + Math.min(14, bowls.length * 2.5))),
     captaincy: Math.min(99, Math.round(bestCap)),
     allRound: Math.min(99, Math.round(avg(ars) * 0.7 + Math.min(34, ars.length * 10))),
     depth: Math.min(99, Math.round((sq.length / Math.max(18, state?.settings?.minSquad || 18)) * 88))
