@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=17.3" />
+  <link rel="stylesheet" href="/style.css?v=17.4" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -1012,6 +1012,16 @@
         <ol id="stWhyPairs" class="st-why-pairs"></ol>
       </section>
 
+      <section class="st-section st-season hidden" id="stSeason">
+        <div class="st-section-head">
+          <div><h3>Season projection</h3><p class="st-why-mode" id="stSeasonMode"></p></div>
+          <span class="st-why-badge model">AI simulation</span>
+        </div>
+        <p id="stSeasonLead" class="st-why-lead"></p>
+        <div id="stSeasonTable" class="st-heat"></div>
+        <p id="stSeasonNote" class="hx-note"></p>
+      </section>
+
       <section class="st-section">
         <div class="st-section-head"><h3>Auction honours</h3><span class="muted" id="rankingsCountLabel"></span></div>
         <div id="awardsGrid" class="st-awards"></div>
@@ -1033,7 +1043,7 @@
   <circle cx="24" cy="20.5" r="10" fill="#fff"/>
   <path d="M14.9 18.6c4.6 2.6 13.6 2.6 18.2 0M14.9 22.4c4.6 2.6 13.6 2.6 18.2 0" stroke="#0b3fae" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1.6 1.9"/>
   <rect x="22" y="30" width="4" height="10.5" rx="2" fill="#fff"/>
-</svg> <span>IPL Auction Studio <strong>v17.3</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
+</svg> <span>IPL Auction Studio <strong>v17.4</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
@@ -1460,8 +1470,8 @@
 
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=17.3"></script>
-  <script src="/captaincy.js?v=17.3"></script>
-  <script src="/studio17.js?v=17.3"></script>
+  <script src="/app.js?v=17.4"></script>
+  <script src="/captaincy.js?v=17.4"></script>
+  <script src="/studio17.js?v=17.4"></script>
 </body>
 </html>

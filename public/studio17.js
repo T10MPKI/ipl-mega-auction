@@ -1331,7 +1331,206 @@
     const best = [...ctx].sort((a, b) => b.d - a.d).filter(c => c.d >= 0.1).slice(0, 2);
     const worst = [...ctx].sort((a, b) => a.d - b.d).filter(c => c.d <= -0.1).slice(0, 2);
     const fmt = (c) => `${c.label.toLowerCase()} (${c.signed ? sgn(c.v) : c.v}, ${ordinal(c.rank)})`;
-    return `${standingLine(t, i, list, mode)} ${best.length ? `Gains most on ${andList(best.map(fmt))}` : 'Nothing clearly above the league average'}${worst.length ? `; loses most on ${andList(worst.map(fmt))}` : '; nothing clearly below it'}.`;
+    const so = seasonCache.data?.byId?.[t.teamId];
+    const odds = so ? ` Projected playoffs ${pct(so.playoffs)}, title ${pct(so.title)}.` : '';
+    return `${standingLine(t, i, list, mode)} ${best.length ? `Gains most on ${andList(best.map(fmt))}` : 'Nothing clearly above the league average'}${worst.length ? `; loses most on ${andList(worst.map(fmt))}` : '; nothing clearly below it'}.${odds}`;
+  }
+
+  /* ---------------------------------------------------------------------------
+     SEASON PROJECTION + BY THE NUMBERS: a seeded simulation of an IPL-format
+     season from the published ratings, and the XI's career IPL numbers.
+  --------------------------------------------------------------------------- */
+  const SEASON_SIMS = 5000;
+  const SEASON_K = 10; // a 5-point rating edge wins about 62% of matches, 10 points about 73%
+  const winProb = (a, b) => 1 / (1 + Math.exp(-(a - b) / SEASON_K));
+  function seededRng(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  const pct = (x) => (x >= 0.995 ? '>99%' : x > 0 && x < 0.005 ? '<1%' : `${Math.round(x * 100)}%`);
+
+  // Ten teams: two snake-seeded groups of five. Each side plays its group twice, the other group once
+  // and its mirror team a second time: 14 games. Any other size: home and away against everyone.
+  function seasonFixtures(n) {
+    const fx = [], group = Array(n).fill('');
+    if (n === 10) {
+      const A = [], B = [];
+      for (let i = 0; i < n; i++) { const row = Math.floor(i / 2); ((row % 2 === 0) === (i % 2 === 0) ? A : B).push(i); }
+      A.forEach(i => { group[i] = 'A'; }); B.forEach(i => { group[i] = 'B'; });
+      [A, B].forEach(G => G.forEach((x, a) => G.slice(a + 1).forEach(y => { fx.push([x, y], [y, x]); })));
+      A.forEach(x => B.forEach(y => fx.push([x, y])));
+      A.forEach((x, k) => fx.push([B[k], x]));
+    } else {
+      for (let x = 0; x < n; x++) for (let y = x + 1; y < n; y++) fx.push([x, y], [y, x]);
+    }
+    return { fx, group };
+  }
+
+  let seasonCache = { key: '', data: null };
+  function buildSeason(r) {
+    const list = r.rankings || [];
+    if (list.length < 4 || !hasModel(r)) return null;
+    const s = list.map(t => modelScore(t, 'combined'));
+    const key = `${state.code}|${list.map((t, i) => `${t.teamId}:${s[i].toFixed(2)}`).join(',')}`;
+    if (seasonCache.key === key) return seasonCache.data;
+    const n = list.length, { fx, group } = seasonFixtures(n);
+    const P = fx.map(([a, b]) => winProb(s[a], s[b]));
+    const R = seededRng(hashStr(key));
+    const games = Array(n).fill(0); fx.forEach(([a, b]) => { games[a]++; games[b]++; });
+    const wins = new Float64Array(n), first = new Float64Array(n), top4 = new Float64Array(n), fin = new Float64Array(n), title = new Float64Array(n);
+    const w = new Int16Array(n), tb = new Float64Array(n), idx = [...Array(n).keys()];
+    const play = (x, y) => (R() < winProb(s[x], s[y]) ? x : y);
+    for (let k = 0; k < SEASON_SIMS; k++) {
+      w.fill(0);
+      for (let g = 0; g < fx.length; g++) { if (R() < P[g]) w[fx[g][0]]++; else w[fx[g][1]]++; }
+      for (let i = 0; i < n; i++) { wins[i] += w[i]; tb[i] = R() + s[i] * 0.02; } // net run rate stand-in
+      idx.sort((x, y) => (w[y] - w[x]) || (tb[y] - tb[x]));
+      first[idx[0]]++;
+      const [a, b, c, d] = idx;
+      top4[a]++; top4[b]++; top4[c]++; top4[d]++;
+      const q1 = play(a, b), q1Loser = q1 === a ? b : a;
+      const q2 = play(q1Loser, play(c, d));
+      fin[q1]++; fin[q2]++;
+      title[play(q1, q2)]++;
+    }
+    const sched = list.map((_, i) => {
+      let sum = 0, c = 0;
+      fx.forEach(([a, b]) => { if (a === i) { sum += s[b]; c++; } else if (b === i) { sum += s[a]; c++; } });
+      return c ? sum / c : 0;
+    });
+    const schedSorted = [...sched].sort((a, b) => b - a);
+    const rows = list.map((t, i) => ({
+      teamId: t.teamId, group: group[i], games: games[i], wins: wins[i] / SEASON_SIMS,
+      top: first[i] / SEASON_SIMS, playoffs: top4[i] / SEASON_SIMS, final: fin[i] / SEASON_SIMS, title: title[i] / SEASON_SIMS,
+      sched: sched[i], schedRank: schedSorted.indexOf(sched[i]) + 1
+    }));
+    const data = { rows, byId: Object.fromEntries(rows.map(x => [x.teamId, x])), ipl: n === 10, n, strength: list.map((t, i) => ({ group: group[i], s: s[i] })) };
+    seasonCache = { key, data };
+    return data;
+  }
+
+  function seasonLead(sd) {
+    const rows = sd.rows;
+    const byTitle = [...rows].sort((a, b) => b.title - a.title);
+    const [fav, next] = byTitle;
+    const bubble = [...rows].filter(x => x.playoffs > 0.2 && x.playoffs < 0.8).sort((a, b) => Math.abs(a.playoffs - 0.5) - Math.abs(b.playoffs - 0.5))[0];
+    const long = [...rows].sort((a, b) => a.playoffs - b.playoffs)[0];
+    let out = `Across ${SEASON_SIMS.toLocaleString('en-IN')} simulated seasons, ${fav.teamId} lift the trophy ${pct(fav.title)} of the time and reach the playoffs in ${pct(fav.playoffs)}.`;
+    if (next) out += ` ${next.teamId} are the nearest challengers at ${pct(next.title)}.`;
+    if (bubble && bubble !== fav) out += ` The playoff bubble belongs to ${bubble.teamId}, in the top four ${pct(bubble.playoffs)} of the time.`;
+    if (long && long !== bubble) out += ` ${long.teamId} make it in only ${pct(long.playoffs)}.`;
+    if (sd.ipl) {
+      const avg = (g) => { const xs = (seasonCache.data === sd ? sd.strength : []).filter(x => x.group === g).map(x => x.s); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0; };
+      const a = avg('A'), b = avg('B');
+      if (a && b) out += Math.abs(a - b) < 0.3 ? ` The two groups are evenly matched (${f1(a)} and ${f1(b)} on average).` : ` Group ${a > b ? 'A' : 'B'} is the tougher group, averaging ${f1(Math.max(a, b))} to ${f1(Math.min(a, b))}.`;
+    }
+    return out;
+  }
+
+  function seasonTableHtml(sd, list) {
+    const bar = (x) => `<span class="ss-bar" aria-hidden="true"><i style="width:${Math.max(2, Math.round(x * 100))}%"></i></span>`;
+    const rows = list.map((t, i) => {
+      const x = sd.byId[t.teamId];
+      if (!x) return '';
+      const rec = `${x.wins.toFixed(1)}–${(x.games - x.wins).toFixed(1)}`;
+      const tip = (k, v) => `${t.teamId} · ${k} ${v}`;
+      return `<tr>
+        <th scope="row" class="hx-team"><span class="hx-tn"><span class="mono">${i + 1}</span>${crest(t.teamId)}<b>${t.teamId}</b></span></th>
+        ${sd.ipl ? `<td class="ss-c">${x.group}</td>` : ''}
+        <td class="ss-c mono" tabindex="0" data-tip="${escapeHtml(tip('projected record', `${rec} from ${x.games} games, ${(x.wins * 2).toFixed(1)} points`))}">${rec}</td>
+        <td class="ss-c mono">${pct(x.top)}</td>
+        <td class="ss-b" tabindex="0" data-tip="${escapeHtml(tip('reach the playoffs', pct(x.playoffs)))}"><span class="mono">${pct(x.playoffs)}</span>${bar(x.playoffs)}</td>
+        <td class="ss-c mono">${pct(x.final)}</td>
+        <td class="ss-b" tabindex="0" data-tip="${escapeHtml(tip('win the title', pct(x.title)))}"><span class="mono">${pct(x.title)}</span>${bar(x.title)}</td>
+        <td class="ss-c" tabindex="0" data-tip="${escapeHtml(tip('schedule', `opponents average ${f1(x.sched)}, ${ordinal(x.schedRank)} toughest`))}"><span class="mono">${f1(x.sched)}</span><small>${ordinal(x.schedRank)}</small></td>
+      </tr>`;
+    }).join('');
+    return `<div class="hx-scroll"><table class="hx-table ss-table">
+      <thead><tr><th scope="col" class="hx-team">Team</th>${sd.ipl ? '<th scope="col">Group</th>' : ''}<th scope="col">Record<small>wins–losses</small></th><th scope="col">Top spot</th><th scope="col">Playoffs</th><th scope="col">Final</th><th scope="col">Title</th><th scope="col">Schedule<small>opp. avg · rank</small></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+  }
+
+  function renderSeason(r, sd) {
+    const sec = $('stSeason');
+    if (!sec) return;
+    sec.classList.toggle('hidden', !sd);
+    if (!sd) return;
+    const list = r.rankings;
+    $('stSeasonMode').textContent = sd.ipl ? `${sd.rows[0].games} games each · ${SEASON_SIMS.toLocaleString('en-IN')} simulated seasons` : `Home and away · ${SEASON_SIMS.toLocaleString('en-IN')} simulated seasons`;
+    $('stSeasonLead').textContent = seasonLead(sd);
+    $('stSeasonTable').innerHTML = seasonTableHtml(sd, list);
+    bindHeatTips($('stSeasonTable'));
+    $('stSeasonNote').textContent = `${sd.ipl ? 'Groups are snake-seeded from the overall standings. Each side plays its group twice, the other group once and its mirror team twice. ' : ''}Each match goes to the higher-rated side with a probability set by the gap in overall rating: a 5-point edge wins about 62% of the time. The top four play Qualifier 1, the Eliminator, Qualifier 2 and the Final.`;
+  }
+
+  function seasonPlainText(r, sd) {
+    if (!sd) return '';
+    return ['Season projection', seasonLead(sd), ...r.rankings.map((t, i) => {
+      const x = sd.byId[t.teamId];
+      return x ? `${i + 1}. ${t.teamId}: ${x.wins.toFixed(1)} wins, playoffs ${pct(x.playoffs)}, title ${pct(x.title)}` : '';
+    }).filter(Boolean)].join('\n');
+  }
+
+  // Career IPL numbers for a team's XI, ranked across the league.
+  const ballsOf = (ov) => { const o = Number(ov) || 0; return Math.floor(o) * 6 + Math.round((o % 1) * 10); };
+  function fullXI(t) {
+    const byId = new Map((state.teams?.[t.teamId]?.squad || []).map(p => [p.id, p]));
+    return (t.bestXI || []).map(p => byId.get(p.id) || p);
+  }
+  function fullBench(t) {
+    const byId = new Map((state.teams?.[t.teamId]?.squad || []).map(p => [p.id, p]));
+    return (t.bench || []).map(p => byId.get(p.id) || p);
+  }
+  function xiNumbers(t) {
+    const xi = fullXI(t), ipl = (p) => p.stats?.ipl || {};
+    const top7 = xi.filter(p => p.role !== 'BOWL').slice(0, 7);
+    let runs = 0, faced = 0, sixes = 0, tons = 0;
+    top7.forEach(p => { const s = ipl(p); runs += s.runs || 0; if (s.sr) faced += (s.runs || 0) * 100 / s.sr; sixes += s.sixes || 0; tons += (s.fifties || 0) + (s.hundreds || 0); });
+    const bp = t.bowlingPlan || {};
+    const planIds = new Set([...(bp.powerplay || []), ...(bp.middle || []), ...(bp.death || [])].map(p => Number(p?.id ?? p)));
+    const attack = xi.filter(p => (planIds.size ? planIds.has(p.id) : (p.role === 'BOWL' || p.role === 'AR')));
+    let wk = 0, balls = 0, conceded = 0;
+    attack.forEach(p => { const s = ipl(p), b = ballsOf(s.overs); if (b >= 60) { wk += s.wkts || 0; balls += b; conceded += (s.econ || 0) * b / 6; } });
+    return {
+      runs, sr: faced ? (runs * 100) / faced : 0, sixes, tons,
+      wk, econ: balls ? conceded / (balls / 6) : 0, bpw: wk ? balls / wk : 0,
+      caps: xi.reduce((a, p) => a + (ipl(p).matches || 0), 0),
+      hot: xi.filter(p => p.form === 'HOT').length,
+      nations: new Set(xi.map(p => p.country).filter(Boolean)).size,
+      uncapped: xi.filter(p => !(ipl(p).matches)).length
+    };
+  }
+  const NUM_FIELDS = [
+    ['runs', 'IPL runs, top seven', v => Math.round(v).toLocaleString('en-IN'), 1],
+    ['sr', 'Strike rate, top seven', v => v.toFixed(1), 1],
+    ['sixes', 'IPL sixes, top seven', v => Math.round(v).toLocaleString('en-IN'), 1],
+    ['wk', 'IPL wickets, attack', v => Math.round(v).toLocaleString('en-IN'), 1],
+    ['econ', 'Economy, attack', v => v.toFixed(2), -1],
+    ['bpw', 'Balls per wicket', v => v.toFixed(1), -1],
+    ['caps', 'IPL caps in the XI', v => Math.round(v).toLocaleString('en-IN'), 1],
+    ['hot', 'Players in hot form', v => String(v), 1]
+  ];
+  let numbersCache = { key: '', data: null };
+  function leagueNumbers(list) {
+    const key = list.map(t => t.teamId + (t.bestXI || []).map(p => p.id).join('.')).join('|');
+    if (numbersCache.key === key) return numbersCache.data;
+    const byId = Object.fromEntries(list.map(t => [t.teamId, xiNumbers(t)]));
+    const ranks = {};
+    NUM_FIELDS.forEach(([k, , , dir]) => {
+      const vals = list.map(t => byId[t.teamId][k]).filter(v => !(dir < 0 && !v)).sort((a, b) => dir * (b - a));
+      ranks[k] = (v) => (dir < 0 && !v ? list.length : vals.indexOf(v) + 1);
+    });
+    numbersCache = { key, data: { byId, ranks } };
+    return numbersCache.data;
+  }
+
+  function headlineStat(p) {
+    const s = p.stats?.ipl || {};
+    const bat = s.runs >= 100 ? `${s.runs.toLocaleString('en-IN')} IPL runs at a strike rate of ${s.sr}` : '';
+    const bowl = s.wkts >= 10 ? `${s.wkts} IPL wickets at ${s.econ} an over` : '';
+    const line = p.role === 'BOWL' ? (bowl || bat) : p.role === 'AR' ? [bat, bowl].filter(Boolean).join(' and ') : (bat || bowl);
+    return line || 'yet to make a mark in the IPL';
   }
 
   // The full analyst report inside an expanded row.
@@ -1357,13 +1556,24 @@
       const gap = whyDrivers(top, t, mode).filter(d => d.pts > 0).slice(0, 3);
       if (gap.length) why.push(`<b>Gap to #1 ${top.teamId}: ${f1(modelScore(top, mode) - modelScore(t, mode))}.</b> Mostly ${escapeHtml(andList(gap.map(d => `${d.label.toLowerCase()} ${d.b} vs ${d.a} (${sgn(-d.pts)})`)))}.`);
     }
-    S.push([`Why ${ordinal(i + 1)}`, why.join('<br>')]);
+    S.push([`Why ${ordinal(i + 1)}`, why.join('<br>'), { wide: true }]);
 
     // Against the league
     const ctx = leagueContext(t, list, mode);
     const strong = [...ctx].sort((a, c) => c.d - a.d).filter(c => c.d > 0.05).slice(0, 3);
     const weak = [...ctx].sort((a, c) => a.d - c.d).filter(c => c.d < -0.05).slice(0, 3);
     S.push(['Against the league', `${strong.length ? `Above an average side on ${escapeHtml(andList(strong.map(c => ctxLine(c, n))))}.` : 'Nowhere clearly above an average side.'} ${weak.length ? `Below it on ${escapeHtml(andList(weak.map(c => ctxLine(c, n))))}.` : 'No component below the league average.'} Figures in brackets are ${escapeHtml(m.name)} points gained or lost after weighting.`]);
+
+    // By the numbers: career IPL output of the XI, ranked across the league
+    const LN = leagueNumbers(list), num = LN.byId[t.teamId];
+    if (num) {
+      const tiles = NUM_FIELDS.map(([k, label, fmt]) => {
+        const rk = LN.ranks[k](num[k]);
+        return `<div class="st-num-tile${rk <= 3 ? ' top' : ''}"><strong class="mono">${num[k] ? fmt(num[k]) : '–'}</strong><span>${label}</span><em>${ordinal(rk)} of ${n}</em></div>`;
+      }).join('');
+      const line = `The top seven have ${Math.round(num.runs).toLocaleString('en-IN')} IPL runs between them at a strike rate of ${num.sr.toFixed(1)}, with ${Math.round(num.sixes).toLocaleString('en-IN')} sixes and ${plural(num.tons, 'fifty-plus score')}. ${num.wk ? `The attack has taken ${num.wk.toLocaleString('en-IN')} IPL wickets at ${num.econ.toFixed(2)} an over, one every ${num.bpw.toFixed(1)} balls.` : 'The attack is new to the IPL.'} ${num.caps.toLocaleString('en-IN')} IPL ${num.caps === 1 ? 'cap' : 'caps'} across the XI${num.uncapped ? `, ${num.uncapped} yet to play an IPL game` : ''}; ${plural(num.nations, 'nation')} represented.`;
+      S.push(['By the numbers', `<div class="st-num-grid">${tiles}</div><p>${line}</p>`, { wide: true, raw: true }]);
+    }
 
     // Batting
     const order = xi.filter(p => p.role !== 'BOWL');
@@ -1380,6 +1590,17 @@
     const soft = [...bowl].sort((a, c) => a.v - c.v)[0];
     const plan = [['Powerplay', bp.powerplay], ['middle overs', bp.middle], ['death', bp.death]].filter(([, a]) => a && a.length).map(([l, a]) => `${l}: ${names(a, 4)}`);
     S.push(['Bowling', `Bowling scores ${b.xii.parts[1]?.score}, ${ordinal(partRank(t, list, 'xii', 1))} in the league, from ${plural(at.options ?? 0, 'option')}: ${at.pace ?? 0} pace, ${at.spin ?? 0} spin, ${at.leftArm ?? 0} left-arm. By phase: ${bowl.map(x => `${PHASE_LONG[x.k]} ${x.v} (${ordinal(x.r)})`).join(', ')}. ${plan.length ? `${plan.join('; ')}.` : ''} ${soft ? `Softest spot: ${PHASE_LONG[soft.k]} at ${soft.v}.` : ''}`]);
+
+    // Match-winners and the weak link
+    const fx = fullXI(t);
+    if (fx.length >= 5) {
+      const stars = [...fx].sort((a, c) => c.ovr - a.ovr).slice(0, 3);
+      const weakP = [...fx].sort((a, c) => a.ovr - c.ovr)[0];
+      const osXI = fx.filter(p => p.overseas).length;
+      const alt = fullBench(t).filter(p => p.role === weakP.role && p.ovr > weakP.ovr && (!p.overseas || weakP.overseas || osXI < 4)).sort((a, c) => c.ovr - a.ovr)[0];
+      const starLine = stars.map(p => `<b>${escapeHtml(p.name)}</b> (${p.role}, ${p.ovr}${p.form === 'HOT' ? ', hot form' : ''}): ${escapeHtml(headlineStat(p))}${p.stats?.ipl?.season2026 ? `; last season ${escapeHtml(p.stats.ipl.season2026)}` : ''}.`).join(' ');
+      S.push(['Match-winners and weak link', `${starLine} Weakest starter: ${escapeHtml(weakP.name)} (${weakP.role}, ${weakP.ovr}), ${escapeHtml(headlineStat(weakP))}. ${alt ? `The strongest bench alternative in that role is ${escapeHtml(alt.name)} (${alt.ovr}${alt.overseas ? ', overseas' : ''}).` : 'No one on the bench in that role rates higher.'}`]);
+    }
 
     // Captaincy
     if (cy.captain) {
@@ -1400,6 +1621,12 @@
     // Auction
     if (au.spent != null) {
       S.push(['Auction', `Spent ${cr(au.spent)} with ${cr(t.purseLeftLakhs || 0)} left. Average buy ${cr(au.avgPrice)}; the squad cost ${((au.premiumPct || 0) / 100).toFixed(1)}× its combined base price. ${countOf(au.stars || 0, 'star')} (90+) and ${countOf(au.bargains || 0, 'bargain')} at base price. ${au.biggestBuy ? `Biggest buy ${escapeHtml(au.biggestBuy.name)} at ${cr(au.biggestBuy.price)}.` : ''} ${au.bestValue ? `Best value ${escapeHtml(au.bestValue.name)}, OVR ${au.bestValue.ovr} for ${cr(au.bestValue.price)}.` : ''} ${au.paddles ? `Raised the paddle ${au.paddles} times` : 'Barely bid'}${au.tradesDone ? ` and completed ${plural(au.tradesDone, 'trade')}` : ''}.`]);
+    }
+
+    // Season outlook from the simulation
+    const so = seasonCache.data?.byId?.[t.teamId];
+    if (so) {
+      S.push(['Season outlook', `Projected ${so.wins.toFixed(1)} wins from ${so.games} games${so.group ? ` in Group ${so.group}` : ''}, with the ${ordinal(so.schedRank)} toughest schedule (opponents average ${f1(so.sched)}). Top of the table in ${pct(so.top)} of simulated seasons, top four in ${pct(so.playoffs)}, the final in ${pct(so.final)} and the title in ${pct(so.title)}.`]);
     }
 
     // What moves them
@@ -1427,7 +1654,7 @@
       <div class="st-analyst">
         <div class="st-analyst-head"><h4>AI analyst report</h4><span>${escapeHtml(m.name)} view</span></div>
         <div class="st-analyst-grid">
-          ${S.map(([h, body]) => `<section><h5>${h}</h5><p>${body}</p></section>`).join('')}
+          ${S.map(([h, body, o = {}], k) => `<section${o.wide || k === 0 ? ' class="wide"' : ''}><h5>${h}</h5>${o.raw ? body : `<p>${body}</p>`}</section>`).join('')}
         </div>
       </div>`;
   }
@@ -1528,10 +1755,12 @@
     lastRatingsRenderKey = key;
     document.querySelectorAll('#ratingSortPills .filter-pill').forEach(b => b.classList.toggle('active', b.dataset.rsort === activeRatingSort));
     const list = sortedList(r);
+    const season = buildSeason(r);
     renderChampion(list[0]);
     renderPodium(list);
     renderBoard(r, list);
     renderWhy(r, list);
+    renderSeason(r, season);
     renderHonours(r);
     renderNumbers(r);
   };
@@ -1557,7 +1786,8 @@
     if (!r) return;
     const lines = sortedList(r).map((t, i) => `${i + 1}. ${t.teamId} ${t.overall} (${t.grade}) · XII ${t.playing12Rating} · Squad ${t.squadDepthRating}${t.identity ? ` · ${t.identity.label}` : ''}`);
     const why = whyPlainText(r, sortedList(r));
-    navigator.clipboard?.writeText(`IPL Auction Studio · Room ${state.code}\n${lines.join('\n')}${why ? `\n\n${why}` : ''}`);
+    const season = seasonPlainText(r, buildSeason(r));
+    navigator.clipboard?.writeText(`IPL Auction Studio · Room ${state.code}\n${lines.join('\n')}${why ? `\n\n${why}` : ''}${season ? `\n\n${season}` : ''}`);
     showToast('Standings copied.', 'ok');
   });
   $('btnDownloadReport')?.addEventListener('click', () => {
