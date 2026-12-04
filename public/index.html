@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=16.0" />
+  <link rel="stylesheet" href="/style.css?v=17.0" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -53,6 +53,10 @@
           <span class="conn-dot"></span><span id="connText">Connected</span>
         </div>
         <button id="btnInstallPwa" class="btn-chip-blue hidden" title="Install App on your device">Install App</button>
+        <button id="btnCmdK" type="button" class="cmdk-trigger" aria-label="Search players, teams and actions" title="Search (Ctrl K)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Search</span><kbd class="cmdk-kbd">&#8984;K</kbd>
+        </button>
         <button id="btnRules" class="nav-link-btn">Rules</button>
         <button id="btnRegister" class="nav-link-btn">344 Players</button>
         <button id="btnTheme" class="icon-btn" title="Switch Light / Dark Appearance" aria-label="Switch Appearance">
@@ -406,11 +410,11 @@
             <h3 class="section-title">Public rooms. <em>Pull up a chair.</em></h3>
             <p class="muted tiny">Open rooms you can walk into right now. Grab an unclaimed franchise and start bidding.</p>
           </div>
-          <button type="button" id="btnRefreshPublicRooms" class="btn btn-outline btn-sm">Refresh Rooms</button>
+          <button type="button" id="btnRefreshPublicRooms" class="btn btn-outline btn-sm">Refresh</button>
         </div>
 
         <div id="publicRoomsList" class="public-rooms-grid">
-          <div class="muted tiny">Scanning for live public rooms...</div>
+          <div class="sk-card" aria-hidden="true"><i class="sk-line w40"></i><i class="sk-line w80"></i><i class="sk-line w60"></i></div><div class="sk-card" aria-hidden="true"><i class="sk-line w40"></i><i class="sk-line w80"></i><i class="sk-line w60"></i></div><div class="sk-card" aria-hidden="true"><i class="sk-line w40"></i><i class="sk-line w80"></i><i class="sk-line w60"></i></div>
         </div>
       </div>
     </section>
@@ -444,7 +448,7 @@
         </div>
 
         <div id="pastGamesList" class="past-games-grid">
-          <div class="muted tiny">Loading your past games...</div>
+          <div class="sk-card" aria-hidden="true"><i class="sk-line w40"></i><i class="sk-line w80"></i><i class="sk-line w60"></i></div><div class="sk-card" aria-hidden="true"><i class="sk-line w40"></i><i class="sk-line w80"></i><i class="sk-line w60"></i></div><div class="sk-card" aria-hidden="true"><i class="sk-line w40"></i><i class="sk-line w80"></i><i class="sk-line w60"></i></div>
         </div>
       </div>
     </section>
@@ -516,35 +520,54 @@
           </button>
           <button type="button" id="btnCloseHostSheet" class="btn-modal-close mobile-only-flex" aria-label="Close Host Controls">&times;</button>
         </div>
-        <div class="host-bar-controls">
-          <button id="btnPause" class="btn btn-secondary btn-xs">Pause</button>
-          <button id="btnUndoBid" class="btn btn-secondary btn-xs" title="Undo last bid">Undo Bid</button>
-          <button id="btnSkip" class="btn btn-secondary btn-xs">Hammer / Next</button>
-          <select id="hostTimerSelect" class="select-sm" title="Change Bid Timer">
-            <option value="5">5s Timer</option>
-            <option value="8">8s Timer</option>
-            <option value="10">10s Timer</option>
-            <option value="12">12s Timer</option>
-            <option value="15" selected>15s Timer</option>
-            <option value="20">20s Timer</option>
-            <option value="25">25s Timer</option>
-            <option value="30">30s Timer</option>
+        <div class="host-bar-controls hb">
+          <button id="btnSkip" type="button" class="hb-hammer" title="Bring the hammer down (H)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 12.5-8 8a2.12 2.12 0 0 1-3-3l8-8"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>
+            <span>Hammer</span>
+          </button>
+          <div class="hb-group">
+            <button id="btnPause" type="button" class="hb-icon" data-state="live" aria-label="Pause auction" data-tip="Pause">
+              <svg class="hb-i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+              <svg class="hb-i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L8.5 4.64A1 1 0 0 0 7 5.5Z"/></svg>
+            </button>
+            <button id="btnUndoBid" type="button" class="hb-icon" aria-label="Undo last bid" data-tip="Undo last bid">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+            </button>
+          </div>
+          <div class="hb-timer" role="radiogroup" aria-label="Bid timer">
+            <span class="hb-label">Timer</span>
+            <button type="button" data-timer="10">10s</button>
+            <button type="button" data-timer="15">15s</button>
+            <button type="button" data-timer="20">20s</button>
+            <button type="button" data-timer="30">30s</button>
+          </div>
+          <select id="hostTimerSelect" class="hidden" aria-hidden="true" tabindex="-1">
+            <option value="5">5s</option><option value="8">8s</option><option value="10">10s</option><option value="12">12s</option>
+            <option value="15" selected>15s</option><option value="20">20s</option><option value="25">25s</option><option value="30">30s</option>
           </select>
-          <select id="jumpSetSelect" class="select-sm">
-            <option value="">Jump to Set...</option>
-            <option value="1">Set 1: Marquee</option>
-            <option value="2">Set 2: Ind Batters</option>
-            <option value="3">Set 3: OS Batters</option>
-            <option value="4">Set 4: Wicketkeepers</option>
-            <option value="5">Set 5: All-Rounders</option>
-            <option value="6">Set 6: Fast Bowlers</option>
-            <option value="7">Set 7: Spinners</option>
-            <option value="8">Set 8: Uncapped/Assoc</option>
+          <select id="jumpSetSelect" class="select-sm hb-select" aria-label="Jump to set">
+            <option value="">Jump to set</option>
+            <option value="1">Set 1 &middot; Marquee</option>
+            <option value="2">Set 2 &middot; Indian batters</option>
+            <option value="3">Set 3 &middot; Overseas batters</option>
+            <option value="4">Set 4 &middot; Wicketkeepers</option>
+            <option value="5">Set 5 &middot; All-rounders</option>
+            <option value="6">Set 6 &middot; Fast bowlers</option>
+            <option value="7">Set 7 &middot; Spinners</option>
+            <option value="8">Set 8 &middot; Uncapped</option>
           </select>
-          <button id="btnAccel" class="btn btn-secondary btn-xs">Accelerated (<span id="unsoldCount">0</span>)</button>
-          <button id="btnUndoAccelLive" class="btn btn-outline btn-xs hidden">Return Before Accel</button>
-          <select id="hostReleaseTeamSelect" class="select-sm hidden" title="Release offline franchise"><option value="">Release Offline Team...</option></select>
-          <button id="btnFinish" class="btn btn-danger btn-xs">Finish &amp; Trade</button>
+          <button id="btnAccel" type="button" class="hb-pill" title="Start the accelerated round with unsold players">Accelerated <span id="unsoldCount" class="hb-count">0</span></button>
+          <div class="hb-more" id="hbMore">
+            <button type="button" id="hbMoreBtn" class="hb-icon" aria-haspopup="menu" aria-expanded="false" aria-label="More host actions" data-tip="More">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+            </button>
+            <div class="hb-menu" role="menu">
+              <button id="btnUndoAccelLive" type="button" class="hb-menu-item hidden" role="menuitem">Return to before the accelerated round</button>
+              <select id="hostReleaseTeamSelect" class="select-sm hb-menu-select hidden" title="Release an offline franchise"><option value="">Release an offline team</option></select>
+              <div class="hb-menu-sep" role="separator"></div>
+              <button id="btnFinish" type="button" class="hb-menu-item danger" role="menuitem">Finish auction and open trades</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -556,6 +579,9 @@
             <span class="su-pill unsold mono">U <strong id="arenaUnsoldCount">0</strong></span>
             <span id="queueProgress" class="mono muted tiny">1 / 344</span>
             <span id="pauseBadge" class="pause-pill hidden">Paused</span>
+            <button type="button" id="btnTvMode" class="tv-chip" aria-pressed="false" title="TV mode for a big screen (T)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg><span>TV</span>
+            </button>
             <button type="button" id="btnOpenHostSheet" class="btn-host-chip hidden">Host</button>
           </div>
         </div>
@@ -775,214 +801,212 @@
     </div>
   </main>
 
-  <!-- VIEW 3.2: PRE-AUCTION & POST-AUCTION TRADE WINDOW -->
-  <main id="viewTrades" class="container hidden view-animate" data-mtrade="build">
-    <div class="section-header-bar">
+  <!-- VIEW 3.2: POST-AUCTION TRADE DESK (v17) -->
+  <main id="viewTrades" class="container hidden view-animate pa-view" data-mtrade="build">
+    <header class="pa-head">
       <div>
-        <span class="eyebrow-pill emerald" id="tradeWindowEyebrow">Post-Auction Desk</span>
-        <h2 class="section-title" id="tradeWindowTitle">Trade Window</h2>
-        <p class="muted" id="tradeWindowSub">Swap players, make all-cash bids from remaining purse, or bundle player + cash before locking Match Sheets.</p>
+        <span class="pa-eyebrow" id="tradeWindowEyebrow">Post-auction &middot; Trades</span>
+        <h2 class="pa-title" id="tradeWindowTitle">Trade window</h2>
+        <p class="pa-sub" id="tradeWindowSub">Swap players, bundle cash, or sell for purse. Every deal is checked against the squad limits, the overseas cap and both purses before it goes out.</p>
       </div>
-      <div id="hostTradeCtrls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <button type="button" class="btn btn-secondary btn-sm btn-exit-demo hidden">Exit Demo</button>
-        <button id="btnCloseTrades" class="btn btn-primary">Proceed to Match Sheet &rsaquo;</button>
+      <div id="hostTradeCtrls" class="pa-host hidden">
+        <button type="button" class="btn btn-secondary btn-sm btn-exit-demo hidden">Exit demo</button>
+        <button id="btnCloseTrades" class="btn btn-primary">Close window &middot; Match sheet</button>
       </div>
-    </div>
+    </header>
 
-    <div id="tradeStatusStrip" class="trade-status-strip">
-      <div class="trade-status-left">
-        <span id="tradeMyPurseInfo" class="muted">Remaining Purse: ₹0.00 Cr</span>
-      </div>
-      <div id="tradeTeamQuickBar" class="trade-team-quickbar"></div>
-    </div>
+    <div id="tradeMyPurseInfo" class="td-mystrip"></div>
 
-    <!-- Mobile Android Trade Tab Switcher -->
     <div class="mobile-trade-seg segmented-control" id="mobileTradeSeg">
-      <button type="button" class="seg-btn active" data-mtrade="build">Build Offer</button>
-      <button type="button" class="seg-btn" data-mtrade="ledger">Trade Ledger</button>
+      <button type="button" class="seg-btn active" data-mtrade="build">Build offer</button>
+      <button type="button" class="seg-btn" data-mtrade="ledger">Offers</button>
     </div>
 
-    <div class="trade-grid">
-      <section class="trade-builder-card">
-        <div class="trade-card-head">
-          <div>
-            <h3 class="card-title">Build a Trade Offer</h3>
-            <p class="muted tiny" id="tradeRulesNote">All deals validate the 25-player cap, 8-overseas limit, and available purse.</p>
+    <div class="td-grid">
+      <section class="trade-builder-card td-builder">
+        <div class="td-step"><span class="td-step-n">1</span><div><h3>Pick a trade partner</h3><p id="tradeRulesNote">Tap a franchise to open its squad.</p></div></div>
+        <div id="tradeTeamQuickBar" class="td-partners" role="listbox" aria-label="Trade partner"></div>
+
+        <div class="td-step"><span class="td-step-n">2</span><div><h3>Build the deal</h3><p>Pick up to four players on each side.</p></div></div>
+        <div class="td-sides">
+          <div class="td-side" data-side="give">
+            <div class="td-side-head"><strong>You give</strong><span id="tdGiveTeam" class="td-side-team"></span></div>
+            <div class="td-rolechips" data-for="give"></div>
+            <div id="tdGiveList" class="td-list"></div>
+          </div>
+          <div class="td-side" data-side="get">
+            <div class="td-side-head"><strong>You get</strong><span id="tdGetTeam" class="td-side-team"></span></div>
+            <div class="td-rolechips" data-for="get"></div>
+            <div id="tdGetList" class="td-list"></div>
           </div>
         </div>
 
-        <div class="trade-form-grid">
-          <div class="form-group">
-            <label for="tradeTargetTeam">Target Franchise</label>
-            <select id="tradeTargetTeam"></select>
+        <div class="td-cash">
+          <div class="td-cash-head">
+            <strong>Cash</strong>
+            <div class="td-cash-dir" id="tdCashDir" role="radiogroup" aria-label="Cash direction">
+              <button type="button" class="active" data-dir="pay">You pay</button>
+              <button type="button" data-dir="ask">You receive</button>
+            </div>
           </div>
-
-          <div class="form-group">
-            <label for="tradeRequestPlayer">Player You Want to Acquire</label>
-            <select id="tradeRequestPlayer"></select>
-          </div>
-
-          <div class="form-group">
-            <label for="tradeOfferPlayer">Player You Offer (optional)</label>
-            <select id="tradeOfferPlayer">
-              <option value="">None (All-Cash Trade)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="tradeCashLakhs">Purse Cash Added (₹ Lakhs)</label>
-            <input id="tradeCashLakhs" type="number" min="0" step="10" value="0" placeholder="0" />
+          <div class="td-cash-row">
+            <button type="button" class="td-step-btn" data-cash-step="-50" aria-label="Less cash">&minus;</button>
+            <label class="td-cash-input"><span>&#8377;</span><input id="tradeCashLakhs" type="number" min="0" step="10" value="0" inputmode="numeric" aria-label="Cash in lakhs" /><em>lakh</em></label>
+            <button type="button" class="td-step-btn" data-cash-step="50" aria-label="More cash">+</button>
             <div class="cash-quick-chips">
-              <button type="button" class="cash-chip" data-add-cash="50">+₹50L</button>
-              <button type="button" class="cash-chip" data-add-cash="100">+₹1 Cr</button>
-              <button type="button" class="cash-chip" data-add-cash="200">+₹2 Cr</button>
-              <button type="button" class="cash-chip" data-add-cash="500">+₹5 Cr</button>
-              <button type="button" class="cash-chip cash-chip-clear" data-add-cash="0">Reset</button>
+              <button type="button" class="cash-chip" data-add-cash="100">+1 Cr</button>
+              <button type="button" class="cash-chip" data-add-cash="200">+2 Cr</button>
+              <button type="button" class="cash-chip" data-add-cash="500">+5 Cr</button>
+              <button type="button" class="cash-chip cash-chip-clear" data-add-cash="0">Clear</button>
             </div>
           </div>
         </div>
 
-        <!-- Live Two-Side Visual Trade Preview -->
-        <div id="tradeDealPreview" class="trade-deal-preview">
-          <div class="muted tiny">Select a franchise and player to preview the trade breakdown.</div>
-        </div>
-
-        <button type="button" id="btnProposeTrade" class="btn btn-primary btn-lg btn-full">Send Trade Proposal</button>
+        <div class="td-step"><span class="td-step-n">3</span><div><h3>Check and send</h3><p>Live checks for both franchises.</p></div></div>
+        <div id="tradeDealPreview" class="td-summary"></div>
+        <label class="td-note"><input id="tdNote" type="text" maxlength="90" placeholder="Add a note for the other manager (optional)" /></label>
+        <button type="button" id="btnProposeTrade" class="btn btn-primary btn-lg btn-full">Send offer</button>
       </section>
 
-      <section class="trade-ledger-card">
-        <div class="trade-card-head">
-          <div>
-            <h3 class="card-title">Trade Ledger</h3>
-            <p class="muted tiny">Live proposals, AI evaluations, and completed franchise deals.</p>
-          </div>
-          <span id="tradeLedgerCount" class="tonal-count-pill mono">0 Deals</span>
+      <section class="trade-ledger-card td-ledger">
+        <div class="td-ledger-head">
+          <div><h3>Offers</h3><p>Incoming, sent and completed deals.</p></div>
+          <span id="tradeLedgerCount" class="tonal-count-pill mono">0</span>
         </div>
-
-        <div class="trade-filter-pills" id="tradeFilterPills">
-          <button type="button" class="filter-pill active" data-tfilter="ALL">All</button>
-          <button type="button" class="filter-pill" data-tfilter="PENDING">Pending</button>
-          <button type="button" class="filter-pill" data-tfilter="ACCEPTED">Completed</button>
+        <div class="td-tabs" id="tradeFilterPills" role="tablist">
+          <button type="button" class="filter-pill active" data-tfilter="INBOX">Inbox</button>
+          <button type="button" class="filter-pill" data-tfilter="SENT">Sent</button>
+          <button type="button" class="filter-pill" data-tfilter="ALL">All deals</button>
         </div>
-
-        <div id="tradeFeedList" class="trade-feed-list">
-          <div class="empty-state-box">
-            <strong>No trade proposals yet</strong>
-            <p class="muted tiny">Build a player swap or all-cash offer on the left to kick off negotiations.</p>
-          </div>
-        </div>
+        <div id="tradeFeedList" class="td-feed"></div>
       </section>
     </div>
   </main>
 
-  <!-- VIEW 3.5: MATCH SHEET -->
-  <main id="viewSelectXI" class="container hidden">
-    <div class="section-header-bar">
+  <!-- VIEW 3.5: MATCH SHEET (v17) -->
+  <main id="viewSelectXI" class="container hidden view-animate pa-view" data-mxi="squad">
+    <header class="pa-head">
       <div>
-        <span class="eyebrow-pill amber">Lineup &amp; Leadership</span>
-        <h2 class="section-title">Match Sheet.</h2>
-        <p class="muted">Select 11 Starters (max 4 Overseas), 4 Impact Players, designate your <strong>Captain (C)</strong>, set your Batting Order, and assign Bowling Phases.</p>
+        <span class="pa-eyebrow">Post-auction &middot; Match sheet</span>
+        <h2 class="pa-title">Pick your Playing XII</h2>
+        <p class="pa-sub">Eleven starters in batting order, a captain and vice-captain, four impact subs, and who bowls when. Max four overseas in the XI.</p>
       </div>
-      <div id="hostXICtrls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <button type="button" class="btn btn-secondary btn-sm btn-exit-demo hidden">Exit Demo</button>
-        <button id="btnForceRatings" class="btn btn-primary">Finalize &amp; Evaluate</button>
+      <div id="hostXICtrls" class="pa-host hidden">
+        <button type="button" class="btn btn-secondary btn-sm btn-exit-demo hidden">Exit demo</button>
+        <button id="btnForceRatings" class="btn btn-primary">Finalize and rate</button>
       </div>
-    </div>
+    </header>
 
     <div id="xiStatusBar" class="xi-status-bar"></div>
 
-    <div id="xiBuilderWrap">
-      <div class="xi-builder-top">
-        <div>
-          <h3 id="xiTeamTitle" class="card-title">Your Squad</h3>
-          <p class="muted tiny" id="xiCounters">Starting XI: 0 / 11 &middot; Impact: 0 / 4 &middot; Overseas: 0 / 4 &middot; Captain: None</p>
-        </div>
-        <div class="xi-builder-actions">
-          <button type="button" id="btnAutoPickXI" class="btn btn-outline btn-sm">Auto-Pick 11 + 4 + C</button>
-          <button type="button" id="btnClearXI" class="btn btn-secondary btn-sm">Clear</button>
-        </div>
+    <div id="xiBuilderWrap" class="xb">
+      <div id="xbMeters" class="xb-meters"></div>
+
+      <div class="segmented-control xb-mseg" id="xbMobileSeg">
+        <button type="button" class="seg-btn active" data-mxi="squad">Squad</button>
+        <button type="button" class="seg-btn" data-mxi="sheet">Team sheet</button>
+        <button type="button" class="seg-btn" data-mxi="bowl">Bowling</button>
       </div>
 
-      <div class="xi-mode-bar xi-mode-bar-3">
-        <button type="button" id="modePickXI" class="xi-mode-btn active">1. Starting XI (11)</button>
-        <button type="button" id="modePickImpact" class="xi-mode-btn">2. Impact Players (4)</button>
-        <button type="button" id="modeOrderPlan" class="xi-mode-btn">3. Captain, Batting &amp; Bowling</button>
-      </div>
-
-      <div id="xiSquadGrid" class="xi-squad-grid"></div>
-
-      <div id="xiOrderPanel" class="xi-order-panel hidden">
-        <div class="xi-order-grid">
-          <div class="xi-order-col">
-            <h4 class="xi-order-title">Batting Order &amp; Captain (C)</h4>
-            <p class="muted tiny" style="margin-bottom:10px;">Tap <strong>C</strong> to appoint your Captain (affects final leadership rating) and use &uarr;/&darr; to set the batting order.</p>
-            <div id="xiBattingOrderList" class="xi-order-list"></div>
+      <div class="xb-grid">
+        <section class="xb-card xb-pool">
+          <div class="xb-card-head">
+            <div><h3 id="xiTeamTitle">Squad</h3><p id="xiCounters">Tap a player to add them to the XI.</p></div>
+            <div class="xb-head-actions">
+              <button type="button" id="btnAutoPickXI" class="btn btn-secondary btn-sm">Auto-pick</button>
+              <button type="button" id="btnClearXI" class="btn btn-ghost btn-sm">Clear</button>
+            </div>
           </div>
-          <div class="xi-order-col">
-            <h4 class="xi-order-title">Bowling Phases</h4>
-            <p class="muted tiny" style="margin-bottom:10px;">Assign bowlers across <strong>PP</strong> (1–6), <strong>MID</strong> (7–15), and <strong>DEATH</strong> (16–20).</p>
-            <div id="xiBowlingOrderList" class="xi-order-list"></div>
+          <div id="xbFilters" class="xb-filters"></div>
+          <div id="xiSquadGrid" class="xb-pool-list"></div>
+        </section>
+
+        <section class="xb-card xb-sheet">
+          <div class="xb-card-head">
+            <div><h3>Team sheet</h3><p>Drag or use the arrows to reorder. <span id="xbRoleMix" class="xb-rolemix"></span></p></div>
+            <span id="xbStrength" class="xb-strength"></span>
           </div>
-        </div>
+          <ol id="xiBattingOrderList" class="xb-order"></ol>
+          <div class="xb-sub-head"><h4>Impact subs</h4><span id="xbImpactCount">0 / 4</span></div>
+          <div id="xbImpactList" class="xb-impact"></div>
+        </section>
+
+        <section class="xb-card xb-bowl">
+          <div class="xb-card-head">
+            <div><h3>Bowling plan</h3><p>Powerplay 1&ndash;6, middle 7&ndash;15, death 16&ndash;20.</p></div>
+          </div>
+          <div id="xiBowlingOrderList" class="xb-bowl-grid"></div>
+        </section>
       </div>
 
-      <button type="button" id="btnLockXI" class="btn btn-bid" style="margin-top:18px;">Lock In Match Sheet</button>
+      <div class="xb-lockbar">
+        <div id="xbLockHint" class="xb-lock-hint"></div>
+        <button type="button" id="btnLockXI" class="btn btn-primary btn-lg">Lock match sheet</button>
+      </div>
     </div>
   </main>
 
-  <!-- VIEW 4: FINAL FRANCHISE STANDINGS (3 LEADERBOARDS) -->
-  <main id="viewRatings" class="container hidden view-animate">
-    <!-- Non-Host Waiting Screen while AI evaluates -->
+  <!-- VIEW 4: FINAL STANDINGS (v17) -->
+  <main id="viewRatings" class="container hidden view-animate pa-view">
     <div id="ratingsWaitCard" class="ratings-wait-card hidden">
       <div class="ai-thinking-spinner" aria-hidden="true"></div>
-      <span class="eyebrow-pill violet" style="margin-bottom:10px;">AI Scouting Engine</span>
-      <h2 class="section-title" style="font-size:28px;">Finalizing official franchise standings</h2>
-      <p class="muted" style="max-width:480px;margin:10px auto 0;">Evaluating each franchise's Playing XII, captaincy leadership, batting order, bowling phases, recent form, and full squad depth. Results will appear automatically.</p>
+      <h2 class="pa-title">The analysts are in the room</h2>
+      <p class="pa-sub">Every XI is being rated phase by phase: powerplay, middle overs and the death, with bat and ball. Standings appear here the moment the host publishes them.</p>
     </div>
 
-    <!-- Host-Only Private Review Banner before Publishing -->
     <div id="hostPublishBanner" class="host-publish-banner hidden">
       <div>
-        <strong>Host Private Review</strong>
-        <p class="muted tiny" style="margin-top:2px;">Review the 3 leaderboards (Combined, Playing XII, and Squad Depth) below. Once published, standings are permanently locked.</p>
+        <strong>Only you can see this</strong>
+        <p>Review the leaderboard, reorder if you need to, then publish. Published standings are locked for everyone.</p>
       </div>
-      <button type="button" id="btnPublishRatings" class="btn btn-primary">Publish Final Standings</button>
+      <button type="button" id="btnPublishRatings" class="btn btn-primary">Publish standings</button>
     </div>
 
     <div id="ratingsMainContent">
-      <div class="section-header-bar">
+      <header class="pa-head">
         <div>
-          <span class="eyebrow-pill violet">Official Power Rankings</span>
-          <h2 class="section-title">Final Standings</h2>
-          <p class="muted">Three dedicated leaderboards: Combined (60% XII + 40% Squad), Playing XII Strength, and Full Squad Depth.</p>
+          <span class="pa-eyebrow">Post-auction &middot; Results</span>
+          <h2 class="pa-title">Final standings</h2>
+          <p class="pa-sub">Rated on the Playing XII (60%) and full squad depth (40%), with phase-by-phase scores and the auction&rsquo;s honours.</p>
         </div>
         <div class="rating-actions">
-          <button type="button" class="btn btn-secondary btn-sm btn-exit-demo hidden">Exit Demo</button>
-          <button type="button" id="btnResetAIRankings" class="btn btn-outline btn-sm hidden">Reset Default</button>
-          <button class="btn btn-secondary btn-sm" onclick="openRulesModal()">Scoring Formula</button>
-          <button id="btnExportMyCard" class="btn btn-gold btn-sm">Download Squad Card (PNG)</button>
-          <button id="btnCopyReport" class="btn btn-primary btn-sm">Copy Summary</button>
-          <button id="btnDownloadReport" class="btn btn-secondary btn-sm">Export JSON</button>
+          <button type="button" class="btn btn-secondary btn-sm btn-exit-demo hidden">Exit demo</button>
+          <button type="button" id="btnResetAIRankings" class="btn btn-ghost btn-sm hidden">Reset order</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="openRulesModal()">How scoring works</button>
+          <button type="button" id="btnCopyReport" class="btn btn-secondary btn-sm">Copy summary</button>
+          <button type="button" id="btnDownloadReport" class="btn btn-secondary btn-sm">Export JSON</button>
+          <button type="button" id="btnShareCard" class="btn btn-primary btn-sm">Share result card</button>
         </div>
-      </div>
+      </header>
 
-      <!-- 3-Leaderboard Expressive Switcher -->
-      <div class="standings-switcher-wrap">
-        <div class="rating-sort-pills standings-3-tabs" id="ratingSortPills">
-          <button type="button" class="filter-pill active" data-rsort="combined">Both Combined (60/40)</button>
-          <button type="button" class="filter-pill" data-rsort="playing12">Playing XII Leaderboard</button>
-          <button type="button" class="filter-pill" data-rsort="squad">Full Squad Depth</button>
+      <section id="stChampion" class="st-champion"></section>
+      <section id="ratingsPodium" class="st-podium"></section>
+
+      <section class="st-section">
+        <div class="st-section-head">
+          <h3>Leaderboard</h3>
+          <div class="td-tabs st-sort" id="ratingSortPills" role="tablist">
+            <button type="button" class="filter-pill active" data-rsort="combined">Overall</button>
+            <button type="button" class="filter-pill" data-rsort="playing12">Playing XII</button>
+            <button type="button" class="filter-pill" data-rsort="squad">Squad depth</button>
+            <button type="button" class="filter-pill" data-rsort="value">Auction value</button>
+          </div>
         </div>
-        <span class="muted tiny" id="rankingsCountLabel">All Franchise Evaluations</span>
-      </div>
+        <div class="st-list-head" aria-hidden="true">
+          <span>#</span><span>Franchise</span><span>Phases</span><span>XII</span><span>Squad</span><span>Overall</span>
+        </div>
+        <div id="rankingsList" class="st-list"></div>
+      </section>
 
-      <!-- Top 3 Championship Podium -->
-      <div id="ratingsPodium" class="ratings-podium"></div>
+      <section class="st-section">
+        <div class="st-section-head"><h3>Auction honours</h3><span class="muted" id="rankingsCountLabel"></span></div>
+        <div id="awardsGrid" class="st-awards"></div>
+      </section>
 
-      <!-- Key Auction Awards -->
-      <div id="awardsGrid" class="awards-grid"></div>
-
-      <div id="rankingsList" class="rankings-list"></div>
+      <section class="st-section">
+        <div class="st-section-head"><h3>The auction in numbers</h3></div>
+        <div id="stNumbers" class="st-numbers"></div>
+      </section>
     </div>
   </main>
 
@@ -995,23 +1019,26 @@
   <circle cx="24" cy="20.5" r="10" fill="#fff"/>
   <path d="M14.9 18.6c4.6 2.6 13.6 2.6 18.2 0M14.9 22.4c4.6 2.6 13.6 2.6 18.2 0" stroke="#0b3fae" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1.6 1.9"/>
   <rect x="22" y="30" width="4" height="10.5" rx="2" fill="#fff"/>
-</svg> <span>IPL Auction Studio <strong>v16.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
+</svg> <span>IPL Auction Studio <strong>v17.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
         <strong>Made in India</strong>
       </span>
     </div>
+    <p class="footer-fan">Fan-made game. Not affiliated with, or endorsed by, the BCCI, the IPL or any franchise. Team names are used only to identify sides.</p>
   </footer>
 
   <!-- GAVEL OVERLAY + LIVE CONFETTI CANVAS -->
-  <div id="gavelOverlay" class="overlay hidden">
+  <div id="gavelOverlay" class="overlay sold-ov hidden" aria-live="assertive">
+    <div class="sold-wash" aria-hidden="true"></div>
     <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
-    <div id="gavelCard" class="gavel-card">
+    <div id="gavelCard" class="gavel-card sold-card">
       <div id="gavelCrestWrap" class="gavel-crest-wrap"></div>
-      <div id="gavelStatus" class="gavel-status">SOLD</div>
-      <h2 id="gavelPlayer">Virat Kohli</h2>
-      <p id="gavelDetail">to RCB for ₹18.50 Cr</p>
+      <div id="gavelStatus" class="gavel-status">Sold</div>
+      <h2 id="gavelPlayer">Player</h2>
+      <div id="gavelPrice" class="sold-price mono"></div>
+      <p id="gavelDetail"></p>
     </div>
   </div>
 
@@ -1078,7 +1105,7 @@
       <div class="modal-head">
         <div>
           <h3>Terms &amp; Conditions and Fair Play Policy</h3>
-          <p class="muted tiny">IPL Auction Studio v16.0 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
+          <p class="muted tiny">IPL Auction Studio v17.0 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
         </div>
         <button id="closeTermsModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
@@ -1121,12 +1148,19 @@
     <div class="modal-card modal-wide">
       <div class="modal-head">
         <div>
-          <h3>Official Auction Rules &amp; 3-Tier Evaluation System</h3>
-          <p class="muted tiny">Version 10.0 &middot; TATA IPL 2027 Mini &amp; Mega Auction Framework &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</p>
+          <h3>Rules and scoring</h3>
+          <p class="muted tiny">How the auction, trades, match sheet and standings work.</p>
         </div>
         <button id="closeRulesModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body rules-body">
+        <ol class="how-it-works" aria-label="How it works">
+          <li><span class="hiw-ico" style="--c:#0a62d6"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><strong>Claim a team</strong><p>Pick one of ten franchises in the lobby. Unclaimed teams are run by AI.</p></li>
+          <li><span class="hiw-ico" style="--c:#c2510a"><svg viewBox="0 0 24 24"><path d="m14.5 12.5-8 8a2.12 2.12 0 0 1-3-3l8-8"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg></span><strong>Bid live</strong><p>Players come up set by set. Every bid resets the clock; the hammer falls at zero.</p></li>
+          <li><span class="hiw-ico" style="--c:#6b3fe0"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/></svg></span><strong>Trade</strong><p>Swap up to four players a side, add cash either way, counter offers.</p></li>
+          <li><span class="hiw-ico" style="--c:#1f8a3e"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span><strong>Match sheet</strong><p>Eleven in batting order, captain and vice-captain, four impact subs, bowling plan.</p></li>
+          <li><span class="hiw-ico" style="--c:#d70015"><svg viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span><strong>Standings</strong><p>Rated phase by phase, with honours like Moneyball and Death-over kings.</p></li>
+        </ol>
         <div class="rules-grid">
           <div class="rule-card">
             <h4>1. Purse, Squad Minimum &amp; Overseas Rules</h4>
@@ -1225,31 +1259,55 @@
 
   <!-- 344-PLAYER REGISTER MODAL -->
   <div id="registerModal" class="modal hidden">
-    <div class="modal-card modal-wide">
+    <div class="modal-card modal-wide reg-card">
       <div class="modal-head">
-        <h3>344-Player Register</h3>
+        <div><h3>Player register</h3><p class="reg-count" id="regCountLine">344 players across 8 sets</p></div>
         <button id="closeRegisterModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
-      <div class="filter-bar">
-        <input id="regSearch" type="text" placeholder="Search player, country, or team..." />
-        <select id="regSet">
-          <option value="">All 8 Sets</option>
-          <option value="1">Set 1: Marquee</option>
-          <option value="2">Set 2: Ind Batters</option>
-          <option value="3">Set 3: OS Batters</option>
-          <option value="4">Set 4: Wicketkeepers</option>
-          <option value="5">Set 5: All-Rounders</option>
-          <option value="6">Set 6: Fast Bowlers</option>
-          <option value="7">Set 7: Spinners</option>
-          <option value="8">Set 8: Uncapped/Assoc</option>
-        </select>
-        <select id="regRole">
-          <option value="">All Roles</option>
-          <option value="BAT">BAT</option>
-          <option value="WK">WK</option>
-          <option value="AR">AR</option>
-          <option value="BOWL">BOWL</option>
-        </select>
+      <div class="reg-toolbar">
+        <label class="reg-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="regSearch" type="search" placeholder="Search by player, country or former team" autocomplete="off" />
+        </label>
+        <div class="reg-sets" id="regSetTabs" role="tablist" aria-label="Auction set">
+          <button type="button" class="active" data-set="">All</button>
+          <button type="button" data-set="1">Marquee</button>
+          <button type="button" data-set="2">Indian batters</button>
+          <button type="button" data-set="3">Overseas batters</button>
+          <button type="button" data-set="4">Keepers</button>
+          <button type="button" data-set="5">All-rounders</button>
+          <button type="button" data-set="6">Fast bowlers</button>
+          <button type="button" data-set="7">Spinners</button>
+          <button type="button" data-set="8">Uncapped</button>
+        </div>
+        <div class="reg-filters">
+          <div class="reg-chips" id="regRoleChips">
+            <button type="button" class="active" data-role="">All roles</button>
+            <button type="button" data-role="BAT">Bat</button>
+            <button type="button" data-role="WK">Keep</button>
+            <button type="button" data-role="AR">All-round</button>
+            <button type="button" data-role="BOWL">Bowl</button>
+          </div>
+          <div class="reg-chips" id="regOriginChips">
+            <button type="button" class="active" data-origin="">Everyone</button>
+            <button type="button" data-origin="IND">Indian</button>
+            <button type="button" data-origin="OS">Overseas</button>
+          </div>
+          <div class="reg-chips hidden" id="regStatusChips">
+            <button type="button" class="active" data-status="">Any status</button>
+            <button type="button" data-status="open">Still to come</button>
+            <button type="button" data-status="sold">Sold</button>
+            <button type="button" data-status="unsold">Unsold</button>
+          </div>
+          <label class="reg-sort"><span>Sort</span>
+            <select id="regSort">
+              <option value="ovr">Rating</option>
+              <option value="base">Base price</option>
+              <option value="name">Name</option>
+              <option value="sold">Sold price</option>
+            </select>
+          </label>
+        </div>
       </div>
       <div id="registerBody" class="modal-body register-list"></div>
     </div>
@@ -1318,6 +1376,10 @@
       </div>
 
       <div class="m-group">
+        <button type="button" class="m-row" id="mRowSearch">
+          <span class="m-row-ico" style="--c:#1f8a3e"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+          <span class="m-row-lbl">Search players &amp; teams</span><svg class="m-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
         <button type="button" class="m-row" id="mRowRules">
           <span class="m-row-ico" style="--c:#0a62d6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
           <span class="m-row-lbl">Rules &amp; scoring</span><svg class="m-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
@@ -1339,6 +1401,7 @@
           <div class="m-seg" role="radiogroup" aria-label="Appearance">
             <button type="button" role="radio" data-theme-pick="light">Light</button>
             <button type="button" role="radio" data-theme-pick="dark">Dark</button>
+            <button type="button" role="radio" data-theme-pick="system">Auto</button>
           </div>
         </div>
         <label class="m-row m-row-static" for="mSoundToggle">
@@ -1357,8 +1420,32 @@
   </section>
 
   <!-- TOAST CONTAINER -->
+  <div id="cmdk" class="cmdk hidden" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="cmdk-backdrop" data-cmdk-close></div>
+    <div class="cmdk-panel">
+      <label class="cmdk-input">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="cmdkInput" type="text" autocomplete="off" spellcheck="false" placeholder="Search players, teams or actions" aria-controls="cmdkList" />
+        <kbd>esc</kbd>
+      </label>
+      <div id="cmdkList" class="cmdk-list" role="listbox"></div>
+      <div class="cmdk-foot"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> to move</span><span><kbd>&crarr;</kbd> to open</span></div>
+    </div>
+  </div>
+
+  <div id="coach" class="coach hidden" role="dialog" aria-live="polite">
+    <div class="coach-ring" aria-hidden="true"></div>
+    <div class="coach-card">
+      <span class="coach-step mono" id="coachStep">1 / 3</span>
+      <strong id="coachTitle">Bid</strong>
+      <p id="coachText"></p>
+      <div class="coach-actions"><button type="button" class="btn btn-ghost btn-xs" id="coachSkip">Skip tips</button><button type="button" class="btn btn-primary btn-xs" id="coachNext">Next</button></div>
+    </div>
+  </div>
+
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=16.0"></script>
+  <script src="/app.js?v=17.0"></script>
+  <script src="/studio17.js?v=17.0"></script>
 </body>
 </html>

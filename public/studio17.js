@@ -1,0 +1,1432 @@
+/* IPL Auction Studio v17: trade desk, match sheet, standings, palette, TV mode, coach marks.
+   Loaded after app.js and reuses its globals (state, socket, SESSION_ID, $, helpers). */
+(function () {
+  'use strict';
+
+  const ROLE_LABEL = { BAT: 'Batter', WK: 'Keeper', AR: 'All-rounder', BOWL: 'Bowler' };
+  const ROLE_ORDER = { WK: 0, BAT: 1, AR: 2, BOWL: 3 };
+  const ROLE_CHIPS = [['ALL', 'All'], ['BAT', 'Bat'], ['WK', 'Keep'], ['AR', 'All-round'], ['BOWL', 'Bowl']];
+  const enc = (s) => encodeURIComponent(s);
+  const myTeamId = () => state?.participants?.[SESSION_ID]?.teamId || null;
+  const isHost = () => state && state.hostSessionId === SESSION_ID;
+  const teamTag = (t) => t ? `<span class="buy-team-tag" style="background:${t.color};color:${t.text}">${t.id}</span>` : '';
+  const crest = (id, size = 'xs') => (FRANCHISE_MAP[id] ? renderFranchiseCrest(id, size) : '');
+  const cr = (l) => fmtLakhs(Math.max(0, Math.round(l || 0)));
+  const playerValue = (p) => p ? (p.ovr * 25) + (p.soldPrice || 100) : 0;
+  const byRoleThenOvr = (a, b) => (ROLE_ORDER[a.role] - ROLE_ORDER[b.role]) || (b.ovr - a.ovr);
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+  /* ---------------------------------------------------------------------------
+     HOST TOOLBAR: timer switch, more menu, H for hammer
+  --------------------------------------------------------------------------- */
+  document.querySelectorAll('.hb-timer [data-timer]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sel = $('hostTimerSelect');
+      if (!sel) return;
+      sel.value = btn.dataset.timer;
+      sel.dispatchEvent(new Event('change'));
+      document.querySelectorAll('.hb-timer [data-timer]').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+  const hbMore = $('hbMore');
+  const hbMoreBtn = $('hbMoreBtn');
+  function setMoreOpen(open) {
+    if (!hbMore) return;
+    hbMore.classList.toggle('open', open);
+    hbMoreBtn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  hbMoreBtn?.addEventListener('click', (e) => { e.stopPropagation(); setMoreOpen(!hbMore.classList.contains('open')); });
+  document.addEventListener('click', (e) => { if (hbMore && !hbMore.contains(e.target)) setMoreOpen(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMoreOpen(false); });
+  $('btnFinish')?.addEventListener('click', () => setMoreOpen(false), true);
+  $('btnUndoAccelLive')?.addEventListener('click', () => setMoreOpen(false), true);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (/INPUT|TEXTAREA|SELECT/.test(tag) || e.target?.isContentEditable) return;
+    if ((e.key === 'h' || e.key === 'H') && isHost() && state?.status === 'LIVE' && document.body.classList.contains('in-live-arena')) {
+      e.preventDefault();
+      $('btnSkip')?.click();
+    }
+  });
+
+  /* ---------------------------------------------------------------------------
+     TRADE DESK
+  --------------------------------------------------------------------------- */
+  const TD = { partner: null, give: new Set(), get: new Set(), dir: 'pay', roleGive: 'ALL', roleGet: 'ALL' };
+  if (activeTradeFilter === 'ALL') activeTradeFilter = 'INBOX';
+
+  function tdCash() { return Math.max(0, Math.round(Number($('tradeCashLakhs')?.value) || 0)); }
+
+  function meter(label, value, max, opts = {}) {
+    const pct = max ? Math.max(0, Math.min(1, value / max)) : 0;
+    const stateCls = opts.bad ? 'bad' : opts.warn ? 'warn' : 'ok';
+    const mark = opts.mark ? `<i class="td-meter-mark" style="left:${Math.min(100, (opts.mark / max) * 100)}%"></i>` : '';
+    return `
+      <div class="td-meter ${stateCls}">
+        <div class="td-meter-top"><span>${label}</span><strong class="mono">${opts.text || `${value}/${max}`}</strong></div>
+        <div class="td-meter-bar"><i style="transform:scaleX(${pct})"></i>${mark}</div>
+      </div>`;
+  }
+
+  function renderMyStrip(myTeam) {
+    const el = $('tradeMyPurseInfo');
+    if (!el) return;
+    if (!myTeam) {
+      el.innerHTML = '<div class="td-watch">You&rsquo;re watching this trade window. Claim a franchise in a new room to trade.</div>';
+      return;
+    }
+    const s = state.settings;
+    const start = myTeam.startingPurseLakhs || s.purseCr * 100;
+    const minSq = Math.max(18, s.minSquad || 18);
+    el.innerHTML = `
+      <div class="td-me" style="--team-color:${myTeam.color}">
+        ${crest(myTeam.id, 'md')}
+        <div class="td-me-id"><strong>${escapeHtml(myTeam.name)}</strong><span>${escapeHtml(myTeam.ownerName || '')}</span></div>
+      </div>
+      <div class="td-me-meters">
+        ${meter('Purse left', myTeam.purseLakhs, start, { text: cr(myTeam.purseLakhs) })}
+        ${meter('Squad', myTeam.squad.length, s.maxSquad || 25, { mark: minSq, warn: myTeam.squad.length < minSq })}
+        ${meter('Overseas', myTeam.overseasCount, s.maxOverseas || 8)}
+      </div>`;
+  }
+
+  function renderPartners(myId) {
+    const bar = $('tradeTeamQuickBar');
+    if (!bar) return [];
+    const others = Object.values(state.teams).filter(t => t.id !== myId && t.squad.length > 0);
+    if (!TD.partner || !others.some(t => t.id === TD.partner)) {
+      TD.partner = others[0]?.id || null;
+      TD.get.clear();
+    }
+    const pending = (state.trades || []).filter(tr => tr.status === 'PENDING');
+    bar.innerHTML = others.map(t => {
+      const n = pending.filter(tr => (tr.fromTeam === t.id && tr.toTeam === myId) || (tr.toTeam === t.id && tr.fromTeam === myId)).length;
+      return `
+      <button type="button" class="td-partner ${t.id === TD.partner ? 'active' : ''}" data-team="${t.id}" role="option" aria-selected="${t.id === TD.partner}" style="--team-color:${t.color}">
+        ${crest(t.id, 'sm')}
+        <span class="td-partner-id"><strong>${t.id}</strong><em class="mono">${cr(t.purseLakhs)}</em></span>
+        <span class="td-partner-meta">${t.squad.length} players${t.isBot ? ' &middot; AI' : ''}</span>
+        ${n ? `<span class="td-partner-badge">${n}</span>` : ''}
+      </button>`;
+    }).join('') || '<p class="muted">No other franchise has players yet.</p>';
+    bar.querySelectorAll('.td-partner').forEach(b => {
+      b.onclick = () => {
+        if (TD.partner === b.dataset.team) return;
+        TD.partner = b.dataset.team;
+        TD.get.clear();
+        renderTradeWindow();
+      };
+    });
+    return others;
+  }
+
+  function renderRoleChips(side) {
+    const wrap = document.querySelector(`.td-rolechips[data-for="${side}"]`);
+    if (!wrap) return;
+    const cur = side === 'give' ? TD.roleGive : TD.roleGet;
+    wrap.innerHTML = ROLE_CHIPS.map(([k, l]) => `<button type="button" class="${k === cur ? 'active' : ''}" data-role="${k}">${l}</button>`).join('');
+    wrap.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        if (side === 'give') TD.roleGive = b.dataset.role; else TD.roleGet = b.dataset.role;
+        renderTradeWindow();
+      };
+    });
+  }
+
+  function playerRow(p, picked, side) {
+    const traded = p.tradedFrom ? `<span class="td-traded" title="Arrived in a trade">Traded</span>` : '';
+    return `
+      <button type="button" class="td-prow ${picked ? 'picked' : ''}" data-pid="${p.id}" data-side="${side}" aria-pressed="${picked}">
+        <span class="td-check" aria-hidden="true"></span>
+        <span class="td-prow-main">
+          <strong>${escapeHtml(p.name)}</strong>
+          <span>${ROLE_LABEL[p.role] || p.role}${p.overseas ? ' &middot; Overseas' : ''} &middot; ${cr(p.soldPrice)}</span>
+        </span>
+        ${traded}
+        <span class="td-ovr mono">${p.ovr}</span>
+      </button>`;
+  }
+
+  function renderSide(listEl, team, set, role, side, disabled) {
+    if (!listEl) return;
+    if (!team) { listEl.innerHTML = '<p class="td-empty">Pick a trade partner first.</p>'; return; }
+    const rows = [...team.squad].sort(byRoleThenOvr).filter(p => role === 'ALL' || p.role === role);
+    listEl.innerHTML = rows.map(p => playerRow(p, set.has(p.id), side)).join('') || '<p class="td-empty">No players in this role.</p>';
+    listEl.classList.toggle('is-disabled', Boolean(disabled));
+    listEl.querySelectorAll('.td-prow').forEach(b => {
+      b.onclick = () => {
+        if (disabled) return;
+        const id = Number(b.dataset.pid);
+        if (set.has(id)) set.delete(id);
+        else {
+          if (set.size >= 4) { showToast('Up to four players on each side.', 'info'); return; }
+          set.add(id);
+        }
+        renderTradeWindow();
+      };
+    });
+  }
+
+  function simulate(myTeam, other) {
+    const give = myTeam.squad.filter(p => TD.give.has(p.id));
+    const get = other.squad.filter(p => TD.get.has(p.id));
+    const cash = tdCash();
+    const pay = TD.dir === 'pay' ? cash : 0;
+    const ask = TD.dir === 'ask' ? cash : 0;
+    const s = state.settings;
+    const minReq = Math.max(18, s.minSquad || 18);
+    const maxSq = s.maxSquad || 25;
+    const maxOS = s.maxOverseas || 8;
+    const mySq = myTeam.squad.length - give.length + get.length;
+    const theirSq = other.squad.length - get.length + give.length;
+    const myOS = myTeam.overseasCount - give.filter(p => p.overseas).length + get.filter(p => p.overseas).length;
+    const theirOS = other.overseasCount - get.filter(p => p.overseas).length + give.filter(p => p.overseas).length;
+    const myPurse = myTeam.purseLakhs - pay + ask;
+    const theirPurse = other.purseLakhs + pay - ask;
+    const issues = [];
+    if (!give.length && !pay) issues.push('Add a player or cash to your side.');
+    if (!get.length && !ask) issues.push('Pick what you want back.');
+    if (pay > myTeam.purseLakhs) issues.push(`You only have ${cr(myTeam.purseLakhs)} to spend.`);
+    if (ask > other.purseLakhs) issues.push(`${other.id} only has ${cr(other.purseLakhs)}.`);
+    if (mySq > maxSq) issues.push(`You would have ${mySq} players (max ${maxSq}).`);
+    if (theirSq > maxSq) issues.push(`${other.id} would have ${theirSq} players (max ${maxSq}).`);
+    if (theirSq < minReq && theirSq < other.squad.length) issues.push(`${other.id} would drop below ${minReq} players.`);
+    if (mySq < minReq && mySq < myTeam.squad.length) issues.push(`You would drop below ${minReq} players.`);
+    if (myOS > maxOS && myOS > myTeam.overseasCount) issues.push(`You would have ${myOS} overseas (max ${maxOS}).`);
+    if (theirOS > maxOS && theirOS > other.overseasCount) issues.push(`${other.id} would have ${theirOS} overseas (max ${maxOS}).`);
+    const giveVal = give.reduce((a, p) => a + playerValue(p), 0) + pay;
+    const getVal = get.reduce((a, p) => a + playerValue(p), 0) + ask;
+    return { give, get, pay, ask, mySq, theirSq, myOS, theirOS, myPurse, theirPurse, minReq, maxSq, maxOS, issues, giveVal, getVal };
+  }
+
+  function sideChips(players, cashAmt) {
+    const chips = players.map(p => `<span class="td-chip"><strong>${escapeHtml(p.name)}</strong><em>${p.role} &middot; ${p.ovr}</em></span>`);
+    if (cashAmt) chips.push(`<span class="td-chip cash"><strong class="mono">${cr(cashAmt)}</strong><em>cash</em></span>`);
+    return chips.join('') || '<span class="td-chip ghost">Nothing yet</span>';
+  }
+
+  function renderSummary(myTeam, other) {
+    const box = $('tradeDealPreview');
+    const send = $('btnProposeTrade');
+    if (!box) return;
+    if (!myTeam || !other) {
+      box.innerHTML = '<p class="td-empty">Claim a franchise and pick a partner to build a deal.</p>';
+      if (send) send.disabled = true;
+      return;
+    }
+    const sim = simulate(myTeam, other);
+    const total = Math.max(1, sim.giveVal + sim.getVal);
+    const tilt = sim.giveVal && sim.getVal ? (sim.getVal - sim.giveVal) / Math.max(sim.giveVal, sim.getVal) : 0;
+    const verdict = !sim.giveVal || !sim.getVal ? { k: 'idle', t: 'Add both sides to see the balance' }
+      : tilt > 0.18 ? { k: 'steal', t: 'You win this deal on paper' }
+      : tilt < -0.18 ? { k: 'over', t: 'You are paying over the odds' }
+      : { k: 'fair', t: 'Fair deal' };
+    const aiLine = other.isBot && sim.giveVal && sim.getVal
+      ? `<span class="td-ai ${sim.giveVal >= sim.getVal * 0.92 ? 'yes' : 'no'}">${other.id} AI: ${sim.giveVal >= sim.getVal * 0.92 ? 'likely to accept' : 'likely to say no'}</span>`
+      : '';
+    const chk = (label, ok, txt) => `<li class="${ok ? 'ok' : 'bad'}"><span>${label}</span><strong class="mono">${txt}</strong></li>`;
+    box.innerHTML = `
+      <div class="td-deal" style="--give:${myTeam.color};--get:${other.color}">
+        <div class="td-deal-side">
+          <div class="td-deal-head">${crest(myTeam.id)}<span>You give</span></div>
+          <div class="td-chips">${sideChips(sim.give, sim.pay)}</div>
+        </div>
+        <div class="td-deal-swap" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/></svg></div>
+        <div class="td-deal-side">
+          <div class="td-deal-head">${crest(other.id)}<span>You get</span></div>
+          <div class="td-chips">${sideChips(sim.get, sim.ask)}</div>
+        </div>
+      </div>
+      <div class="td-balance ${verdict.k}">
+        <div class="td-balance-bar"><i style="width:${(sim.giveVal / total) * 100}%"></i></div>
+        <div class="td-balance-line"><strong>${verdict.t}</strong>${aiLine}</div>
+      </div>
+      <div class="td-checks">
+        <ul>
+          <li class="td-checks-title">${myTeam.id} after</li>
+          ${chk('Purse', sim.myPurse >= 0, cr(sim.myPurse))}
+          ${chk('Squad', sim.mySq <= sim.maxSq && !(sim.mySq < sim.minReq && sim.mySq < myTeam.squad.length), `${sim.mySq}/${sim.maxSq}`)}
+          ${chk('Overseas', !(sim.myOS > sim.maxOS && sim.myOS > myTeam.overseasCount), `${sim.myOS}/${sim.maxOS}`)}
+        </ul>
+        <ul>
+          <li class="td-checks-title">${other.id} after</li>
+          ${chk('Purse', sim.theirPurse >= 0, cr(sim.theirPurse))}
+          ${chk('Squad', sim.theirSq <= sim.maxSq && !(sim.theirSq < sim.minReq && sim.theirSq < other.squad.length), `${sim.theirSq}/${sim.maxSq}`)}
+          ${chk('Overseas', !(sim.theirOS > sim.maxOS && sim.theirOS > other.overseasCount), `${sim.theirOS}/${sim.maxOS}`)}
+        </ul>
+      </div>
+      ${sim.issues.length && (sim.give.length || sim.get.length || sim.pay || sim.ask) ? `<p class="td-issue">${escapeHtml(sim.issues[0])}</p>` : ''}`;
+    if (send) {
+      send.disabled = sim.issues.length > 0;
+      send.textContent = other.isBot ? `Send to ${other.id} (AI decides instantly)` : `Send offer to ${other.id}`;
+    }
+  }
+
+  function tradeSide(tr, which) {
+    const players = which === 'from'
+      ? (tr.offerPlayers || (tr.offerPlayerName ? [{ name: tr.offerPlayerName }] : []))
+      : (tr.requestPlayers || (tr.requestPlayerName ? [{ name: tr.requestPlayerName }] : []));
+    const cash = which === 'from' ? tr.cashLakhs : tr.askCashLakhs;
+    const chips = players.map(p => `<span class="td-chip"><strong>${escapeHtml(p.name)}</strong>${p.role ? `<em>${p.role} &middot; ${p.ovr}</em>` : ''}</span>`);
+    if (cash > 0) chips.push(`<span class="td-chip cash"><strong class="mono">${cr(cash)}</strong><em>cash</em></span>`);
+    return chips.join('') || '<span class="td-chip ghost">Nothing</span>';
+  }
+
+  const STATUS_TEXT = { PENDING: 'Waiting', ACCEPTED: 'Done', DECLINED: 'Declined', CANCELLED: 'Cancelled', EXPIRED: 'Expired' };
+
+  function renderLedger(myId) {
+    const all = (state.trades || []).slice().reverse();
+    const inbox = all.filter(tr => tr.status === 'PENDING' && tr.toTeam === myId);
+    if (!myId && activeTradeFilter !== 'ALL') activeTradeFilter = 'ALL';
+    const list = all.filter(tr => activeTradeFilter === 'INBOX' ? (tr.toTeam === myId && tr.status === 'PENDING')
+      : activeTradeFilter === 'SENT' ? tr.fromTeam === myId : true);
+    const done = all.filter(tr => tr.status === 'ACCEPTED').length;
+    if ($('tradeLedgerCount')) $('tradeLedgerCount').textContent = `${plural(done, 'deal')} done`;
+    document.querySelectorAll('#tradeFilterPills .filter-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tfilter === activeTradeFilter);
+      if (btn.dataset.tfilter === 'INBOX') btn.innerHTML = `Inbox${inbox.length ? ` <span class="td-count">${inbox.length}</span>` : ''}`;
+    });
+    const mLedger = document.querySelector('#mobileTradeSeg [data-mtrade="ledger"]');
+    if (mLedger) mLedger.innerHTML = `Offers${inbox.length ? ` <span class="td-count">${inbox.length}</span>` : ''}`;
+    const feed = $('tradeFeedList');
+    if (!feed) return;
+    if (!list.length) {
+      const msg = activeTradeFilter === 'INBOX' ? ['No offers waiting', 'When another manager sends you a deal, it lands here.']
+        : activeTradeFilter === 'SENT' ? ['You haven&rsquo;t sent anything yet', 'Build a deal on the left and send it.']
+        : ['No trades yet', 'Completed and pending deals from every franchise show up here.'];
+      feed.innerHTML = `<div class="td-empty-card"><strong>${msg[0]}</strong><p>${msg[1]}</p></div>`;
+      return;
+    }
+    feed.innerHTML = list.map(tr => {
+      const fromT = state.teams[tr.fromTeam];
+      const toT = state.teams[tr.toTeam];
+      const incoming = tr.status === 'PENDING' && tr.toTeam === myId;
+      const outgoing = tr.status === 'PENDING' && tr.fromTeam === myId;
+      return `
+        <article class="td-offer ${tr.status.toLowerCase()} ${incoming ? 'incoming' : ''}">
+          <header>
+            <span class="td-offer-teams">${crest(tr.fromTeam)}<strong>${tr.fromTeam}</strong><span class="td-arrow">&rarr;</span>${crest(tr.toTeam)}<strong>${tr.toTeam}</strong></span>
+            <span class="td-status ${tr.status.toLowerCase()}">${STATUS_TEXT[tr.status] || tr.status}</span>
+          </header>
+          <div class="td-offer-legs">
+            <div><span class="td-leg-lbl">${tr.fromTeam} gives</span><div class="td-chips">${tradeSide(tr, 'from')}</div></div>
+            <div><span class="td-leg-lbl">${tr.toTeam} gives</span><div class="td-chips">${tradeSide(tr, 'to')}</div></div>
+          </div>
+          ${tr.note ? `<p class="td-offer-note">&ldquo;${escapeHtml(tr.note)}&rdquo;</p>` : ''}
+          <footer>
+            <span class="td-offer-time mono">${escapeHtml(tr.completedAt || tr.createdAt || '')}</span>
+            ${incoming ? `
+              <div class="td-offer-actions">
+                <button type="button" class="btn btn-ghost btn-xs" data-act="decline" data-id="${tr.id}">Decline</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-act="counter" data-id="${tr.id}">Counter</button>
+                <button type="button" class="btn btn-primary btn-xs" data-act="accept" data-id="${tr.id}">Accept</button>
+              </div>` : ''}
+            ${outgoing ? `<div class="td-offer-actions"><button type="button" class="btn btn-ghost btn-xs" data-act="cancel" data-id="${tr.id}">Withdraw offer</button></div>` : ''}
+          </footer>
+        </article>`;
+    }).join('');
+    feed.querySelectorAll('[data-act]').forEach(b => {
+      b.onclick = () => {
+        const tr = (state.trades || []).find(x => x.id === b.dataset.id);
+        if (!tr) return;
+        if (b.dataset.act === 'counter') return loadCounter(tr);
+        const accept = b.dataset.act === 'accept';
+        socket.emit('trade:respond', { tradeId: tr.id, accept }, (res) => {
+          if (!res?.ok && res?.error) return showToast(res.error, 'err');
+          showToast(accept ? 'Deal done. Squads updated.' : b.dataset.act === 'cancel' ? 'Offer withdrawn.' : 'Offer declined.', accept ? 'ok' : 'info');
+        });
+      };
+    });
+  }
+
+  function loadCounter(tr) {
+    TD.partner = tr.fromTeam;
+    TD.give = new Set(tr.requestPlayerIds || (tr.requestPlayerId ? [tr.requestPlayerId] : []));
+    TD.get = new Set(tr.offerPlayerIds || (tr.offerPlayerId ? [tr.offerPlayerId] : []));
+    TD.roleGive = 'ALL'; TD.roleGet = 'ALL';
+    if (tr.cashLakhs > 0) { TD.dir = 'ask'; $('tradeCashLakhs').value = String(tr.cashLakhs); }
+    else if (tr.askCashLakhs > 0) { TD.dir = 'pay'; $('tradeCashLakhs').value = String(tr.askCashLakhs); }
+    else $('tradeCashLakhs').value = '0';
+    document.querySelector('#mobileTradeSeg [data-mtrade="build"]')?.click();
+    renderTradeWindow();
+    document.querySelector('.td-builder')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showToast('Their offer is loaded. Adjust it and send it back.', 'info');
+  }
+
+  window.renderTradeWindow = function renderTradeWindowV17() {
+    if (!state) return;
+    const myId = myTeamId();
+    const myTeam = myId ? state.teams[myId] : null;
+    renderMyStrip(myTeam);
+    renderPartners(myId);
+    const other = TD.partner ? state.teams[TD.partner] : null;
+    if (myTeam) [...TD.give].forEach(id => { if (!myTeam.squad.some(p => p.id === id)) TD.give.delete(id); });
+    if (other) [...TD.get].forEach(id => { if (!other.squad.some(p => p.id === id)) TD.get.delete(id); });
+    if ($('tdGiveTeam')) $('tdGiveTeam').innerHTML = myTeam ? `${crest(myTeam.id)}${myTeam.id}` : '';
+    if ($('tdGetTeam')) $('tdGetTeam').innerHTML = other ? `${crest(other.id)}${other.id}` : '';
+    renderRoleChips('give');
+    renderRoleChips('get');
+    renderSide($('tdGiveList'), myTeam, TD.give, TD.roleGive, 'give', !myTeam);
+    renderSide($('tdGetList'), other, TD.get, TD.roleGet, 'get', !myTeam);
+    document.querySelectorAll('#tdCashDir button').forEach(b => b.classList.toggle('active', b.dataset.dir === TD.dir));
+    renderSummary(myTeam, other);
+    renderLedger(myId);
+  };
+
+  document.querySelectorAll('#tdCashDir button').forEach(b => {
+    b.onclick = () => { TD.dir = b.dataset.dir; renderTradeWindow(); };
+  });
+  $('tradeCashLakhs')?.addEventListener('input', () => renderTradeWindow());
+  document.querySelectorAll('.td-cash [data-cash-step]').forEach(b => {
+    b.onclick = () => {
+      const input = $('tradeCashLakhs');
+      input.value = String(Math.max(0, (Number(input.value) || 0) + Number(b.dataset.cashStep)));
+      renderTradeWindow();
+    };
+  });
+  document.querySelectorAll('.td-cash .cash-chip').forEach(b => {
+    b.onclick = () => {
+      const input = $('tradeCashLakhs');
+      const add = Number(b.dataset.addCash) || 0;
+      input.value = add === 0 ? '0' : String((Number(input.value) || 0) + add);
+      renderTradeWindow();
+    };
+  });
+  document.querySelectorAll('#tradeFilterPills .filter-pill').forEach(b => {
+    b.onclick = () => { activeTradeFilter = b.dataset.tfilter; renderTradeWindow(); };
+  });
+  $('btnProposeTrade')?.addEventListener('click', () => {
+    const myId = myTeamId();
+    if (!myId || !TD.partner) return;
+    const cash = tdCash();
+    const payload = {
+      toTeamId: TD.partner,
+      offerPlayerIds: [...TD.give],
+      requestPlayerIds: [...TD.get],
+      cashLakhs: TD.dir === 'pay' ? cash : 0,
+      askCashLakhs: TD.dir === 'ask' ? cash : 0,
+      note: $('tdNote')?.value || ''
+    };
+    const btn = $('btnProposeTrade');
+    btn.disabled = true;
+    socket.emit('trade:propose', payload, (res) => {
+      btn.disabled = false;
+      if (!res?.ok) { showToast(res?.error || 'That offer could not be sent.', 'err'); renderTradeWindow(); return; }
+      showToast(res.autoAccepted ? `${TD.partner} accepted. Deal done.` : `Offer sent to ${TD.partner}.`, 'ok');
+      TD.give.clear(); TD.get.clear();
+      $('tradeCashLakhs').value = '0';
+      if ($('tdNote')) $('tdNote').value = '';
+      renderTradeWindow();
+    });
+  });
+
+  /* ---------------------------------------------------------------------------
+     MATCH SHEET: XI in batting order, C / VC, impact subs, bowling plan
+  --------------------------------------------------------------------------- */
+  let pickedViceId = null;
+  let xbRole = 'ALL';
+  const SLOT_HINT = ['Opener', 'Opener', 'No. 3', 'Middle order', 'Middle order', 'Finisher', 'Finisher', 'Lower order', 'Tail', 'Tail', 'Tail'];
+  const XB_FILTERS = [['ALL', 'All'], ['BAT', 'Batters'], ['WK', 'Keepers'], ['AR', 'All-rounders'], ['BOWL', 'Bowlers'], ['OS', 'Overseas']];
+
+  function bowlStyle(p) {
+    const st = String(p.style || '');
+    if (st.includes('/')) { const b = st.split('/').slice(1).join('/').trim(); return /WK/i.test(b) ? '' : b; }
+    return p.role === 'BOWL' ? st : '';
+  }
+  const canBowl = (p) => p.role === 'BOWL' || p.role === 'AR' || Boolean(bowlStyle(p));
+  const isSpin = (p) => /OB|LB|SLA|LALC|Mystery|Leg|Off|Ambi/i.test(bowlStyle(p)) || (p.tags || []).some(t => /Spin|Leggie|Googly/i.test(t));
+
+  // Impact subs: four from the bench, but only Indian players count once the XI
+  // already has four overseas. A thin bench lowers the requirement (server mirrors this).
+  function xbLimits(team, xiIds) {
+    const reqXI = Math.min(11, team.squad.length);
+    const ids = new Set(xiIds || (team.xiLocked ? (team.selectedXI || []).map(p => Number(p?.id ?? p)) : pickedXIOrder));
+    const osXI = team.squad.filter(p => ids.has(p.id) && p.overseas).length;
+    const bench = team.squad.filter(p => !ids.has(p.id));
+    const eligible = osXI >= 4 ? bench.filter(p => !p.overseas).length : bench.length;
+    const reqImp = Math.min(4, Math.max(0, team.squad.length - reqXI), eligible);
+    const indAvail = team.squad.filter(p => !p.overseas).length;
+    const maxOv = Math.max(4, reqXI - indAvail);
+    return { reqXI, reqImp, maxOv };
+  }
+
+  function xbView(team) {
+    if (team.xiLocked) {
+      const plan = team.bowlingPlan || {};
+      const ids = (arr) => new Set((arr || []).map(x => Number(x?.id ?? x)));
+      return {
+        locked: true,
+        xi: (team.selectedXI || []).map(x => team.squad.find(p => p.id === x.id) || x),
+        imp: (team.selectedImpactSubs || []).map(x => team.squad.find(p => p.id === x.id) || x),
+        cap: team.captain?.id ?? null,
+        vc: team.viceCaptain?.id ?? null,
+        plan: { powerplay: ids(plan.powerplay), middle: ids(plan.middle), death: ids(plan.death) }
+      };
+    }
+    const byId = new Map(team.squad.map(p => [p.id, p]));
+    pickedXIOrder = pickedXIOrder.filter(id => byId.has(id));
+    [...pickedImpactIds].forEach(id => { if (!byId.has(id) || pickedXIOrder.includes(id)) pickedImpactIds.delete(id); });
+    if (pickedCaptainId !== null && !pickedXIOrder.includes(pickedCaptainId)) pickedCaptainId = null;
+    if (pickedViceId !== null && (!pickedXIOrder.includes(pickedViceId) || pickedViceId === pickedCaptainId)) pickedViceId = null;
+    return {
+      locked: false,
+      xi: pickedXIOrder.map(id => byId.get(id)),
+      imp: [...pickedImpactIds].map(id => byId.get(id)).filter(Boolean),
+      cap: pickedCaptainId,
+      vc: pickedViceId,
+      plan: pickedBowlingPlan
+    };
+  }
+
+  function xbMeters(team, v, lim) {
+    const os = v.xi.filter(p => p.overseas).length;
+    const wk = v.xi.some(p => p.role === 'WK');
+    const bowlOpts = v.xi.filter(p => p.role === 'BOWL' || p.role === 'AR').length;
+    const pool = [...v.xi];
+    const bestImp = [...v.imp].sort((a, b) => b.ovr - a.ovr)[0];
+    if (bestImp) pool.push(bestImp);
+    const avg = pool.length ? (pool.reduce((a, p) => a + p.ovr, 0) / pool.length) : 0;
+    const roles = ['BAT', 'WK', 'AR', 'BOWL'].map(r => `${v.xi.filter(p => p.role === r).length} ${r}`).join(' &middot; ');
+    const items = [
+      { k: 'XI', v: `${v.xi.length}/${lim.reqXI}`, s: v.xi.length === lim.reqXI ? 'ok' : 'todo' },
+      { k: 'Overseas', v: `${os}/4`, s: os > lim.maxOv ? 'bad' : os === 4 ? 'full' : 'ok' },
+      { k: 'Keeper', v: wk ? 'In' : 'None', s: wk ? 'ok' : 'warn' },
+      { k: 'Bowling options', v: String(bowlOpts), s: bowlOpts >= 5 ? 'ok' : 'warn' },
+      { k: 'Captain', v: v.cap ? 'Set' : 'None', s: v.cap ? 'ok' : 'todo' },
+      { k: 'Vice-captain', v: v.vc ? 'Set' : 'Optional', s: v.vc ? 'ok' : 'idle' },
+      { k: 'Impact subs', v: `${v.imp.length}/${lim.reqImp}`, s: v.imp.length === lim.reqImp ? 'ok' : 'todo' }
+    ];
+    $('xbMeters').innerHTML = items.map(i => `<div class="xb-meter ${i.s}"><span>${i.k}</span><strong class="mono">${i.v}</strong></div>`).join('');
+    $('xbStrength').innerHTML = pool.length ? `<span>XII average</span><strong class="mono">${avg.toFixed(1)}</strong>` : '';
+    if ($('xbRoleMix')) $('xbRoleMix').innerHTML = v.xi.length ? roles : '';
+    $('xbImpactCount').textContent = `${v.imp.length} / ${lim.reqImp}`;
+  }
+
+  function xbPool(team, v, lim) {
+    $('xbFilters').innerHTML = XB_FILTERS.map(([k, l]) => `<button type="button" class="${xbRole === k ? 'active' : ''}" data-f="${k}">${l}</button>`).join('');
+    $('xbFilters').querySelectorAll('button').forEach(b => { b.onclick = () => { xbRole = b.dataset.f; renderSelectXI(); }; });
+    const xiPos = new Map(v.xi.map((p, i) => [p.id, i]));
+    const impSet = new Set(v.imp.map(p => p.id));
+    const rows = [...team.squad].sort(byRoleThenOvr).filter(p => xbRole === 'ALL' || (xbRole === 'OS' ? p.overseas : p.role === xbRole));
+    $('xiSquadGrid').innerHTML = rows.map(p => {
+      const inXI = xiPos.has(p.id);
+      const inImp = impSet.has(p.id);
+      const tag = inXI ? `<span class="xb-pc-state xi">#${xiPos.get(p.id) + 1}</span>` : (inImp && v.locked) ? '<span class="xb-pc-state sub">Sub</span>' : '<span class="xb-pc-state"></span>';
+      return `
+        <div class="xb-pc ${inXI ? 'in-xi' : ''} ${inImp ? 'in-sub' : ''}" data-pid="${p.id}" role="button" tabindex="0" aria-pressed="${inXI}">
+          <span class="xb-role r-${p.role}">${p.role}</span>
+          <span class="xb-pc-main"><strong>${escapeHtml(p.name)}</strong><span>${escapeHtml(p.country)}${p.overseas ? ' &middot; Overseas' : ''} &middot; ${escapeHtml(p.style || '')}${p.form === 'HOT' ? ' &middot; <b class="xb-hot">In form</b>' : ''}</span></span>
+          <span class="xb-ovr mono">${p.ovr}</span>
+          ${v.locked ? tag : `${tag}<button type="button" class="xb-subbtn ${inImp ? 'on' : ''}" data-sub="${p.id}" ${inXI ? 'disabled' : ''} aria-label="${inImp ? 'Remove from' : 'Add to'} impact subs">${inImp ? 'Sub &#10003;' : '+ Sub'}</button>`}
+        </div>`;
+    }).join('');
+    if (v.locked) return;
+    $('xiSquadGrid').querySelectorAll('.xb-pc').forEach(card => {
+      const act = () => toggleXI(team, Number(card.dataset.pid), lim);
+      card.onclick = (e) => { if (!e.target.closest('.xb-subbtn')) act(); };
+      card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } };
+    });
+    $('xiSquadGrid').querySelectorAll('.xb-subbtn').forEach(b => {
+      b.onclick = (e) => { e.stopPropagation(); toggleImpact(team, Number(b.dataset.sub), lim); };
+    });
+  }
+
+  function toggleXI(team, pid, lim) {
+    const p = team.squad.find(x => x.id === pid);
+    if (!p) return;
+    if (pickedXIOrder.includes(pid)) {
+      pickedXIOrder = pickedXIOrder.filter(id => id !== pid);
+      ['powerplay', 'middle', 'death'].forEach(k => pickedBowlingPlan[k].delete(pid));
+    } else {
+      if (pickedXIOrder.length >= lim.reqXI) return showToast('Your XI is full. Remove someone first, or add them as a sub.', 'info');
+      const os = pickedXIOrder.filter(id => team.squad.find(x => x.id === id)?.overseas).length;
+      if (p.overseas && os >= lim.maxOv) return showToast('Four overseas players is the limit in the XI.', 'err');
+      pickedImpactIds.delete(pid);
+      pickedXIOrder.push(pid);
+      if (p.overseas && os + 1 >= 4) {
+        const osSubs = [...pickedImpactIds].filter(id => team.squad.find(x => x.id === id)?.overseas);
+        if (osSubs.length) {
+          osSubs.forEach(id => pickedImpactIds.delete(id));
+          showToast(`Four overseas in the XI, so subs must be Indian. Removed ${osSubs.length} overseas sub${osSubs.length === 1 ? '' : 's'}.`, 'info');
+        }
+      }
+      const lim2 = xbLimits(team);
+      if (pickedXIOrder.length === lim2.reqXI && pickedImpactIds.size < lim2.reqImp) showToast('XI complete. Now pick your impact subs.', 'ok');
+    }
+    renderSelectXI();
+  }
+
+  function toggleImpact(team, pid, lim) {
+    const p = team.squad.find(x => x.id === pid);
+    if (!p || pickedXIOrder.includes(pid)) return;
+    if (pickedImpactIds.has(pid)) pickedImpactIds.delete(pid);
+    else {
+      if (pickedImpactIds.size >= lim.reqImp) return showToast(`Only ${lim.reqImp} impact subs allowed.`, 'info');
+      const osXI = pickedXIOrder.filter(id => team.squad.find(x => x.id === id)?.overseas).length;
+      if (p.overseas && osXI >= 4) return showToast('With four overseas in the XI, every impact sub must be Indian.', 'err');
+      pickedImpactIds.add(pid);
+    }
+    renderSelectXI();
+  }
+
+  function xbSheet(team, v, lim) {
+    const list = $('xiBattingOrderList');
+    const rows = [];
+    for (let i = 0; i < lim.reqXI; i++) {
+      const p = v.xi[i];
+      if (!p) { rows.push(`<li class="xb-row empty"><span class="xb-slot mono">${i + 1}</span><span class="xb-row-hint">${SLOT_HINT[i] || 'Player'}</span></li>`); continue; }
+      const isC = v.cap === p.id;
+      const isVC = v.vc === p.id;
+      rows.push(`
+        <li class="xb-row ${isC ? 'is-c' : ''}" data-pid="${p.id}" ${v.locked ? '' : 'draggable="true"'}>
+          <span class="xb-slot mono">${i + 1}</span>
+          <span class="xb-row-main"><strong>${escapeHtml(p.name)}${isC ? ' <b class="xb-badge c">C</b>' : ''}${isVC ? ' <b class="xb-badge vc">VC</b>' : ''}</strong><span>${SLOT_HINT[i] || ''} &middot; ${ROLE_LABEL[p.role] || p.role}${p.overseas ? ' &middot; Overseas' : ''}</span></span>
+          <span class="xb-ovr mono">${p.ovr}</span>
+          ${v.locked ? '' : `
+          <span class="xb-row-tools">
+            <button type="button" class="xb-lead ${isC ? 'on' : ''}" data-cap="${p.id}" aria-pressed="${isC}" title="Captain (leadership ${p.captaincy || 60})">C</button>
+            <button type="button" class="xb-lead vc ${isVC ? 'on' : ''}" data-vc="${p.id}" aria-pressed="${isVC}" title="Vice-captain">VC</button>
+            <button type="button" class="xb-move" data-move="-1" data-i="${i}" aria-label="Move up" ${i === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+            <button type="button" class="xb-move" data-move="1" data-i="${i}" aria-label="Move down" ${i === v.xi.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+            <button type="button" class="xb-x" data-x="${p.id}" aria-label="Remove ${escapeHtml(p.name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          </span>`}
+        </li>`);
+    }
+    list.innerHTML = rows.join('');
+    const imp = $('xbImpactList');
+    const impRows = [];
+    for (let i = 0; i < lim.reqImp; i++) {
+      const p = v.imp[i];
+      impRows.push(p
+        ? `<div class="xb-imp"><span class="xb-role r-${p.role}">${p.role}</span><strong>${escapeHtml(p.name)}</strong><span class="xb-ovr mono">${p.ovr}</span>${v.locked ? '' : `<button type="button" class="xb-x" data-unsub="${p.id}" aria-label="Remove sub"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`}</div>`
+        : '<div class="xb-imp empty">Pick a sub from the squad</div>');
+    }
+    imp.innerHTML = impRows.join('');
+    if (v.locked) return;
+    list.querySelectorAll('[data-cap]').forEach(b => { b.onclick = () => { const id = Number(b.dataset.cap); pickedCaptainId = pickedCaptainId === id ? null : id; if (pickedViceId === id) pickedViceId = null; renderSelectXI(); }; });
+    list.querySelectorAll('[data-vc]').forEach(b => { b.onclick = () => { const id = Number(b.dataset.vc); pickedViceId = pickedViceId === id ? null : id; if (pickedCaptainId === id) pickedCaptainId = null; renderSelectXI(); }; });
+    list.querySelectorAll('[data-move]').forEach(b => {
+      b.onclick = () => {
+        const i = Number(b.dataset.i); const j = i + Number(b.dataset.move);
+        if (j < 0 || j >= pickedXIOrder.length) return;
+        [pickedXIOrder[i], pickedXIOrder[j]] = [pickedXIOrder[j], pickedXIOrder[i]];
+        renderSelectXI();
+      };
+    });
+    list.querySelectorAll('[data-x]').forEach(b => { b.onclick = () => toggleXI(team, Number(b.dataset.x), lim); });
+    imp.querySelectorAll('[data-unsub]').forEach(b => { b.onclick = () => toggleImpact(team, Number(b.dataset.unsub), lim); });
+    // Drag to reorder (desktop)
+    let dragId = null;
+    list.querySelectorAll('.xb-row[draggable]').forEach(row => {
+      row.addEventListener('dragstart', (e) => { dragId = Number(row.dataset.pid); row.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+      row.addEventListener('dragend', () => { row.classList.remove('dragging'); list.querySelectorAll('.drop-target').forEach(r => r.classList.remove('drop-target')); });
+      row.addEventListener('dragover', (e) => { e.preventDefault(); row.classList.add('drop-target'); });
+      row.addEventListener('dragleave', () => row.classList.remove('drop-target'));
+      row.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const target = Number(row.dataset.pid);
+        if (!dragId || dragId === target) return;
+        const from = pickedXIOrder.indexOf(dragId);
+        const to = pickedXIOrder.indexOf(target);
+        pickedXIOrder.splice(from, 1);
+        pickedXIOrder.splice(to, 0, dragId);
+        renderSelectXI();
+      });
+    });
+  }
+
+  function xbBowling(team, v) {
+    const grid = $('xiBowlingOrderList');
+    const pool = [...v.xi, ...v.imp].filter(canBowl).sort((a, b) => (a.role === 'BOWL' ? 0 : 1) - (b.role === 'BOWL' ? 0 : 1) || b.ovr - a.ovr);
+    const phases = [['powerplay', 'Powerplay'], ['middle', 'Middle'], ['death', 'Death']];
+    if (!pool.length) { grid.innerHTML = '<p class="td-empty">Add bowlers or all-rounders to your XI to plan the overs.</p>'; return; }
+    const count = (k) => pool.filter(p => v.plan[k].has(p.id)).length;
+    grid.innerHTML = `
+      <div class="xb-bowl-row head"><span>Bowler</span>${phases.map(([k, l]) => `<span class="${count(k) >= 2 && count(k) <= 4 ? 'ok' : ''}">${l}<em>${count(k)}</em></span>`).join('')}</div>
+      ${pool.map(p => {
+        const sub = v.imp.some(x => x.id === p.id);
+        const kind = isSpin(p) ? 'Spin' : bowlStyle(p) ? 'Pace' : 'Part-time';
+        return `<div class="xb-bowl-row">
+          <span class="xb-bowl-name"><strong>${escapeHtml(p.name)}</strong><em>${kind}${sub ? ' &middot; sub' : ''} &middot; ${p.ovr}</em></span>
+          ${phases.map(([k]) => `<button type="button" class="xb-ph ${v.plan[k].has(p.id) ? 'on' : ''}" data-ph="${k}" data-pid="${p.id}" aria-pressed="${v.plan[k].has(p.id)}" ${v.locked ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></button>`).join('')}
+        </div>`;
+      }).join('')}`;
+    if (v.locked) return;
+    grid.querySelectorAll('.xb-ph').forEach(b => {
+      b.onclick = () => {
+        const set = pickedBowlingPlan[b.dataset.ph];
+        const id = Number(b.dataset.pid);
+        if (set.has(id)) set.delete(id); else set.add(id);
+        renderSelectXI();
+      };
+    });
+  }
+
+  function xbLockbar(team, v, lim) {
+    const btn = $('btnLockXI');
+    const hint = $('xbLockHint');
+    if (v.locked) {
+      btn.disabled = true;
+      btn.textContent = 'Match sheet locked';
+      hint.innerHTML = `<strong>Locked.</strong> ${team.captain?.name ? `Captain ${escapeHtml(team.captain.name)}. ` : ''}Waiting for the other managers.`;
+      return;
+    }
+    const need = [];
+    if (v.xi.length < lim.reqXI) need.push(`${lim.reqXI - v.xi.length} more in the XI`);
+    if (v.imp.length < lim.reqImp) need.push(`${lim.reqImp - v.imp.length} impact sub${lim.reqImp - v.imp.length === 1 ? '' : 's'}`);
+    if (!v.cap) need.push('a captain');
+    btn.disabled = need.length > 0;
+    btn.textContent = need.length ? 'Lock match sheet' : 'Lock match sheet';
+    hint.innerHTML = need.length ? `Still need ${need.join(', ')}.` : '<strong>Ready.</strong> Locking is final for this auction.';
+  }
+
+  window.renderSelectXI = function renderSelectXIV17() {
+    if (!state) return;
+    const teams = Object.values(state.teams).filter(t => t.squad.length > 0);
+    $('xiStatusBar').innerHTML = teams.map(t => `
+      <span class="xi-team-pill ${t.xiLocked ? 'locked' : ''}" title="${escapeHtml(t.ownerName || 'AI')}">
+        ${crest(t.id)}<strong>${t.id}</strong><em>${t.xiLocked ? 'Locked' : 'Picking'}</em>
+      </span>`).join('');
+    const myId = myTeamId();
+    const team = myId ? state.teams[myId] : null;
+    const wrap = $('xiBuilderWrap');
+    if (!team || team.squad.length === 0) {
+      wrap.classList.add('is-watching');
+      $('xiSquadGrid').innerHTML = '';
+      $('xbMeters').innerHTML = '<div class="xb-watch">You&rsquo;re watching. Managers are locking in their match sheets.</div>';
+      return;
+    }
+    wrap.classList.remove('is-watching');
+    const lim = xbLimits(team);
+    const v = xbView(team);
+    $('xiTeamTitle').textContent = `${team.id} squad`;
+    $('xiCounters').textContent = v.locked ? 'Your match sheet is locked.' : `Tap to add to the XI. ${team.squad.length} players.`;
+    xbMeters(team, v, lim);
+    xbPool(team, v, lim);
+    xbSheet(team, v, lim);
+    xbBowling(team, v);
+    xbLockbar(team, v, lim);
+  };
+
+  document.querySelectorAll('#xbMobileSeg .seg-btn').forEach(b => {
+    b.onclick = () => {
+      $('viewSelectXI').setAttribute('data-mxi', b.dataset.mxi);
+      document.querySelectorAll('#xbMobileSeg .seg-btn').forEach(x => x.classList.toggle('active', x === b));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+  });
+
+  $('btnAutoPickXI')?.addEventListener('click', () => {
+    const team = state?.teams?.[myTeamId()];
+    if (!team || team.xiLocked) return;
+    const lim = xbLimits(team);
+    const sorted = [...team.squad].sort((a, b) => b.ovr - a.ovr);
+    const xi = []; let os = 0;
+    const add = (p) => { if (!p || xi.includes(p) || xi.length >= lim.reqXI) return; if (p.overseas && os >= lim.maxOv) return; xi.push(p); if (p.overseas) os++; };
+    add(sorted.find(p => p.role === 'WK'));
+    sorted.filter(p => p.role === 'BAT').slice(0, 4).forEach(add);
+    sorted.filter(p => p.role === 'AR').slice(0, 2).forEach(add);
+    sorted.filter(p => p.role === 'BOWL').slice(0, 4).forEach(add);
+    sorted.forEach(add);
+    const batOrder = (p) => p.role === 'BOWL' ? 3 : p.role === 'AR' ? 2 : 1;
+    xi.sort((a, b) => batOrder(a) - batOrder(b) || b.ovr - a.ovr);
+    pickedXIOrder = xi.map(p => p.id);
+    pickedImpactIds = new Set();
+    const limSubs = xbLimits(team, pickedXIOrder);
+    sorted.filter(p => !xi.includes(p) && !(p.overseas && os >= 4)).slice(0, limSubs.reqImp).forEach(p => pickedImpactIds.add(p.id));
+    const leaders = [...xi].sort((a, b) => (b.captaincy || 60) - (a.captaincy || 60));
+    pickedCaptainId = leaders[0]?.id ?? null;
+    pickedViceId = leaders[1]?.id ?? null;
+    const bowlers = xi.filter(canBowl).sort((a, b) => b.ovr - a.ovr);
+    const pace = bowlers.filter(p => !isSpin(p));
+    const spin = bowlers.filter(isSpin);
+    pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
+    (pace.length ? pace : bowlers).slice(0, 3).forEach(p => pickedBowlingPlan.powerplay.add(p.id));
+    (spin.length >= 2 ? spin : bowlers.slice(1)).slice(0, 3).forEach(p => pickedBowlingPlan.middle.add(p.id));
+    (pace.length ? pace : bowlers).slice(0, 3).forEach(p => pickedBowlingPlan.death.add(p.id));
+    renderSelectXI();
+    showToast('Best XII picked. Tweak anything you like.', 'ok');
+  });
+
+  $('btnClearXI')?.addEventListener('click', () => {
+    pickedXIOrder = []; pickedImpactIds = new Set(); pickedCaptainId = null; pickedViceId = null;
+    pickedBowlingPlan = { powerplay: new Set(), middle: new Set(), death: new Set() };
+    renderSelectXI();
+  });
+
+  $('btnLockXI')?.addEventListener('click', () => {
+    if (!pickedCaptainId) return showToast('Pick a captain first. Tap C next to a player.', 'err');
+    if (!confirm('Lock your match sheet? You can’t change it after this.')) return;
+    socket.emit('team:submitXI', {
+      xiIds: pickedXIOrder,
+      impactSubIds: [...pickedImpactIds],
+      captainId: pickedCaptainId,
+      viceCaptainId: pickedViceId,
+      bowlingPlan: { powerplay: [...pickedBowlingPlan.powerplay], middle: [...pickedBowlingPlan.middle], death: [...pickedBowlingPlan.death] }
+    }, (res) => {
+      if (!res?.ok && res?.error) return showToast(res.error, 'err');
+      showToast('Match sheet locked.', 'ok');
+    });
+  });
+
+  $('btnForceRatings')?.addEventListener('click', () => {
+    if (!confirm('Rate every franchise now? Teams that haven’t locked will be auto-picked. Only you see the results until you publish.')) return;
+    socket.emit('host:finalizeRatings');
+  });
+
+  /* ---------------------------------------------------------------------------
+     FINAL STANDINGS
+  --------------------------------------------------------------------------- */
+  const PHASES = [
+    ['ppBat', 'PP bat', 'Powerplay batting'], ['midBat', 'Mid bat', 'Middle-overs batting'], ['deathBat', 'Death bat', 'Death batting'],
+    ['ppBowl', 'PP bowl', 'Powerplay bowling'], ['midBowl', 'Mid bowl', 'Middle-overs bowling'], ['deathBowl', 'Death bowl', 'Death bowling']
+  ];
+  const HONOUR_ICON = {
+    moneyball: '<path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+    bigSpender: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+    steal: '<path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
+    splurge: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    war: '<path d="m14.5 12.5-8 8a2.12 2.12 0 0 1-3-3l8-8"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/>',
+    paddle: '<path d="M18 11V6a2 2 0 0 0-4 0v1"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+    ppBat: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+    deathBowl: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    midBowl: '<path d="M21 12a9 9 0 1 1-6.22-8.56"/><path d="M21 3v6h-6"/>',
+    deathBat: '<path d="M12 2v8"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="M16 18a4 4 0 0 0-8 0"/>',
+    armband: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    bench: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    hawk: '<path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/>'
+  };
+  let stExpanded = null;
+
+  function isLightTeam(id) {
+    const f = FRANCHISE_MAP[id];
+    if (!f) return false;
+    const [r, g, b] = hexToRgb(f.color);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
+  }
+  function gradeClass(g) { return 'g-' + String(g || 'C').replace('+', 'p'); }
+  function ring(score, color, size = 120) {
+    const r = (size - 12) / 2;
+    const c = 2 * Math.PI * r;
+    const off = c * (1 - Math.max(0, Math.min(100, score)) / 100);
+    return `<svg class="st-ring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="st-ring-track"/>
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="st-ring-fill" style="stroke:${color};stroke-dasharray:${c};--off:${off}"/>
+    </svg>`;
+  }
+
+  function sortedList(r) {
+    const byId = new Map(r.rankings.map(t => [t.teamId, t]));
+    let list = [...r.rankings];
+    if (activeRatingSort === 'playing12') {
+      list = (r.playing12Order || []).length === list.length ? r.playing12Order.map(id => byId.get(id)).filter(Boolean) : list.sort((a, b) => b.playing12Rating - a.playing12Rating);
+    } else if (activeRatingSort === 'squad') {
+      list = (r.squadOrder || []).length === list.length ? r.squadOrder.map(id => byId.get(id)).filter(Boolean) : list.sort((a, b) => b.squadDepthRating - a.squadDepthRating);
+    } else if (activeRatingSort === 'value') {
+      list.sort((a, b) => (b.metrics?.value || 0) - (a.metrics?.value || 0));
+    }
+    return list;
+  }
+
+  function scoreOf(t) {
+    return activeRatingSort === 'playing12' ? [t.playing12Rating, t.playing12Grade]
+      : activeRatingSort === 'squad' ? [t.squadDepthRating, t.squadGrade]
+      : activeRatingSort === 'value' ? [t.metrics?.value || 0, null]
+      : [t.overall, t.grade];
+  }
+
+  function renderChampion(t) {
+    const el = $('stChampion');
+    if (!t) { el.innerHTML = ''; return; }
+    const a = t.auction || {};
+    el.style.setProperty('--team-color', t.color || 'var(--accent)');
+    el.classList.toggle('is-light', isLightTeam(t.teamId));
+    el.innerHTML = `
+      <div class="st-champ-glow" aria-hidden="true"></div>
+      <div class="st-champ-main">
+        <span class="st-champ-kicker">${activeRatingSort === 'combined' ? 'Champions' : 'Top of this board'}</span>
+        <div class="st-champ-crest">${crest(t.teamId, 'lg')}</div>
+        <h3>${escapeHtml(t.teamName)}</h3>
+        <div class="st-champ-owner">${renderAvatarHtml(t.ownerName, t.ownerPicture, 'mgr-avatar-sm')}<span>${escapeHtml(t.ownerName)}</span></div>
+        ${t.identity ? `<p class="st-identity"><strong>${escapeHtml(t.identity.label)}.</strong> ${escapeHtml(t.identity.line)}</p>` : ''}
+      </div>
+      <div class="st-champ-score">
+        <div class="st-ring-wrap">${ring(t.overall, t.color || 'var(--accent)', 168)}<div class="st-ring-num"><strong class="mono">${t.overall}</strong><span>Overall</span></div></div>
+        <span class="st-grade ${gradeClass(t.grade)}">${t.grade}</span>
+      </div>
+      <dl class="st-champ-stats">
+        <div><dt>Playing XII</dt><dd class="mono">${t.playing12Rating}</dd></div>
+        <div><dt>Squad depth</dt><dd class="mono">${t.squadDepthRating}</dd></div>
+        <div><dt>Captain</dt><dd>${escapeHtml(t.captain?.name || '—')}</dd></div>
+        <div><dt>Spent</dt><dd class="mono">${cr(a.spent ?? t.spentLakhs)}</dd></div>
+      </dl>`;
+  }
+
+  function renderPodium(list) {
+    const el = $('ratingsPodium');
+    const top = list.slice(0, 3);
+    if (top.length < 2) { el.innerHTML = ''; return; }
+    const order = top.length === 3 ? [top[1], top[0], top[2]] : [top[1], top[0]];
+    el.innerHTML = order.map(t => {
+      const pos = list.indexOf(t) + 1;
+      const [score, grade] = scoreOf(t);
+      return `
+        <div class="st-pod p${pos}" style="--team-color:${t.color}">
+          <div class="st-pod-top">${crest(t.teamId, 'md')}<strong>${t.teamId}</strong><span>${escapeHtml(t.ownerName)}</span></div>
+          <div class="st-pod-block"><span class="st-pod-pos">${pos}</span><strong class="mono">${score}</strong>${grade ? `<em class="st-grade ${gradeClass(grade)}">${grade}</em>` : '<em class="st-grade">value</em>'}</div>
+        </div>`;
+    }).join('');
+  }
+
+  function phaseBars(t, compact) {
+    const ph = t.phases || {};
+    return PHASES.map(([k, short, long]) => {
+      const v = ph[k] || 0;
+      const pct = Math.max(0, Math.min(1, (v - 40) / 59));
+      return compact
+        ? `<i class="st-spark ${k.includes('Bowl') ? 'bowl' : 'bat'}" style="--h:${pct}" title="${long}: ${v}"></i>`
+        : `<div class="st-phase"><span>${long}</span><div class="st-phase-bar ${k.includes('Bowl') ? 'bowl' : 'bat'}"><i style="transform:scaleX(${pct})"></i></div><strong class="mono">${v}</strong></div>`;
+    }).join('');
+  }
+
+  function detailHtml(t, canEdit, idx, len) {
+    const a = t.auction || {};
+    const at = t.attack || {};
+    const xi = t.bestXI || [];
+    const subs = t.impactSubs || (t.impactSub ? [t.impactSub] : []);
+    const capId = t.captain?.id; const vcId = t.viceCaptain?.id;
+    return `
+      <div class="st-detail">
+        <div class="st-col">
+          <h4>Phase ratings</h4>
+          ${phaseBars(t, false)}
+          <div class="st-attack">
+            <span><strong>${at.pace ?? 0}</strong> pace</span><span><strong>${at.spin ?? 0}</strong> spin</span>
+            <span><strong>${at.leftArm ?? 0}</strong> left-arm</span><span><strong>${at.leftBat ?? 0}</strong> left-handers in top 7</span>
+          </div>
+        </div>
+        <div class="st-col">
+          <h4>Playing XII</h4>
+          <ol class="st-xi">
+            ${xi.map(p => `<li><span class="mono">${xi.indexOf(p) + 1}</span><strong>${escapeHtml(p.name)}${p.id === capId ? ' <b class="xb-badge c">C</b>' : ''}${p.id === vcId ? ' <b class="xb-badge vc">VC</b>' : ''}</strong><em>${p.role}${p.overseas ? ' &middot; OS' : ''}</em><span class="mono">${p.ovr}</span></li>`).join('')}
+          </ol>
+          ${subs.length ? `<p class="st-subs"><span>Impact subs</span> ${subs.map(p => escapeHtml(p.name)).join(', ')}</p>` : ''}
+        </div>
+        <div class="st-col">
+          <h4>Auction report card</h4>
+          <dl class="st-report">
+            <div><dt>Spent</dt><dd class="mono">${cr(a.spent)}</dd></div>
+            <div><dt>Average buy</dt><dd class="mono">${cr(a.avgPrice)}</dd></div>
+            <div><dt>Paid vs base</dt><dd class="mono">${a.premiumPct || 0}%</dd></div>
+            <div><dt>Stars (90+)</dt><dd class="mono">${a.stars || 0}</dd></div>
+            <div><dt>Paddles raised</dt><dd class="mono">${a.paddles || 0}</dd></div>
+            <div><dt>Trades done</dt><dd class="mono">${a.tradesDone || 0}</dd></div>
+          </dl>
+          ${a.biggestBuy ? `<p class="st-callout"><span>Biggest buy</span><strong>${escapeHtml(a.biggestBuy.name)}</strong><em class="mono">${cr(a.biggestBuy.price)}</em></p>` : ''}
+          ${a.bestValue ? `<p class="st-callout good"><span>Best value</span><strong>${escapeHtml(a.bestValue.name)}</strong><em class="mono">OVR ${a.bestValue.ovr} &middot; ${cr(a.bestValue.price)}</em></p>` : ''}
+          <div class="st-notes">
+            ${(t.strengths || []).slice(0, 3).map(s => `<p class="plus">${escapeHtml(s)}</p>`).join('')}
+            ${(t.gaps || []).slice(0, 2).map(s => `<p class="minus">${escapeHtml(s)}</p>`).join('')}
+          </div>
+          <div class="st-detail-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-share="${t.teamId}">Share card</button>
+            ${canEdit ? `<button type="button" class="btn btn-ghost btn-sm" data-move="up" data-team="${t.teamId}" ${idx === 0 ? 'disabled' : ''}>Move up</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-move="down" data-team="${t.teamId}" ${idx === len - 1 ? 'disabled' : ''}>Move down</button>` : ''}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderBoard(r, list) {
+    const canEdit = isHost() && !state.ratingsPublished && activeRatingSort !== 'value';
+    const el = $('rankingsList');
+    el.innerHTML = list.map((t, i) => {
+      const [score, grade] = scoreOf(t);
+      const ai = activeRatingSort === 'combined' ? t.aiRank : activeRatingSort === 'playing12' ? t.origPlaying12Rank : activeRatingSort === 'squad' ? t.origSquadRank : null;
+      const move = r.hostReordered && ai && ai !== i + 1 ? `<em class="st-move ${ai > i + 1 ? 'up' : 'down'}">${ai > i + 1 ? '&uarr;' : '&darr;'}${Math.abs(ai - (i + 1))}</em>` : '';
+      const open = stExpanded === t.teamId;
+      const mine = t.teamId === myTeamId();
+      return `
+        <article class="st-row ${open ? 'open' : ''} ${mine ? 'mine' : ''}" style="--team-color:${t.color}">
+          <button type="button" class="st-row-main" data-expand="${t.teamId}" aria-expanded="${open}">
+            <span class="st-rank mono">${i + 1}${move}</span>
+            <span class="st-team">${crest(t.teamId, 'sm')}<span><strong>${escapeHtml(t.teamName)}${mine ? ' <b class="st-you">You</b>' : ''}</strong><em>${escapeHtml(t.ownerName)}${t.identity ? ` &middot; ${escapeHtml(t.identity.label)}` : ''}</em></span></span>
+            <span class="st-sparks" aria-label="Phase ratings">${phaseBars(t, true)}</span>
+            <span class="st-num mono">${t.playing12Rating}</span>
+            <span class="st-num mono">${t.squadDepthRating}</span>
+            <span class="st-score"><strong class="mono">${score}</strong>${grade ? `<em class="st-grade ${gradeClass(grade)}">${grade}</em>` : ''}</span>
+            <svg class="st-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          ${open ? detailHtml(t, canEdit, i, list.length) : ''}
+        </article>`;
+    }).join('');
+    el.querySelectorAll('[data-expand]').forEach(b => {
+      b.onclick = () => { stExpanded = stExpanded === b.dataset.expand ? null : b.dataset.expand; lastRatingsRenderKey = ''; renderRatings(); };
+    });
+    el.querySelectorAll('[data-share]').forEach(b => { b.onclick = () => shareResultCard(b.dataset.share); });
+    el.querySelectorAll('[data-move]').forEach(b => {
+      b.onclick = () => socket.emit('host:reorderRankings', { teamId: b.dataset.team, direction: b.dataset.move, category: activeRatingSort }, (res) => {
+        if (!res?.ok && res?.error) showToast(res.error, 'err');
+      });
+    });
+  }
+
+  function renderHonours(r) {
+    const list = r.awards?.niche || [];
+    const el = $('awardsGrid');
+    if ($('rankingsCountLabel')) $('rankingsCountLabel').textContent = list.length ? `${list.length} awards` : '';
+    if (!list.length) {
+      const aw = r.awards || {};
+      el.innerHTML = [
+        aw.mostExpensive && { title: 'Most expensive', teamId: aw.mostExpensive.teamId, headline: aw.mostExpensive.name, detail: cr(aw.mostExpensive.price), key: 'bigSpender' },
+        aw.bestSteal && { title: 'Steal of the auction', teamId: aw.bestSteal.teamId, headline: aw.bestSteal.name, detail: `OVR ${aw.bestSteal.ovr} for ${cr(aw.bestSteal.price)}`, key: 'steal' }
+      ].filter(Boolean).map(honourCard).join('');
+      return;
+    }
+    el.innerHTML = list.map(honourCard).join('');
+  }
+  function honourCard(h) {
+    const t = state.teams[h.teamId];
+    return `
+      <div class="st-honour" style="--team-color:${t?.color || 'var(--accent)'}">
+        <div class="st-honour-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${HONOUR_ICON[h.key] || HONOUR_ICON.armband}</svg></div>
+        <span class="st-honour-title">${escapeHtml(h.title)}</span>
+        <strong>${escapeHtml(h.headline)}</strong>
+        <span class="st-honour-team">${crest(h.teamId)}${escapeHtml(h.teamId)}</span>
+        <em>${escapeHtml(h.detail)}</em>
+      </div>`;
+  }
+
+  function renderNumbers(r) {
+    const s = r.roomStats;
+    const el = $('stNumbers');
+    if (!s) { el.innerHTML = ''; return; }
+    const cells = [
+      [cr(s.spend), 'spent in total'], [String(s.sold), 'players sold'], [String(s.unsold), 'went unsold'],
+      [cr(s.avgPrice), 'average price'], [String(s.bids), 'paddles raised'], [String(s.trades), 'trades done'],
+      [s.topBuy ? cr(s.topBuy.price) : '—', s.topBuy ? `top buy: ${escapeHtml(s.topBuy.name)}` : 'top buy'],
+      [s.spend ? `${Math.round((s.overseasSpend / s.spend) * 100)}%` : '0%', 'spent on overseas']
+    ];
+    el.innerHTML = cells.map(([v, l]) => `<div class="st-numcell"><strong class="mono">${v}</strong><span>${l}</span></div>`).join('');
+  }
+
+  window.renderRatings = function renderRatingsV17() {
+    const r = state?.ratings;
+    if (!r) return;
+    const host = isHost();
+    const published = Boolean(state.ratingsPublished);
+    $('ratingsWaitCard')?.classList.toggle('hidden', published || host);
+    $('hostPublishBanner')?.classList.toggle('hidden', published || !host);
+    $('ratingsMainContent')?.classList.toggle('hidden', !published && !host);
+    $('btnResetAIRankings')?.classList.toggle('hidden', !(host && !published && r.hostReordered));
+    if (!published && !host) return;
+    const key = [activeRatingSort, host, published, r.hostReordered, stExpanded, myTeamId(),
+      r.rankings.map(t => `${t.teamId}:${t.overall}:${t.playing12Rating}:${t.squadDepthRating}:${t.ownerPicture || ''}`).join('|'),
+      (r.playing12Order || []).join(','), (r.squadOrder || []).join(',')].join('#');
+    if (key === lastRatingsRenderKey) return;
+    lastRatingsRenderKey = key;
+    document.querySelectorAll('#ratingSortPills .filter-pill').forEach(b => b.classList.toggle('active', b.dataset.rsort === activeRatingSort));
+    const list = sortedList(r);
+    renderChampion(list[0]);
+    renderPodium(list);
+    renderBoard(r, list);
+    renderHonours(r);
+    renderNumbers(r);
+  };
+
+  document.querySelectorAll('#ratingSortPills .filter-pill').forEach(b => {
+    b.onclick = () => { activeRatingSort = b.dataset.rsort; renderRatings(); };
+  });
+  $('btnPublishRatings')?.addEventListener('click', () => {
+    if (!confirm('Publish the standings to everyone? They lock for good once published.')) return;
+    socket.emit('host:publishRatings', {}, (res) => {
+      if (!res?.ok && res?.error) return showToast(res.error, 'err');
+      showToast('Standings published.', 'ok');
+    });
+  });
+  $('btnResetAIRankings')?.addEventListener('click', () => {
+    socket.emit('host:reorderRankings', { reset: true }, (res) => {
+      if (!res?.ok && res?.error) showToast(res.error, 'err');
+      else showToast('Order reset to the analysts’ ranking.', 'ok');
+    });
+  });
+  $('btnCopyReport')?.addEventListener('click', () => {
+    const r = state?.ratings;
+    if (!r) return;
+    const lines = sortedList(r).map((t, i) => `${i + 1}. ${t.teamId} ${t.overall} (${t.grade}) · XII ${t.playing12Rating} · Squad ${t.squadDepthRating}${t.identity ? ` · ${t.identity.label}` : ''}`);
+    navigator.clipboard?.writeText(`IPL Auction Studio · Room ${state.code}\n${lines.join('\n')}`);
+    showToast('Standings copied.', 'ok');
+  });
+  $('btnDownloadReport')?.addEventListener('click', () => {
+    if (!state?.ratings) return;
+    const blob = new Blob([JSON.stringify(state.ratings, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `ipl-auction-standings-${state.code}.json`;
+    a.click();
+  });
+  $('btnShareCard')?.addEventListener('click', () => {
+    const r = state?.ratings;
+    if (!r) return;
+    const mine = r.rankings.find(t => t.teamId === myTeamId());
+    shareResultCard((mine || sortedList(r)[0]).teamId);
+  });
+
+  /* ---------------------------------------------------------------------------
+     SHAREABLE RESULT CARD (1080 x 1920 story)
+  --------------------------------------------------------------------------- */
+  function hexToRgb(hex) {
+    const m = String(hex || '').replace('#', '').match(/^([0-9a-f]{6})$/i);
+    if (!m) return [10, 98, 214];
+    const n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function fitText(ctx, text, maxW, size, weight = 700) {
+    let s = size;
+    do { ctx.font = `${weight} ${s}px -apple-system, "SF Pro Display", "Inter", "Segoe UI", sans-serif`; s -= 2; } while (ctx.measureText(text).width > maxW && s > 20);
+  }
+
+  async function shareResultCard(teamId) {
+    const r = state?.ratings;
+    const t = r?.rankings.find(x => x.teamId === teamId);
+    if (!t) return;
+    const rank = [...r.rankings].sort((a, b) => a.rank - b.rank).findIndex(x => x.teamId === teamId) + 1 || t.rank;
+    const W = 1080, H = 1920;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    const [cr0, cg0, cb0] = hexToRgb(t.color);
+    const font = (w, s) => `${w} ${s}px -apple-system, "SF Pro Display", "Inter", "Segoe UI", sans-serif`;
+
+    // Background: deep team-tinted gradient with soft glow
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, `rgb(${Math.round(cr0 * 0.55)},${Math.round(cg0 * 0.55)},${Math.round(cb0 * 0.55)})`);
+    bg.addColorStop(1, '#050507');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W * 0.78, 260, 40, W * 0.78, 260, 760);
+    glow.addColorStop(0, `rgba(${cr0},${cg0},${cb0},0.85)`);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.font = font(600, 34);
+    ctx.fillText('IPL Auction Studio', 84, 132);
+    ctx.textAlign = 'right';
+    ctx.fillText(`Room ${state.code}`, W - 84, 132);
+    ctx.textAlign = 'left';
+
+    // Rank + name
+    ctx.fillStyle = '#fff';
+    ctx.font = font(800, 300);
+    ctx.fillText(`#${rank}`, 72, 470);
+    ctx.font = font(600, 40);
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.fillText(rank === 1 ? 'Champions of the auction' : `of ${r.rankings.length} franchises`, 84, 540);
+
+    ctx.fillStyle = '#fff';
+    fitText(ctx, t.teamName, W - 168, 84, 800);
+    ctx.fillText(t.teamName, 84, 680);
+    ctx.font = font(500, 40);
+    ctx.fillStyle = 'rgba(255,255,255,0.78)';
+    ctx.fillText(`Managed by ${t.ownerName}`, 84, 740);
+
+    if (t.identity) {
+      ctx.font = font(700, 36);
+      const label = t.identity.label;
+      const lw = ctx.measureText(label).width + 56;
+      roundRect(ctx, 84, 790, lw, 70, 35);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.fillText(label, 112, 838);
+    }
+
+    // Score panel
+    const py = 920;
+    roundRect(ctx, 84, py, W - 168, 300, 44);
+    ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fill();
+    const cells = [['Overall', t.overall, t.grade], ['Playing XII', t.playing12Rating, t.playing12Grade], ['Squad', t.squadDepthRating, t.squadGrade]];
+    const cw = (W - 168) / 3;
+    cells.forEach(([lbl, val, g], i) => {
+      const cx = 84 + cw * i + cw / 2;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff';
+      ctx.font = font(800, i === 0 ? 120 : 96);
+      ctx.fillText(String(val), cx, py + 160);
+      ctx.font = font(600, 32);
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fillText(`${lbl} · ${g}`, cx, py + 230);
+    });
+    ctx.textAlign = 'left';
+
+    // Phase bars
+    let y = 1320;
+    ctx.font = font(700, 34);
+    ctx.fillStyle = '#fff';
+    ctx.fillText('Phase by phase', 84, y);
+    y += 30;
+    PHASES.forEach(([k, , long], i) => {
+      const v = t.phases?.[k] || 0;
+      const rowY = y + i * 62;
+      ctx.font = font(500, 30);
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.fillText(long, 84, rowY + 36);
+      const bx = 470, bw = 430;
+      roundRect(ctx, bx, rowY + 14, bw, 18, 9); ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
+      roundRect(ctx, bx, rowY + 14, Math.max(18, bw * Math.max(0, (v - 40) / 59)), 18, 9); ctx.fillStyle = k.includes('Bowl') ? '#7cd4a0' : '#ffffff'; ctx.fill();
+      ctx.font = font(700, 30); ctx.fillStyle = '#fff'; ctx.textAlign = 'right';
+      ctx.fillText(String(v), W - 84, rowY + 36);
+      ctx.textAlign = 'left';
+    });
+
+    // Captain + top picks
+    y = 1760;
+    ctx.font = font(600, 32);
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    const cap = t.captain?.name ? `Captain ${t.captain.name}` : '';
+    const best = t.auction?.bestValue ? `Best value ${t.auction.bestValue.name}` : '';
+    ctx.fillText([cap, best].filter(Boolean).join('  ·  '), 84, y);
+    ctx.font = font(500, 24);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillText('Fan-made game. Not affiliated with the BCCI or the IPL.', 84, y + 70);
+
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    if (!blob) return showToast('Could not draw the card.', 'err');
+    const file = new File([blob], `${t.teamId}-auction-result.png`, { type: 'image/png' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: `${t.teamName} · #${rank}`, text: `${t.teamName} finished #${rank} in our IPL auction (${t.overall}/100).` });
+        return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = file.name;
+    a.click();
+    showToast('Result card saved.', 'ok');
+  }
+  window.shareResultCard = shareResultCard;
+
+  /* ---------------------------------------------------------------------------
+     COMMAND PALETTE (Cmd/Ctrl K)
+  --------------------------------------------------------------------------- */
+  const cmdk = $('cmdk');
+  const cmdkInput = $('cmdkInput');
+  const cmdkList = $('cmdkList');
+  let cmdkItems = [];
+  let cmdkActive = 0;
+  let cmdkLastFocus = null;
+
+  async function ensurePlayers() {
+    if (allPlayersCache.length) return;
+    try { const d = await (await fetch('/api/players')).json(); allPlayersCache = d.players || []; } catch (e) { /* offline */ }
+  }
+  function soldInfo(pid) {
+    if (!state?.teams) return null;
+    for (const t of Object.values(state.teams)) {
+      const p = t.squad.find(x => x.id === pid);
+      if (p) return { teamId: t.id, price: p.soldPrice };
+    }
+    return (state.unsoldIds || []).includes(pid) ? { unsold: true } : null;
+  }
+  const ICON = {
+    action: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+    team: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    player: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    host: '<path d="m14.5 12.5-8 8a2.12 2.12 0 0 1-3-3l8-8"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/>'
+  };
+
+  function buildCommands(q) {
+    const items = [];
+    const inRoom = Boolean(state?.code);
+    const inArena = document.body.classList.contains('in-live-arena');
+    const cur = document.documentElement.getAttribute('data-theme');
+    const acts = [
+      { g: 'Actions', k: 'action', t: cur === 'dark' ? 'Switch to light mode' : 'Switch to dark mode', run: () => $('btnTheme').onclick({}) },
+      { g: 'Actions', k: 'action', t: 'Appearance: follow my device', run: () => $('btnTheme').onclick({ pick: 'system' }) },
+      { g: 'Actions', k: 'action', t: 'Rules and scoring', run: () => openRulesModal() },
+      { g: 'Actions', k: 'action', t: 'Browse the player register', run: () => $('btnRegister').click() },
+      { g: 'Actions', k: 'action', t: soundEnabled ? 'Mute sound effects' : 'Turn sound on', run: () => $('btnSound')?.click() }
+    ];
+    if (inRoom) acts.push({ g: 'Actions', k: 'action', t: 'Copy invite link', sub: `Room ${state.code}`, run: () => $('btnCopyLink')?.click() });
+    if (inArena) acts.push({ g: 'Actions', k: 'action', t: document.body.classList.contains('tv-mode') ? 'Leave TV mode' : 'TV mode', sub: 'Big-screen view', run: () => toggleTv() });
+    if (inArena && isHost()) {
+      acts.push({ g: 'Host', k: 'host', t: 'Hammer', sub: 'Sell to the leader or pass · H', run: () => $('btnSkip').click() });
+      acts.push({ g: 'Host', k: 'host', t: state.status === 'PAUSED' ? 'Resume auction' : 'Pause auction', run: () => $('btnPause').click() });
+      acts.push({ g: 'Host', k: 'host', t: 'Undo last bid', run: () => $('btnUndoBid').click() });
+    }
+    const ql = q.trim().toLowerCase();
+    const match = (s) => !ql || String(s).toLowerCase().includes(ql);
+    acts.filter(a => match(a.t) || match(a.sub || '')).forEach(a => items.push(a));
+    if (inRoom) {
+      Object.values(state.teams).filter(t => match(t.id) || match(t.name) || match(t.ownerName || '')).slice(0, ql ? 10 : 4).forEach(t => {
+        items.push({ g: 'Franchises', k: 'team', t: t.name, sub: `${t.ownerName || 'Open'} · ${t.squad.length} players · ${cr(t.purseLakhs)} left`, crest: t.id, run: () => openSquadModal(t) });
+      });
+    }
+    if (ql.length >= 2) {
+      allPlayersCache.filter(p => match(p.name) || match(p.country)).sort((a, b) => b.ovr - a.ovr).slice(0, 8).forEach(p => {
+        const si = soldInfo(p.id);
+        const status = si ? (si.unsold ? 'Unsold' : `${si.teamId} · ${cr(si.price)}`) : `Base ${cr(p.basePrice)}`;
+        items.push({ g: 'Players', k: 'player', t: p.name, sub: `${p.role} · ${p.country} · OVR ${p.ovr} · ${status}`, run: () => openPlayerDetail(p.name) });
+      });
+    }
+    return items;
+  }
+
+  function renderCmdk() {
+    cmdkItems = buildCommands(cmdkInput.value);
+    if (cmdkActive >= cmdkItems.length) cmdkActive = 0;
+    let lastG = '';
+    cmdkList.innerHTML = cmdkItems.length ? cmdkItems.map((it, i) => {
+      const head = it.g !== lastG ? `<div class="cmdk-group">${it.g}</div>` : '';
+      lastG = it.g;
+      const ico = it.crest ? crest(it.crest, 'xs') : `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[it.k]}</svg>`;
+      return `${head}<button type="button" class="cmdk-item ${i === cmdkActive ? 'active' : ''}" data-i="${i}" role="option" aria-selected="${i === cmdkActive}">
+        <span class="cmdk-ico">${ico}</span><span class="cmdk-txt"><strong>${escapeHtml(it.t)}</strong>${it.sub ? `<em>${escapeHtml(it.sub)}</em>` : ''}</span>
+        <svg class="cmdk-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`;
+    }).join('') : `<div class="cmdk-empty">No matches for &ldquo;${escapeHtml(cmdkInput.value)}&rdquo;</div>`;
+    cmdkList.querySelectorAll('.cmdk-item').forEach(b => {
+      b.onmouseenter = () => { cmdkActive = Number(b.dataset.i); paintActive(); };
+      b.onclick = () => runCmd(Number(b.dataset.i));
+    });
+  }
+  function paintActive() {
+    cmdkList.querySelectorAll('.cmdk-item').forEach(b => {
+      const on = Number(b.dataset.i) === cmdkActive;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on);
+      if (on) b.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  function runCmd(i) {
+    const it = cmdkItems[i];
+    if (!it) return;
+    closeCmdk();
+    setTimeout(() => it.run(), 60);
+  }
+  async function openCmdk() {
+    if (!cmdk) return;
+    cmdkLastFocus = document.activeElement;
+    cmdk.classList.remove('hidden', 'closing');
+    document.body.classList.add('cmdk-open');
+    cmdkInput.value = '';
+    cmdkActive = 0;
+    renderCmdk();
+    requestAnimationFrame(() => cmdkInput.focus());
+    await ensurePlayers();
+    if (!cmdk.classList.contains('hidden')) renderCmdk();
+  }
+  function closeCmdk() {
+    if (!cmdk || cmdk.classList.contains('hidden')) return;
+    cmdk.classList.add('closing');
+    document.body.classList.remove('cmdk-open');
+    setTimeout(() => cmdk.classList.add('hidden'), 180);
+    cmdkLastFocus?.focus?.();
+  }
+  window.openCommandPalette = openCmdk;
+  cmdkInput?.addEventListener('input', () => { cmdkActive = 0; renderCmdk(); });
+  cmdkInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); cmdkActive = Math.min(cmdkItems.length - 1, cmdkActive + 1); paintActive(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); cmdkActive = Math.max(0, cmdkActive - 1); paintActive(); }
+    else if (e.key === 'Enter') { e.preventDefault(); runCmd(cmdkActive); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeCmdk(); }
+  });
+  cmdk?.querySelector('[data-cmdk-close]')?.addEventListener('click', closeCmdk);
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      if (cmdk.classList.contains('hidden')) openCmdk(); else closeCmdk();
+    }
+  });
+  $('btnCmdK')?.addEventListener('click', openCmdk);
+  $('mRowSearch')?.addEventListener('click', () => {
+    $('mSheetBackdrop')?.click();
+    setTimeout(openCmdk, 300);
+  });
+  const kbd = document.querySelector('.cmdk-kbd');
+  if (kbd && !/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) kbd.textContent = 'Ctrl K';
+
+  /* ---------------------------------------------------------------------------
+     TV MODE: big-screen view for watch parties
+  --------------------------------------------------------------------------- */
+  function toggleTv(force) {
+    const on = typeof force === 'boolean' ? force : !document.body.classList.contains('tv-mode');
+    document.body.classList.toggle('tv-mode', on);
+    $('btnTvMode')?.setAttribute('aria-pressed', on ? 'true' : 'false');
+    try {
+      if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+      if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    } catch (e) { /* not supported */ }
+    if (on) showToast('TV mode. Press T or Esc to leave.', 'info');
+  }
+  $('btnTvMode')?.addEventListener('click', () => toggleTv());
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('tv-mode')) toggleTv(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '') || e.target?.isContentEditable) return;
+    if ((e.key === 't' || e.key === 'T') && document.body.classList.contains('in-live-arena')) { e.preventDefault(); toggleTv(); }
+    if (e.key === 'Escape' && document.body.classList.contains('tv-mode')) toggleTv(false);
+  });
+  new MutationObserver(() => {
+    if (!document.body.classList.contains('in-live-arena') && document.body.classList.contains('tv-mode')) toggleTv(false);
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------------------------------------------------------------------------
+     FIRST-VISIT COACH MARKS in the auction room
+  --------------------------------------------------------------------------- */
+  const COACH_KEY = 'ipl_coach_v17';
+  const coach = $('coach');
+  const visible = (el) => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
+  const COACH_STEPS = [
+    { title: 'Raise your paddle', text: 'Tap Bid, or press Space on a keyboard. The button turns green while you hold the top bid.', el: () => $('btnBid') },
+    { title: 'Watch every purse', text: 'Your franchise is pinned to the top. The thin bar shows how much purse is left.', el: () => visible($('teamPurseList')) ? $('teamPurseList') : document.querySelector('.mnav-btn[data-mview="purses"]') },
+    { title: 'Beat the clock', text: 'Each new bid resets the timer. When it runs out, the hammer falls.', el: () => $('timerText')?.closest('.timer-ring, .timer-wrap, .bid-timer') || $('timerText') }
+  ];
+  let coachIdx = 0;
+  function placeCoach() {
+    const step = COACH_STEPS[coachIdx];
+    const el = step?.el();
+    if (!el || !visible(el)) return false;
+    const r = el.getBoundingClientRect();
+    const ring = coach.querySelector('.coach-ring');
+    const pad = 8;
+    ring.style.cssText = `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px`;
+    const card = coach.querySelector('.coach-card');
+    const cw = Math.min(320, window.innerWidth - 24);
+    const below = r.bottom + 14 + 170 < window.innerHeight;
+    const top = below ? r.bottom + 14 : Math.max(12, r.top - 14 - card.offsetHeight);
+    const left = Math.max(12, Math.min(window.innerWidth - cw - 12, r.left + r.width / 2 - cw / 2));
+    card.style.cssText = `left:${left}px;top:${top}px;width:${cw}px`;
+    $('coachStep').textContent = `${coachIdx + 1} / ${COACH_STEPS.length}`;
+    $('coachTitle').textContent = step.title;
+    $('coachText').textContent = step.text;
+    $('coachNext').textContent = coachIdx === COACH_STEPS.length - 1 ? 'Got it' : 'Next';
+    return true;
+  }
+  function endCoach() { coach.classList.add('hidden'); localStorage.setItem(COACH_KEY, '1'); }
+  function showCoachStep() {
+    while (coachIdx < COACH_STEPS.length && !placeCoach()) coachIdx++;
+    if (coachIdx >= COACH_STEPS.length) return endCoach();
+    coach.classList.remove('hidden');
+  }
+  $('coachNext')?.addEventListener('click', () => { coachIdx++; showCoachStep(); });
+  $('coachSkip')?.addEventListener('click', endCoach);
+  window.addEventListener('resize', () => { if (!coach.classList.contains('hidden')) placeCoach(); });
+  function maybeCoach() {
+    if (localStorage.getItem(COACH_KEY) || !coach || !coach.classList.contains('hidden')) return;
+    if (!document.body.classList.contains('in-live-arena') || !state?.currentPlayer) return;
+    if (!state.participants?.[SESSION_ID]?.teamId) return;
+    coachIdx = 0;
+    setTimeout(() => { if (document.body.classList.contains('in-live-arena')) showCoachStep(); }, 1200);
+    localStorage.setItem(COACH_KEY, 'pending');
+  }
+  if (localStorage.getItem(COACH_KEY) === 'pending') localStorage.removeItem(COACH_KEY);
+  new MutationObserver(maybeCoach).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  window.replayCoachTips = () => { localStorage.removeItem(COACH_KEY); coachIdx = 0; showCoachStep(); };
+})();

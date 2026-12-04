@@ -268,11 +268,12 @@ function snapshotRoomForStorage(room) {
       isBot: Boolean(t.isBot),
       purseLakhs: t.purseLakhs,
       startingPurseLakhs: t.startingPurseLakhs,
-      squad: (t.squad || []).map(p => ({ id: p.id, soldPrice: p.soldPrice, soldTo: p.soldTo, isRetained: Boolean(p.isRetained) })),
+      squad: (t.squad || []).map(p => ({ id: p.id, soldPrice: p.soldPrice, soldTo: p.soldTo, isRetained: Boolean(p.isRetained), bids: p.bids || 0, rivals: p.rivals || 0 })),
       selectedXIIds: (t.selectedXI || []).map(p => p.id),
       selectedImpactSubIds: (t.selectedImpactSubs || []).map(p => p.id),
       bowlingPlan: t.bowlingPlan || { powerplay: [], middle: [], death: [] },
       captain: t.captain || null,
+      viceCaptain: t.viceCaptain || null,
       xiLocked: Boolean(t.xiLocked)
     };
   });
@@ -316,7 +317,8 @@ function snapshotRoomForStorage(room) {
     bidHistory: (room.bidHistory || []).slice(-20),
     timeLeft: room.timeLeft || room.settings?.timerSec || 15,
     unsoldIds: (room.unsold || []).map(p => p.id),
-    soldHistory: (room.soldHistory || []).map(p => ({ id: p.id, soldPrice: p.soldPrice, soldTo: p.soldTo })),
+    soldHistory: (room.soldHistory || []).map(p => ({ id: p.id, soldPrice: p.soldPrice, soldTo: p.soldTo, bids: p.bids || 0, rivals: p.rivals || 0 })),
+    teamBidCounts: room.teamBidCounts || {},
     isAccelerated: Boolean(room.isAccelerated),
     chat: (room.chat || []).slice(-60),
     trades: (room.trades || []).slice(-30),
@@ -337,7 +339,7 @@ function hydrateRoomFromSnapshot(snap) {
   const hydrateSold = (entry) => {
     const base = hydratePlayer(entry?.id);
     if (!base) return null;
-    return { ...base, soldPrice: entry.soldPrice, soldTo: entry.soldTo, isRetained: Boolean(entry.isRetained) };
+    return { ...base, soldPrice: entry.soldPrice, soldTo: entry.soldTo, isRetained: Boolean(entry.isRetained), bids: entry.bids || 0, rivals: entry.rivals || 0 };
   };
 
   const teams = {};
@@ -360,6 +362,7 @@ function hydrateRoomFromSnapshot(snap) {
       selectedImpactSubs: (st?.selectedImpactSubIds || []).map(id => bySquadId.get(Number(id))).filter(Boolean),
       bowlingPlan: st?.bowlingPlan || { powerplay: [], middle: [], death: [] },
       captain: st?.captain || null,
+      viceCaptain: st?.viceCaptain || null,
       xiLocked: Boolean(st?.xiLocked)
     };
   });
@@ -415,6 +418,7 @@ function hydrateRoomFromSnapshot(snap) {
     timeLeft: snap.timeLeft || snap.settings?.timerSec || 15,
     unsold: (snap.unsoldIds || []).map(hydratePlayer).filter(Boolean),
     soldHistory: (snap.soldHistory || []).map(hydrateSold).filter(Boolean),
+    teamBidCounts: snap.teamBidCounts || {},
     isAccelerated: Boolean(snap.isAccelerated),
     chat: snap.chat || [],
     trades: snap.trades || [],
@@ -1877,6 +1881,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
     timeLeft: timerSec,
     unsold: [],
     soldHistory: [],
+    teamBidCounts: {},
     isAccelerated: false,
     chat: [],
     trades: [],            // [{ id, fromTeam, toTeam, offerPlayerId, requestPlayerId, cashLakhs, status, createdAt }]
@@ -2006,6 +2011,8 @@ function serializeRoom(room) {
     accelSubmitted: room.accelSubmitted || {},
     hasPreAccelSnapshot: Boolean(room.preAccelSnapshot),
     isDemoMode: Boolean(room.isDemoMode),
+    unsoldIds: room.unsold.map(p => p.id),
+    teamBidCounts: room.teamBidCounts || {},
     ratingsPublished: Boolean(room.ratingsPublished),
     unsoldPlayers: room.status === 'ACCEL_NOMINATE' ? room.unsold.map(p => ({
       id: p.id, name: p.name, role: p.role, ovr: p.ovr, basePrice: p.basePrice,
@@ -2087,6 +2094,8 @@ function placeBid(room, teamId, expectedBid = null, isBot = false) {
     if (room.tempWithdrawnTeams) {
       room.tempWithdrawnTeams = room.tempWithdrawnTeams.filter(id => id !== teamId);
     }
+    room.teamBidCounts = room.teamBidCounts || {};
+    room.teamBidCounts[teamId] = (room.teamBidCounts[teamId] || 0) + 1;
     room.bidHistory.push({
       teamId,
       teamName: room.teams[teamId].name,
@@ -2192,7 +2201,9 @@ function finalizeCurrentPlayer(room) {
   if (room.highestBidder) {
     const team = room.teams[room.highestBidder];
     team.purseLakhs -= room.currentBid;
-    const bought = { ...player, soldPrice: room.currentBid, soldTo: team.id };
+    const bidCount = (room.bidHistory || []).length;
+    const rivalCount = new Set((room.bidHistory || []).map(b => b.teamId)).size;
+    const bought = { ...player, soldPrice: room.currentBid, soldTo: team.id, bids: bidCount, rivals: rivalCount };
     team.squad.push(bought);
     room.soldHistory.push(bought);
     pushSystemMsg(room, `SOLD: ${player.name} joins ${team.id} for ₹${(room.currentBid / 100).toFixed(2)} Cr`);
@@ -2201,7 +2212,9 @@ function finalizeCurrentPlayer(room) {
       player: bought,
       teamId: team.id,
       teamName: team.name,
-      price: room.currentBid
+      price: room.currentBid,
+      bids: bidCount,
+      rivals: rivalCount
     });
   } else {
     room.unsold.push(player);
@@ -2616,6 +2629,226 @@ function recalculateReorderedScores(list) {
   });
 }
 
+// ---------- v17 niche analytics: phases, attack mix, identity, auction report ----------
+function bowlingStyleOf(p) {
+  const st = String(p.style || '');
+  if (st.includes('/')) {
+    const b = st.split('/').slice(1).join('/').trim();
+    return /WK/i.test(b) ? '' : b;
+  }
+  return (p.role === 'BOWL') ? st : '';
+}
+function isSpinner(p) {
+  const b = bowlingStyleOf(p);
+  return /OB|LB|SLA|LALC|Mystery|Leg|Off|Chinaman|Ambi/i.test(b) || (p.tags || []).some(t => /Spin|Leggie|Googly|Carrom/i.test(t));
+}
+function isPacer(p) {
+  const b = bowlingStyleOf(p);
+  return Boolean(b) && !isSpinner(p) && /F|M/.test(b);
+}
+function hasTag(p, re) { return (p.tags || []).some(t => re.test(t)); }
+function clampScore(n) { return Math.max(30, Math.min(99, Math.round(n))); }
+
+function phaseScore(players, tagRe, kind) {
+  if (!players.length) return 40;
+  const vals = players.map(p => {
+    const ipl = p.stats?.ipl || {};
+    let v = p.ovr;
+    if (tagRe && hasTag(p, tagRe)) v += 4;
+    if (kind === 'bat' && ipl.sr) v += Math.max(-4, Math.min(6, (ipl.sr - 138) * 0.14));
+    if (kind === 'bowl' && ipl.econ) v += Math.max(-4, Math.min(5, (8.6 - ipl.econ) * 2.2));
+    if (p.form === 'HOT') v += 1.5;
+    return v;
+  });
+  const depthPenalty = kind === 'bowl' ? Math.max(0, 3 - players.length) * 6 : 0;
+  return clampScore(vals.reduce((a, b) => a + b, 0) / vals.length - depthPenalty);
+}
+
+function buildNicheProfile(team, xi, impactSubs, playingXII, room) {
+  const batters = xi.filter(p => p.role !== 'BOWL');
+  const order = batters.length ? batters : xi;
+  const top = order.slice(0, 3);
+  const middle = order.slice(2, 5);
+  const finish = order.slice(4, 7);
+  const bowlPool = playingXII.filter(p => p.role === 'BOWL' || (p.role === 'AR' && bowlingStyleOf(p)));
+  const plan = team.bowlingPlan || {};
+  const pick = (ids, fallback) => {
+    const byId = new Map(playingXII.map(p => [p.id, p]));
+    const got = (ids || []).map(x => byId.get(Number(x?.id ?? x))).filter(Boolean);
+    return got.length ? got : fallback;
+  };
+  const pacers = bowlPool.filter(isPacer);
+  const spinners = bowlPool.filter(isSpinner);
+  const byOvr = (arr) => [...arr].sort((a, b) => b.ovr - a.ovr);
+  const ppBowlers = pick(plan.powerplay, byOvr(pacers.length ? pacers : bowlPool).slice(0, 3));
+  const midBowlers = pick(plan.middle, byOvr(spinners.length >= 2 ? spinners : bowlPool).slice(0, 3));
+  const deathBowlers = pick(plan.death, byOvr(pacers.length ? pacers : bowlPool).slice(0, 3));
+
+  const phases = {
+    ppBat: phaseScore(top, /Opener|Powerplay|Top Order|Aggressive|Explosive/i, 'bat'),
+    midBat: phaseScore(middle, /Anchor|Middle|No\. 3|No\. 4|360|Spin (Hitter|Destroyer|Basher)|Sweep/i, 'bat'),
+    deathBat: phaseScore(finish, /Finisher|Power Hitter|Six|Big Hitter|Clutch|Lower Order Hitter/i, 'bat'),
+    ppBowl: phaseScore(ppBowlers, /New Ball|Swing|Powerplay|Seam|1st Over/i, 'bowl'),
+    midBowl: phaseScore(midBowlers, /Middle Overs|Economical|Spin|Mystery|Googly|Wicket Taker|Leg/i, 'bowl'),
+    deathBowl: phaseScore(deathBowlers, /Death|Yorker|Slower|Cutters|Knuckle/i, 'bowl')
+  };
+
+  const topSeven = order.slice(0, 7);
+  const attack = {
+    pace: pacers.length,
+    spin: spinners.length,
+    leftArm: bowlPool.filter(p => /^L|Left-Arm/i.test(bowlingStyleOf(p)) || hasTag(p, /Left-Arm/i)).length,
+    options: bowlPool.length,
+    leftBat: topSeven.filter(p => /^LHB/i.test(String(p.style || ''))).length,
+    overseasXI: xi.filter(p => p.overseas).length
+  };
+
+  // Auction report card
+  const sq = team.squad || [];
+  const spent = sq.reduce((s, p) => s + (p.soldPrice || 0), 0);
+  const baseSum = sq.reduce((s, p) => s + (p.basePrice || 0), 0);
+  const priced = sq.filter(p => p.soldPrice > 0);
+  const biggest = [...priced].sort((a, b) => b.soldPrice - a.soldPrice)[0] || null;
+  const bestValue = [...priced].sort((a, b) => (b.ovr / Math.max(30, b.soldPrice)) - (a.ovr / Math.max(30, a.soldPrice)))[0] || null;
+  const osSpend = sq.filter(p => p.overseas).reduce((s, p) => s + (p.soldPrice || 0), 0);
+  const slim = (p) => p ? { id: p.id, name: p.name, role: p.role, ovr: p.ovr, price: p.soldPrice, base: p.basePrice } : null;
+  const auction = {
+    spent,
+    avgPrice: priced.length ? Math.round(spent / priced.length) : 0,
+    premiumPct: baseSum ? Math.round((spent / baseSum) * 100) : 0,
+    costPerOvr: playingXII.length ? Math.round(playingXII.reduce((s, p) => s + (p.soldPrice || 0), 0) / Math.max(1, playingXII.reduce((s, p) => s + p.ovr, 0)) * 10) / 10 : 0,
+    stars: sq.filter(p => p.ovr >= 90).length,
+    bargains: priced.filter(p => p.soldPrice <= p.basePrice && p.ovr >= 82).length,
+    overseasSpendPct: spent ? Math.round((osSpend / spent) * 100) : 0,
+    paddles: (room.teamBidCounts || {})[team.id] || 0,
+    tradesDone: (room.trades || []).filter(t => t.status === 'ACCEPTED' && (t.fromTeam === team.id || t.toTeam === team.id)).length,
+    biggestBuy: slim(biggest),
+    bestValue: slim(bestValue)
+  };
+
+  // Identity: what kind of side is this?
+  const bat = (phases.ppBat + phases.midBat + phases.deathBat) / 3;
+  const bowl = (phases.ppBowl + phases.midBowl + phases.deathBowl) / 3;
+  const arCount = playingXII.filter(p => p.role === 'AR').length;
+  let identity;
+  if (auction.stars >= 5) identity = { key: 'galacticos', label: 'Galácticos', line: 'Star power everywhere you look.' };
+  else if (spinners.length >= 3 && phases.midBowl >= phases.ppBowl) identity = { key: 'spin', label: 'Spin web', line: 'Squeezes the middle overs dry.' };
+  else if (pacers.length >= 4 && phases.deathBowl >= 85) identity = { key: 'pace', label: 'Pace battery', line: 'New-ball heat and death-over yorkers.' };
+  else if (phases.deathBat >= 88 && bat > bowl) identity = { key: 'hitters', label: 'Six-hitting machine', line: 'Built to clear the ropes at the death.' };
+  else if (arCount >= 4) identity = { key: 'ar', label: 'All-rounder factory', line: 'Depth with bat and ball through the order.' };
+  else if (bowl - bat >= 3) identity = { key: 'bowling', label: 'Bowling-first', line: 'Wins games by defending totals.' };
+  else if (bat - bowl >= 3) identity = { key: 'batting', label: 'Batting juggernaut', line: 'Chases anything on a flat deck.' };
+  else if (spent < (team.startingPurseLakhs || 12000) * 0.8 && sq.length >= 18) identity = { key: 'moneyball', label: 'Moneyball', line: 'Smart buys, purse left in the bank.' };
+  else identity = { key: 'balanced', label: 'Balanced contender', line: 'No obvious hole in the XI.' };
+
+  return { phases, attack, auction, identity, battingOrder: xi.map(p => p.id) };
+}
+
+// Give each franchise the identity that sets it apart from the rest of the room.
+function assignIdentities(scored) {
+  const teams = scored.filter(t => t.squadCount > 0 && t.phases);
+  if (teams.length < 2) return;
+  const LABELS = {
+    bat: ['Batting juggernaut', 'Runs all the way down the order.'],
+    hitters: ['Six-hitting machine', 'Built to clear the ropes at the death.'],
+    top: ['Powerplay assassins', 'A top three that takes games away early.'],
+    pace: ['Pace battery', 'New-ball heat and death-over yorkers.'],
+    spin: ['Spin web', 'Squeezes the middle overs dry.'],
+    ar: ['All-rounder factory', 'Depth with bat and ball through the order.'],
+    value: ['Moneyball', 'Rating bought cheap. Purse well spent.'],
+    stars: ['Galácticos', 'Star power everywhere you look.'],
+    bench: ['Built for a long season', 'Cover in every role when injuries bite.']
+  };
+  const dims = {
+    bat: t => (t.phases.ppBat + t.phases.midBat + t.phases.deathBat) / 3,
+    hitters: t => t.phases.deathBat,
+    top: t => t.phases.ppBat,
+    pace: t => (t.phases.ppBowl + t.phases.deathBowl) / 2 + (t.attack?.pace || 0) * 1.5,
+    spin: t => t.phases.midBowl + (t.attack?.spin || 0) * 2,
+    ar: t => (t.bestXI || []).filter(p => p.role === 'AR').length,
+    value: t => t.metrics?.value || 0,
+    stars: t => t.auction?.stars || 0,
+    bench: t => t.metrics?.benchQuality || 0
+  };
+  const pairs = [];
+  Object.entries(dims).forEach(([key, fn]) => {
+    const vals = teams.map(fn);
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const sd = Math.sqrt(vals.reduce((a, v) => a + (v - mean) ** 2, 0) / vals.length) || 1;
+    teams.forEach((t, i) => pairs.push({ t, key, z: (vals[i] - mean) / sd }));
+  });
+  pairs.sort((a, b) => b.z - a.z);
+  const used = {};
+  const done = new Set();
+  pairs.forEach(({ t, key, z }) => {
+    if (done.has(t.teamId) || z < 0.55 || (used[key] || 0) >= 2) return;
+    used[key] = (used[key] || 0) + 1;
+    done.add(t.teamId);
+    t.identity = { key, label: LABELS[key][0], line: LABELS[key][1] };
+  });
+  teams.forEach(t => {
+    if (!done.has(t.teamId)) t.identity = { key: 'balanced', label: 'Balanced contender', line: 'No obvious hole in the XI.' };
+  });
+}
+
+function buildNicheAwards(scored, room) {
+  const sold = room.soldHistory || [];
+  const teamName = (id) => room.teams[id]?.name || id;
+  const best = (key, fn) => {
+    const arr = scored.filter(t => t.squadCount > 0);
+    if (!arr.length) return null;
+    return [...arr].sort((a, b) => fn(b) - fn(a))[0];
+  };
+  const out = [];
+  const push = (key, title, teamId, headline, detail) => { if (teamId) out.push({ key, title, teamId, teamName: teamName(teamId), headline, detail }); };
+
+  const money = best('value', t => t.metrics.value);
+  if (money) push('moneyball', 'Moneyball', money.teamId, `${money.metrics.value}/100 value`, `Most rating per crore spent`);
+  const spender = best('spent', t => t.auction.spent);
+  if (spender) push('bigSpender', 'Big spender', spender.teamId, `₹${(spender.auction.spent / 100).toFixed(2)} Cr`, `Spent the most at the table`);
+  const steal = [...sold].filter(p => p.soldPrice > 0).sort((a, b) => (b.ovr / Math.max(30, b.soldPrice)) - (a.ovr / Math.max(30, a.soldPrice)))[0];
+  if (steal) push('steal', 'Steal of the auction', steal.soldTo, steal.name, `OVR ${steal.ovr} for ₹${(steal.soldPrice / 100).toFixed(2)} Cr`);
+  const splurge = [...sold].filter(p => p.basePrice > 0).sort((a, b) => (b.soldPrice / b.basePrice) - (a.soldPrice / a.basePrice))[0];
+  if (splurge && splurge.soldPrice > splurge.basePrice) push('splurge', 'Biggest splurge', splurge.soldTo, splurge.name, `${(splurge.soldPrice / splurge.basePrice).toFixed(1)}× base price`);
+  // A war needs at least two franchises; rank by paddles, then by how many joined in.
+  const war = [...sold].filter(p => (p.rivals || 0) >= 2).sort((a, b) => (b.bids || 0) - (a.bids || 0) || (b.rivals || 0) - (a.rivals || 0))[0];
+  if (war && (war.bids || 0) >= 3) push('war', 'Bidding war', war.soldTo, war.name, `${war.bids} paddles between ${war.rivals} franchises`);
+  const paddle = best('paddles', t => t.auction.paddles);
+  if (paddle && paddle.auction.paddles > 0) push('paddle', 'Paddle warrior', paddle.teamId, `${paddle.auction.paddles} bids`, 'Never stopped raising the paddle');
+  const pp = best('ppBat', t => t.phases.ppBat);
+  if (pp) push('ppBat', 'Powerplay bullies', pp.teamId, `${pp.phases.ppBat}/99`, 'Best top three for overs 1–6');
+  const death = best('deathBowl', t => t.phases.deathBowl);
+  if (death) push('deathBowl', 'Death-over kings', death.teamId, `${death.phases.deathBowl}/99`, 'Best attack for overs 16–20');
+  const spin = best('midBowl', t => t.phases.midBowl);
+  if (spin) push('midBowl', 'Middle-overs squeeze', spin.teamId, `${spin.phases.midBowl}/99`, 'Best attack for overs 7–15');
+  const fin = best('deathBat', t => t.phases.deathBat);
+  if (fin) push('deathBat', 'Finishing school', fin.teamId, `${fin.phases.deathBat}/99`, 'Best hitters for the last five');
+  const cap = best('cap', t => t.metrics.captaincy);
+  if (cap) push('armband', 'Armband', cap.teamId, cap.captain ? cap.captain.name : `${cap.metrics.captaincy}`, `Leadership ${cap.metrics.captaincy}/99`);
+  const bench = best('bench', t => t.squadDepthRating);
+  if (bench) push('bench', 'Deepest bench', bench.teamId, `${bench.squadDepthRating}/100 depth`, 'Injury cover in every role');
+  const hawk = best('hawk', t => t.meetsMinSquad ? t.purseLeftLakhs : -1);
+  if (hawk && hawk.meetsMinSquad) push('hawk', 'Purse hawk', hawk.teamId, `₹${(hawk.purseLeftLakhs / 100).toFixed(2)} Cr left`, 'Full squad with the most money saved');
+  return out;
+}
+
+function buildRoomStats(room) {
+  const sold = room.soldHistory || [];
+  const spend = sold.reduce((s, p) => s + (p.soldPrice || 0), 0);
+  const top = [...sold].sort((a, b) => b.soldPrice - a.soldPrice)[0] || null;
+  const bids = Object.values(room.teamBidCounts || {}).reduce((a, b) => a + b, 0);
+  return {
+    sold: sold.length,
+    unsold: (room.unsold || []).length,
+    spend,
+    avgPrice: sold.length ? Math.round(spend / sold.length) : 0,
+    topBuy: top ? { name: top.name, teamId: top.soldTo, price: top.soldPrice } : null,
+    bids,
+    trades: (room.trades || []).filter(t => t.status === 'ACCEPTED').length,
+    overseasSpend: sold.filter(p => p.overseas).reduce((s, p) => s + (p.soldPrice || 0), 0)
+  };
+}
+
 function calculateTeamRatings(room) {
   const activeTeams = Object.values(room.teams).filter(t => t.ownerSessionId || t.isBot || t.squad.length > 0);
   const avgOvr = (arr) => arr.length ? arr.reduce((s, p) => s + p.ovr, 0) / arr.length : 0;
@@ -2669,8 +2902,10 @@ function calculateTeamRatings(room) {
       ? team.captain
       : pickDefaultCaptain(xi);
     const otherLeaders = chosenCap ? xi.filter(p => p.id !== chosenCap.id && (p.captaincy || 60) >= 85).length : 0;
+    const vc = (team.viceCaptain && xi.some(p => p.id === team.viceCaptain.id)) ? team.viceCaptain : null;
+    const vcBonus = vc ? Math.min(3, Math.max(0, Math.round(((vc.captaincy || 60) - 70) / 8))) : 0;
     const p12Captaincy = playingXII.length === 0 ? 0 : Math.min(99, Math.round(
-      (chosenCap ? (chosenCap.captaincy || 60) : 52) + Math.min(4, otherLeaders * 2)
+      (chosenCap ? (chosenCap.captaincy || 60) : 52) + Math.min(4, otherLeaders * 2) + vcBonus
     ));
 
     const playing12Rating = playingXII.length === 0 ? 0 : Math.round(
@@ -2798,6 +3033,8 @@ function calculateTeamRatings(room) {
       squadDepthRating,
       squadGrade,
       captain: chosenCap,
+      viceCaptain: vc,
+      ...buildNicheProfile(team, xi, impactSubs, playingXII, room),
       metrics: {
         batting: p12Batting,
         bowling: p12Bowling,
@@ -2839,6 +3076,7 @@ function calculateTeamRatings(room) {
     t.origMetrics = { ...t.metrics };
     buildStrengthsAndGaps(t);
   });
+  assignIdentities(scored);
   scored.forEach((t, i) => {
     t.aiExplanation = buildAIExplanation(t, i + 1, scored.length, scored[i - 1] || null, scored[i + 1] || null);
   });
@@ -2861,8 +3099,10 @@ function calculateTeamRatings(room) {
       mostExpensive: mostExpensive ? { name: mostExpensive.name, teamId: mostExpensive.soldTo, price: mostExpensive.soldPrice } : null,
       bestSteal: bestSteal ? { name: bestSteal.name, teamId: bestSteal.soldTo, price: bestSteal.soldPrice, ovr: bestSteal.ovr } : null,
       bestPlaying12Team: bestPlaying12Team ? { teamId: bestPlaying12Team.teamId, score: bestPlaying12Team.playing12Rating } : null,
-      bestBenchTeam: bestBenchTeam ? { teamId: bestBenchTeam.teamId, score: bestBenchTeam.squadDepthRating } : null
-    }
+      bestBenchTeam: bestBenchTeam ? { teamId: bestBenchTeam.teamId, score: bestBenchTeam.squadDepthRating } : null,
+      niche: buildNicheAwards(scored, room)
+    },
+    roomStats: buildRoomStats(room)
   };
 }
 
@@ -2931,49 +3171,72 @@ function finishAuction(room) {
   broadcastRoom(room);
 }
 
+function tradeIdList(single, many) {
+  const raw = Array.isArray(many) && many.length ? many : (single ? [single] : []);
+  return Array.from(new Set(raw.map(Number).filter(n => Number.isFinite(n) && n > 0))).slice(0, 4);
+}
+
+function tradePlayerValue(p) {
+  return p ? (p.ovr * 25) + (p.soldPrice || 100) : 0;
+}
+
 function validateAndExecuteTrade(room, tr, execute = false) {
   const fromT = room.teams[tr.fromTeam];
   const toT = room.teams[tr.toTeam];
   if (!fromT || !toT || fromT.id === toT.id) return { ok: false, error: 'Invalid teams selected.' };
 
-  const offerP = tr.offerPlayerId ? fromT.squad.find(p => p.id === Number(tr.offerPlayerId)) : null;
-  const reqP = tr.requestPlayerId ? toT.squad.find(p => p.id === Number(tr.requestPlayerId)) : null;
-  const cash = Math.max(0, Math.round(Number(tr.cashLakhs) || 0)); // Cash paid by fromTeam -> toTeam
+  const offerIds = tradeIdList(tr.offerPlayerId, tr.offerPlayerIds);
+  const reqIds = tradeIdList(tr.requestPlayerId, tr.requestPlayerIds);
+  const offerPs = offerIds.map(id => fromT.squad.find(p => p.id === id));
+  const reqPs = reqIds.map(id => toT.squad.find(p => p.id === id));
+  if (offerPs.some(p => !p)) return { ok: false, error: `${fromT.id} no longer owns one of the offered players.` };
+  if (reqPs.some(p => !p)) return { ok: false, error: `${toT.id} no longer owns one of the requested players.` };
 
-  if (!reqP) return { ok: false, error: 'Select a target player to acquire.' };
-  if (!offerP && cash <= 0) return { ok: false, error: 'Offer either a player swap, cash from your purse, or both.' };
-  if (cash > fromT.purseLakhs) return { ok: false, error: `Insufficient purse (${fromT.id} only has ₹${(fromT.purseLakhs/100).toFixed(2)} Cr left).` };
+  const cash = Math.max(0, Math.round(Number(tr.cashLakhs) || 0));        // fromTeam pays toTeam
+  const askCash = Math.max(0, Math.round(Number(tr.askCashLakhs) || 0));  // toTeam pays fromTeam
+  if (cash > 0 && askCash > 0) return { ok: false, error: 'Cash can only move one way in a deal.' };
+  if (!offerPs.length && cash <= 0) return { ok: false, error: 'Put something on your side: a player, cash, or both.' };
+  if (!reqPs.length && askCash <= 0) return { ok: false, error: 'Ask for something back: a player, cash, or both.' };
+  if (cash > fromT.purseLakhs) return { ok: false, error: `Not enough purse (${fromT.id} has ₹${(fromT.purseLakhs / 100).toFixed(2)} Cr left).` };
+  if (askCash > toT.purseLakhs) return { ok: false, error: `${toT.id} only has ₹${(toT.purseLakhs / 100).toFixed(2)} Cr left.` };
 
   const minReq = Math.max(18, room.settings.minSquad || 18);
   const maxSq = room.settings.maxSquad || 25;
   const maxOS = room.settings.maxOverseas || 8;
 
-  // Simulate post-trade squads
-  const newFromSq = fromT.squad.filter(p => !offerP || p.id !== offerP.id).concat(reqP);
-  const newToSq = toT.squad.filter(p => p.id !== reqP.id).concat(offerP ? [offerP] : []);
+  const offerSet = new Set(offerPs.map(p => p.id));
+  const reqSet = new Set(reqPs.map(p => p.id));
+  const newFromSq = fromT.squad.filter(p => !offerSet.has(p.id)).concat(reqPs);
+  const newToSq = toT.squad.filter(p => !reqSet.has(p.id)).concat(offerPs);
 
-  if (newFromSq.length > maxSq) return { ok: false, error: `${fromT.id} would exceed the ${maxSq}-player squad limit.` };
-  if (newToSq.length > maxSq) return { ok: false, error: `${toT.id} would exceed the ${maxSq}-player squad limit.` };
-  if (newToSq.length < minReq && newToSq.length < toT.squad.length) return { ok: false, error: `${toT.id} cannot drop below the mandatory ${minReq}-player minimum (offer a player swap instead of all-cash).` };
-  if (newFromSq.length < minReq && newFromSq.length < fromT.squad.length) return { ok: false, error: `${fromT.id} cannot drop below the mandatory ${minReq}-player minimum.` };
+  if (newFromSq.length > maxSq) return { ok: false, error: `${fromT.id} would go over the ${maxSq}-player cap.` };
+  if (newToSq.length > maxSq) return { ok: false, error: `${toT.id} would go over the ${maxSq}-player cap.` };
+  if (newToSq.length < minReq && newToSq.length < toT.squad.length) return { ok: false, error: `${toT.id} can't drop below the ${minReq}-player minimum. Add a player to your side.` };
+  if (newFromSq.length < minReq && newFromSq.length < fromT.squad.length) return { ok: false, error: `${fromT.id} can't drop below the ${minReq}-player minimum.` };
 
   const fromOS = newFromSq.filter(p => p.overseas).length;
   const toOS = newToSq.filter(p => p.overseas).length;
-  if (fromOS > maxOS) return { ok: false, error: `${fromT.id} would exceed the ${maxOS} Overseas limit.` };
-  if (toOS > maxOS) return { ok: false, error: `${toT.id} would exceed the ${maxOS} Overseas limit.` };
+  if (fromOS > maxOS && fromOS > fromT.squad.filter(p => p.overseas).length) return { ok: false, error: `${fromT.id} would go over ${maxOS} overseas players.` };
+  if (toOS > maxOS && toOS > toT.squad.filter(p => p.overseas).length) return { ok: false, error: `${toT.id} would go over ${maxOS} overseas players.` };
+
+  const offerValue = offerPs.reduce((s, p) => s + tradePlayerValue(p), 0) + cash;
+  const requestValue = reqPs.reduce((s, p) => s + tradePlayerValue(p), 0) + askCash;
 
   if (execute) {
     fromT.squad = newFromSq;
     toT.squad = newToSq;
-    fromT.purseLakhs -= cash;
-    toT.purseLakhs += cash;
+    reqPs.forEach(p => { p.tradedFrom = toT.id; });
+    offerPs.forEach(p => { p.tradedFrom = fromT.id; });
+    fromT.purseLakhs += askCash - cash;
+    toT.purseLakhs += cash - askCash;
     tr.status = 'ACCEPTED';
-    const desc = offerP
-      ? `${fromT.id} traded ${offerP.name}${cash > 0 ? ` + ₹${(cash/100).toFixed(2)} Cr` : ''} to ${toT.id} for ${reqP.name}`
-      : `${fromT.id} bought ${reqP.name} from ${toT.id} for ₹${(cash/100).toFixed(2)} Cr (All-Cash Trade)`;
-    pushSystemMsg(room, `TRADE COMPLETED: ${desc}`);
+    tr.completedAt = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    const names = (list) => list.map(p => p.name).join(' + ');
+    const giveTxt = [offerPs.length ? names(offerPs) : '', cash ? `₹${(cash / 100).toFixed(2)} Cr` : ''].filter(Boolean).join(' + ');
+    const getTxt = [reqPs.length ? names(reqPs) : '', askCash ? `₹${(askCash / 100).toFixed(2)} Cr` : ''].filter(Boolean).join(' + ');
+    pushSystemMsg(room, `Trade done: ${fromT.id} sends ${giveTxt} to ${toT.id} for ${getTxt}`);
   }
-  return { ok: true, offerP, reqP, cash };
+  return { ok: true, offerPs, reqPs, cash, askCash, offerValue, requestValue, offerP: offerPs[0] || null, reqP: reqPs[0] || null };
 }
 
 // ========================
@@ -3119,50 +3382,59 @@ io.on('connection', (socket) => {
   });
 
 
-  socket.on('trade:propose', ({ toTeamId, offerPlayerId, requestPlayerId, cashLakhs }, cb) => {
+  socket.on('trade:propose', ({ toTeamId, offerPlayerId, requestPlayerId, offerPlayerIds, requestPlayerIds, cashLakhs, askCashLakhs, note }, cb) => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.status !== 'TRADE_WINDOW' || !currentSessionId) {
-      return cb?.({ ok: false, error: 'Trade Window is not open.' });
+      return cb?.({ ok: false, error: 'The trade window is not open.' });
     }
     const fromTeamId = room.participants[currentSessionId]?.teamId;
     if (!fromTeamId) return cb?.({ ok: false, error: 'Claim a franchise to propose trades.' });
+    const openOut = room.trades.filter(t => t.status === 'PENDING' && t.fromTeam === fromTeamId).length;
+    if (openOut >= 6) return cb?.({ ok: false, error: 'You have 6 offers waiting. Cancel one before sending another.' });
 
     const tr = {
       id: 'tr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
       fromTeam: fromTeamId,
       toTeam: toTeamId,
-      offerPlayerId: offerPlayerId ? Number(offerPlayerId) : null,
-      requestPlayerId: requestPlayerId ? Number(requestPlayerId) : null,
+      offerPlayerIds: tradeIdList(offerPlayerId, offerPlayerIds),
+      requestPlayerIds: tradeIdList(requestPlayerId, requestPlayerIds),
       cashLakhs: Math.max(0, Math.round(Number(cashLakhs) || 0)),
+      askCashLakhs: Math.max(0, Math.round(Number(askCashLakhs) || 0)),
+      note: String(note || '').replace(/\s+/g, ' ').trim().slice(0, 90),
       status: 'PENDING',
       createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
     };
+    tr.offerPlayerId = tr.offerPlayerIds[0] || null;
+    tr.requestPlayerId = tr.requestPlayerIds[0] || null;
 
     const check = validateAndExecuteTrade(room, tr, false);
     if (!check.ok) return cb?.(check);
 
-    tr.offerPlayerName = check.offerP ? check.offerP.name : null;
-    tr.requestPlayerName = check.reqP ? check.reqP.name : null;
+    const slim = (p) => ({ id: p.id, name: p.name, role: p.role, ovr: p.ovr, overseas: Boolean(p.overseas), soldPrice: p.soldPrice || 0 });
+    tr.offerPlayers = check.offerPs.map(slim);
+    tr.requestPlayers = check.reqPs.map(slim);
+    tr.offerPlayerName = tr.offerPlayers.map(p => p.name).join(' + ') || null;
+    tr.requestPlayerName = tr.requestPlayers.map(p => p.name).join(' + ') || null;
+    tr.offerValue = check.offerValue;
+    tr.requestValue = check.requestValue;
     room.trades.push(tr);
 
-    // If target team is an AI Bot, auto-evaluate fairness!
+    const targetLabel = tr.requestPlayerName || `₹${(tr.askCashLakhs / 100).toFixed(2)} Cr`;
     const targetTeam = room.teams[toTeamId];
     if (targetTeam && targetTeam.isBot) {
-      const reqVal = (check.reqP.ovr * 25) + (check.reqP.soldPrice || 100);
-      const offVal = (check.offerP ? (check.offerP.ovr * 25) + (check.offerP.soldPrice || 100) : 0) + tr.cashLakhs;
-      if (offVal >= reqVal * 0.92) {
+      if (check.offerValue >= check.requestValue * 0.92) {
         validateAndExecuteTrade(room, tr, true);
         broadcastRoom(room);
         return cb?.({ ok: true, autoAccepted: true });
-      } else {
-        tr.status = 'DECLINED';
-        pushSystemMsg(room, `${toTeamId} (AI) declined ${fromTeamId}'s trade offer for ${check.reqP.name} (offer too low)`);
-        broadcastRoom(room);
-        return cb?.({ ok: false, error: `${toTeamId} (AI) declined — offer higher OVR player or add cash.` });
       }
+      tr.status = 'DECLINED';
+      tr.declineReason = 'Offer value too low';
+      pushSystemMsg(room, `${toTeamId} (AI) turned down ${fromTeamId}'s offer for ${targetLabel}`);
+      broadcastRoom(room);
+      return cb?.({ ok: false, error: `${toTeamId} (AI) said no. Add a stronger player or more cash.` });
     }
 
-    pushSystemMsg(room, `${fromTeamId} sent a trade offer to ${toTeamId} for ${check.reqP.name}`);
+    pushSystemMsg(room, `${fromTeamId} sent ${toTeamId} an offer for ${targetLabel}`);
     broadcastRoom(room);
     cb?.({ ok: true });
   });
@@ -3183,7 +3455,7 @@ io.on('connection', (socket) => {
 
     if (!accept) {
       tr.status = 'DECLINED';
-      pushSystemMsg(room, `${myTeamId} declined ${tr.fromTeam}'s trade offer for ${tr.requestPlayerName}`);
+      pushSystemMsg(room, `${myTeamId} declined ${tr.fromTeam}'s offer for ${tr.requestPlayerName || 'cash'}`);
       broadcastRoom(room);
       return cb?.({ ok: true });
     }
@@ -3200,7 +3472,7 @@ io.on('connection', (socket) => {
     startSelectXI(room);
   });
 
-  socket.on('team:submitXI', ({ xiIds, impactSubIds, bowlingPlan, captainId }, cb) => {
+  socket.on('team:submitXI', ({ xiIds, impactSubIds, bowlingPlan, captainId, viceCaptainId }, cb) => {
     const room = rooms.get(currentRoomCode);
     if (!room || room.status !== 'SELECT_XI' || !currentSessionId) {
       return cb?.({ ok: false, error: 'Playing XI selection is not active.' });
@@ -3223,7 +3495,11 @@ io.on('connection', (socket) => {
       return cb?.({ ok: false, error: 'Maximum 4 Overseas players allowed in your Starting XI.' });
     }
 
-    const reqImpact = Math.min(4, Math.max(0, team.squad.length - chosen.length));
+    // Four impact subs, but with four overseas in the XI only Indian bench players qualify,
+    // so a thin Indian bench lowers the requirement instead of blocking the lock.
+    const benchForImpact = team.squad.filter(p => !uniqueIds.includes(p.id));
+    const eligibleImpact = ovInXI >= 4 ? benchForImpact.filter(p => !p.overseas).length : benchForImpact.length;
+    const reqImpact = Math.min(4, Math.max(0, team.squad.length - chosen.length), eligibleImpact);
     const uniqueImpIds = Array.from(new Set((impactSubIds || []).map(Number))).filter(id => !uniqueIds.includes(id));
     const chosenImp = uniqueImpIds.map(id => team.squad.find(p => p.id === id)).filter(Boolean);
 
@@ -3248,6 +3524,8 @@ io.on('connection', (socket) => {
       captaincy: capPlayer.captaincy || 60,
       captaincyLabel: capPlayer.captaincyLabel || 'Team Captain'
     };
+    const vcPlayer = chosen.find(p => p.id === Number(viceCaptainId) && p.id !== capPlayer.id);
+    team.viceCaptain = vcPlayer ? { id: vcPlayer.id, name: vcPlayer.name, role: vcPlayer.role, captaincy: vcPlayer.captaincy || 60 } : null;
     const matchPool = [...chosen, ...chosenImp];
     const mapPhase = (ids) => Array.from(new Set((ids || []).map(Number)))
       .map(id => matchPool.find(p => p.id === id))
@@ -3262,7 +3540,7 @@ io.on('connection', (socket) => {
       ? parsedPlan
       : buildDefaultBowlingPlan(chosen, chosenImp);
     team.xiLocked = true;
-    pushSystemMsg(room, `${team.id} (${team.ownerName}) locked in their Match Sheet — Captain: ${capPlayer.name} (C).`);
+    pushSystemMsg(room, `${team.id} (${team.ownerName}) locked their match sheet. Captain: ${capPlayer.name}${vcPlayer ? `, vice-captain: ${vcPlayer.name}` : ''}.`);
 
     const allLocked = Object.values(room.teams).every(t => t.xiLocked || t.squad.length === 0 || !t.ownerSessionId);
     if (allLocked) {
@@ -3392,6 +3670,7 @@ io.on('connection', (socket) => {
       t.selectedImpactSubs = [];
       t.bowlingPlan = { powerplay: [], middle: [], death: [] };
       t.captain = null;
+      t.viceCaptain = null;
       t.xiLocked = false;
     });
 
@@ -3401,6 +3680,7 @@ io.on('connection', (socket) => {
     teamList.forEach(t => (t.squad || []).forEach(p => usedIds.add(p.id)));
     const minReq = Math.max(18, room.settings.minSquad || 18);
     room.soldHistory = [];
+    room.teamBidCounts = {};
 
     const draftPlayer = (team, predicate) => {
       const ovCount = team.squad.filter(p => p.overseas).length;
@@ -3421,9 +3701,11 @@ io.on('connection', (socket) => {
       else price = Math.min(maxSafe, Math.max(30, 80 + (p.id % 4) * 25));
       price = Math.max(30, Math.min(price, team.purseLakhs - slotsLeft * MIN_BASE_PRICE_LAKHS));
       team.purseLakhs -= price;
-      const bought = { ...p, soldPrice: price, soldTo: team.id };
+      const demoBids = price > p.basePrice ? 2 + ((p.id * 7) % 15) : 1;
+      const bought = { ...p, soldPrice: price, soldTo: team.id, bids: demoBids, rivals: demoBids > 1 ? Math.min(demoBids, 2 + (p.id % 4)) : 1 };
       team.squad.push(bought);
       room.soldHistory.push(bought);
+      room.teamBidCounts[team.id] = (room.teamBidCounts[team.id] || 0) + Math.ceil(demoBids / 2);
       return true;
     };
 
@@ -3477,6 +3759,7 @@ io.on('connection', (socket) => {
       t.selectedImpactSubs = [];
       t.bowlingPlan = { powerplay: [], middle: [], death: [] };
       t.captain = null;
+      t.viceCaptain = null;
       t.xiLocked = false;
     });
 
@@ -3487,6 +3770,7 @@ io.on('connection', (socket) => {
     room.currentIndex = -1;
     room.currentPlayer = null;
     room.soldHistory = [];
+    room.teamBidCounts = {};
     room.unsold = [];
     room.trades = [];
     room.ratings = null;
