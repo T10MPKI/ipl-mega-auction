@@ -4,8 +4,8 @@
   "description": "Real-time multiplayer IPL Mega Auction simulator with 344 players, AI bots, post-auction trades, and 3-tier AI standings.",
   "start_url": "/room",
   "display": "standalone",
-  "background_color": "#0b0f17",
-  "theme_color": "#0d1526",
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
   "orientation": "portrait-primary",
   "icons": [
     {

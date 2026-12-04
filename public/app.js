@@ -876,10 +876,10 @@ $('btnSound').onclick = () => {
 // Studio Light (Default) / Broadcast Dark Theme Switcher + Android Status Bar Theme Color
 function syncThemeMeta(theme) {
   const m = $('metaThemeColor');
-  if (m) m.setAttribute('content', theme === 'dark' ? '#0b0f17' : '#ffffff');
+  if (m) m.setAttribute('content', theme === 'dark' ? '#0b0b0c' : '#f3f0e8');
 }
 (function initTheme() {
-  const saved = localStorage.getItem('ipl_auction_theme') || 'light';
+  const saved = localStorage.getItem('ipl_auction_theme') || 'dark';
   document.documentElement.setAttribute('data-theme', saved);
   syncThemeMeta(saved);
   const btn = $('btnTheme');
@@ -887,7 +887,7 @@ function syncThemeMeta(theme) {
 })();
 
 $('btnTheme').onclick = () => {
-  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
   const next = cur === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
   localStorage.setItem('ipl_auction_theme', next);
