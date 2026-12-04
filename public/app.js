@@ -904,7 +904,9 @@ $('btnTheme').onclick = (ev) => {
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!document.startViewTransition || reduce) { apply(); return; }
   // Circular reveal that grows out of the toggle button.
-  const r = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : null;
+  // The reveal can start from another control (the mobile menu passes revealFrom); hidden buttons have no box.
+  const src = ev && (ev.revealFrom || (ev.currentTarget && ev.currentTarget.getBoundingClientRect()));
+  const r = src && src.width ? src : null;
   const x = r ? r.left + r.width / 2 : window.innerWidth - 40;
   const y = r ? r.top + r.height / 2 : 26;
   const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
@@ -3911,11 +3913,18 @@ setInterval(() => {
   const ticker = document.getElementById('auctioneerTicker');
   if (!dock || !stage || !panel || !ticker) return;
   const mq = window.matchMedia('(min-width: 1100px)');
+  // v15: on phones the console sits in a dock at the foot of the arena, so bidding works from every tab.
+  const mqPhone = window.matchMedia('(max-width: 768px)');
+  const phoneDock = document.getElementById('mobileBidDock');
   const apply = () => {
     if (mq.matches) { if (panel.parentElement !== dock) dock.append(ticker, panel); }
+    else if (mqPhone.matches && phoneDock) {
+      if (ticker.parentElement !== stage) stage.append(ticker);
+      if (panel.parentElement !== phoneDock) phoneDock.append(panel);
+    }
     else if (panel.parentElement !== stage) stage.append(ticker, panel);
   };
-  if (mq.addEventListener) mq.addEventListener('change', apply); else mq.addListener(apply);
+  [mq, mqPhone].forEach(m => { if (m.addEventListener) m.addEventListener('change', apply); else m.addListener(apply); });
   apply();
 })();
 
@@ -3931,4 +3940,193 @@ setInterval(() => {
     });
   }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
   document.querySelectorAll('[data-reveal]').forEach((el) => io.observe(el));
+})();
+
+// v15: phone app bar + menu sheet. It reads the existing header controls and calls them,
+// so desktop behaviour is untouched and there is one source of truth for every action.
+(function mobileChrome() {
+  const sheet = $('mSheet'), backdrop = $('mSheetBackdrop'), menuBtn = $('mBtnMenu');
+  if (!sheet || !backdrop || !menuBtn) return;
+  const STATUS_LABEL = {
+    LOBBY: 'Lobby', LIVE: 'Live', PAUSED: 'Paused', ACCEL_NOMINATE: 'Accelerated round',
+    TRADE_WINDOW: 'Trade window', SELECT_XI: 'Match sheet', ENDED: 'Final standings'
+  };
+  const HOME_LABEL = { play: 'Play', rooms: 'Live rooms', profile: 'Profile' };
+  const isShown = (id) => { const el = $(id); return !!el && !el.classList.contains('hidden'); };
+  const onlineNow = () => Number($('onlineCount')?.textContent || 0);
+
+  const SCREENS = ['viewAuth', 'viewLanding', 'viewLobby', 'viewArena', 'viewAccelNominate', 'viewTrades', 'viewSelectXI', 'viewRatings'];
+  let lastScreen = null;
+  function sync() {
+    // A new screen always starts at the top, whatever the previous one was scrolled to.
+    const screen = SCREENS.find(isShown) || null;
+    if (screen !== lastScreen) {
+      if (lastScreen !== null) window.scrollTo({ top: 0, behavior: 'instant' });
+      lastScreen = screen;
+    }
+    const inRoom = !!state && isShown('roomPill');
+    const onHome = !inRoom && isShown('viewLanding');
+    const status = inRoom ? state.status : '';
+    let main = 'IPL Auction Studio';
+    let sub = 'Season 2027';
+    if (inRoom) {
+      main = `Room ${state.code}`;
+      sub = `${STATUS_LABEL[status] || 'In the room'} · ${onlineNow()} online`;
+    } else if (onHome) {
+      main = HOME_LABEL[$('viewLanding').getAttribute('data-mhome') || 'play'] || 'Home';
+      sub = 'IPL Auction Studio';
+    }
+    $('mNavMain').textContent = main;
+    $('mNavSub').textContent = sub;
+
+    const body = document.body.classList;
+    body.toggle('m-live', status === 'LIVE');
+    body.toggle('m-home', onHome);
+    body.toggle('m-lobby-host', inRoom && status === 'LOBBY' && isShown('hostLobbyControls'));
+    body.toggle('m-offline', !!$('connBadge')?.classList.contains('offline'));
+    $('mBtnShare').classList.toggle('hidden', !inRoom);
+
+    const hasUser = isShown('userPill');
+    const pillAvatar = $('userPillAvatar');
+    [$('mNavAvatar'), $('mSheetAvatar')].forEach(el => {
+      if (!el) return;
+      if (hasUser && pillAvatar) el.innerHTML = pillAvatar.innerHTML;
+      el.classList.toggle('has-user', hasUser);
+    });
+    $('mRowProfile').classList.toggle('hidden', !hasUser);
+    $('mSheetName').textContent = $('userPillName')?.textContent || 'Manager';
+
+    $('mRoomCard').classList.toggle('hidden', !inRoom);
+    if (inRoom) {
+      $('mRoomCode').textContent = state.code;
+      $('mRoomStatus').textContent = STATUS_LABEL[status] || 'Room';
+      $('mRoomStatus').dataset.status = status;
+      $('mOnlineCount').textContent = `${onlineNow()} online`;
+      $('mOnlineList').innerHTML = $('onlineManagersList')?.innerHTML || '';
+    }
+    $('mRowLeave').classList.toggle('hidden', !inRoom);
+    $('mRowSignOut').classList.toggle('hidden', !hasUser);
+    $('mGroupExit').classList.toggle('hidden', !inRoom && !hasUser);
+    $('mRowInstall').classList.toggle('hidden', !isShown('btnInstallPwa'));
+
+    const theme = document.documentElement.getAttribute('data-theme') || 'light';
+    sheet.querySelectorAll('[data-theme-pick]').forEach(b => {
+      const on = b.dataset.themePick === theme;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    $('mSoundToggle').checked = !!soundEnabled;
+    if ($('mHomeGreeting') && $('homeGreeting')) $('mHomeGreeting').textContent = $('homeGreeting').textContent;
+  }
+
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; sync(); });
+  };
+  const watcher = new MutationObserver(schedule);
+  ['viewAuth', 'viewLanding', 'viewLobby', 'viewArena', 'viewAccelNominate', 'viewTrades', 'viewSelectXI',
+    'viewRatings', 'roomPill', 'userPill', 'btnInstallPwa', 'connBadge', 'pauseBadge', 'hostLobbyControls']
+    .forEach(id => { const el = $(id); if (el) watcher.observe(el, { attributes: true, attributeFilter: ['class', 'data-mhome'] }); });
+  ['onlineManagersList', 'onlineCount', 'roomCodeText', 'userPillName', 'userPillAvatar', 'homeGreeting']
+    .forEach(id => { const el = $(id); if (el) watcher.observe(el, { childList: true, subtree: true, characterData: true }); });
+  watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  // Sheet open / close
+  let returnFocus = null;
+  function openSheet() {
+    sync();
+    returnFocus = document.activeElement;
+    backdrop.hidden = false;
+    sheet.hidden = false;
+    sheet.style.transform = '';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      backdrop.classList.add('open');
+      sheet.classList.add('open');
+    }));
+    menuBtn.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('m-sheet-open');
+    sheet.focus({ preventScroll: true });
+  }
+  function closeSheet() {
+    if (sheet.hidden || !sheet.classList.contains('open')) return;
+    sheet.classList.remove('open');
+    backdrop.classList.remove('open');
+    sheet.style.transform = '';
+    menuBtn.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('m-sheet-open');
+    const finish = () => { if (!sheet.classList.contains('open')) { sheet.hidden = true; backdrop.hidden = true; } };
+    setTimeout(finish, 420);
+    returnFocus?.focus?.({ preventScroll: true });
+  }
+  sheet.tabIndex = -1;
+  menuBtn.addEventListener('click', openSheet);
+  backdrop.addEventListener('click', closeSheet);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+  const mqPhone = window.matchMedia('(max-width: 768px)');
+  const onResize = () => { if (!mqPhone.matches) closeSheet(); };
+  if (mqPhone.addEventListener) mqPhone.addEventListener('change', onResize); else mqPhone.addListener(onResize);
+
+  // Swipe the grabber down to dismiss.
+  const grab = sheet.querySelector('.m-sheet-grab');
+  let dragFrom = null, dragDy = 0;
+  grab.addEventListener('pointerdown', (e) => {
+    dragFrom = e.clientY; dragDy = 0;
+    sheet.classList.add('dragging');
+    grab.setPointerCapture?.(e.pointerId);
+  });
+  grab.addEventListener('pointermove', (e) => {
+    if (dragFrom == null) return;
+    dragDy = Math.max(0, e.clientY - dragFrom);
+    sheet.style.transform = `translateY(${dragDy}px)`;
+  });
+  const endDrag = () => {
+    if (dragFrom == null) return;
+    dragFrom = null;
+    sheet.classList.remove('dragging');
+    if (dragDy > 90) closeSheet(); else sheet.style.transform = '';
+  };
+  grab.addEventListener('pointerup', endDrag);
+  grab.addEventListener('pointercancel', endDrag);
+
+  // Rows: close first, then run the original control so its own dialogs open on a clean screen.
+  const thenRun = (fn) => () => { closeSheet(); setTimeout(fn, 200); };
+  $('mRowProfile').addEventListener('click', thenRun(() => $('btnOpenProfile')?.click()));
+  $('mRowRules').addEventListener('click', thenRun(() => $('btnRules')?.click()));
+  $('mRowRegister').addEventListener('click', thenRun(() => $('btnRegister')?.click()));
+  $('mRowInstall').addEventListener('click', thenRun(() => $('btnInstallPwa')?.click()));
+  $('mRowLeave').addEventListener('click', thenRun(() => $('btnLogout')?.click()));
+  $('mRowSignOut').addEventListener('click', thenRun(() => $('btnSignOut')?.click()));
+
+  async function shareInvite() {
+    if (!state) return;
+    const url = `${window.location.origin}/room/${state.code}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'IPL Auction Studio', text: `Join my auction room ${state.code}`, url });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    $('btnCopyLink')?.click();
+  }
+  $('mBtnShare').addEventListener('click', shareInvite);
+  $('mBtnInvite').addEventListener('click', shareInvite);
+  $('mBtnCopyCode').addEventListener('click', () => {
+    if (!state) return;
+    navigator.clipboard?.writeText(state.code);
+    showToast(`Room code ${state.code} copied`, 'ok');
+  });
+
+  sheet.querySelectorAll('[data-theme-pick]').forEach(b => b.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme') || 'light';
+    if (b.dataset.themePick !== current) $('btnTheme').onclick({ revealFrom: b.getBoundingClientRect() });
+  }));
+  $('mSoundToggle').addEventListener('change', (e) => {
+    if (e.target.checked !== soundEnabled) $('btnSound')?.click();
+  });
+
+  sync();
 })();

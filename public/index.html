@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=14.0" />
+  <link rel="stylesheet" href="/style.css?v=15.0" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -63,6 +63,21 @@
           <button id="btnCopyLink" class="btn-chip-blue">Share</button>
           <button id="btnLogout" class="btn-chip-subtle" title="Exit room">Exit</button>
         </div>
+      </div>
+
+      <!-- v15 mobile app bar: contextual title + share + menu -->
+      <div class="m-nav-title" id="mNavTitle" aria-live="polite">
+        <strong id="mNavMain">IPL Auction Studio</strong>
+        <span id="mNavSub">Season 2027</span>
+      </div>
+      <div class="m-nav-actions">
+        <button type="button" id="mBtnShare" class="m-nav-icon hidden" aria-label="Share room invite">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg>
+        </button>
+        <button type="button" id="mBtnMenu" class="m-nav-avatar" aria-label="Open menu" aria-haspopup="dialog" aria-controls="mSheet" aria-expanded="false">
+          <span id="mNavAvatar" class="m-avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span>
+          <span class="m-nav-status" aria-hidden="true"></span>
+        </button>
       </div>
     </div>
   </header>
@@ -180,9 +195,9 @@
     <!-- Mobile Android App Home Section Switcher -->
     <div class="mobile-home-tabs-wrap">
       <div class="mobile-home-tabs" id="mobileHomeTabs" role="tablist" aria-label="Home Sections">
-        <button type="button" class="mhome-tab active" data-mhome="play">🏏 Play</button>
-        <button type="button" class="mhome-tab" data-mhome="rooms">🔥 Live Rooms</button>
-        <button type="button" class="mhome-tab" data-mhome="profile">🏆 Profile</button>
+        <button type="button" class="mhome-tab active" data-mhome="play"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M12 15v6.5"/><path d="M9.2 7.6c1.7 1 3.9 1 5.6 0"/></svg><span>Play</span></button>
+        <button type="button" class="mhome-tab" data-mhome="rooms"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/></svg><span>Live rooms</span></button>
+        <button type="button" class="mhome-tab" data-mhome="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></button>
       </div>
     </div>
 
@@ -224,6 +239,19 @@
     <!-- FULL-WIDTH EDGE-TO-EDGE LAUNCH STUDIO (ZERO BOXES — HAIRLINE SPLIT) -->
     <section class="fluid-band launch-studio-band">
       <div class="fluid-inner">
+        <!-- v15 mobile Play header + featured demo -->
+        <div class="m-play-head">
+          <p class="m-greet" id="mHomeGreeting">Welcome back</p>
+          <h2 class="m-large-title">Ready to bid?</h2>
+        </div>
+        <button type="button" class="m-demo-card" onclick="document.getElementById('btnLandingQuickDemo').click()">
+          <span class="m-demo-eyebrow"><span class="live-dot"></span>Live demo</span>
+          <strong class="m-demo-title">You vs 9 AI franchises</strong>
+          <span class="m-demo-sub">A 60-player marquee blitz. No setup, the gavel drops in seconds.</span>
+          <span class="m-demo-go">Start bidding <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>
+          <svg class="m-demo-art" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="48" r="34"/><path d="M38 40c12 7 32 7 44 0M38 52c12 7 32 7 44 0" fill="none"/><rect x="54" y="80" width="12" height="34" rx="6"/></svg>
+        </button>
+        <h3 class="m-section-label">Set up a room</h3>
         <!-- Mobile Android Segmented Switcher for Host vs Join -->
         <div class="mobile-play-seg segmented-control" id="mobilePlaySeg">
           <button type="button" class="seg-btn active" data-mplay="host">Host Room</button>
@@ -666,6 +694,9 @@
         </div>
       </div>
     </section>
+
+    <!-- v15: on phones the bid console lives here so it stays reachable from every tab -->
+    <div id="mobileBidDock" class="m-bid-dock"></div>
   </main>
 
   <!-- VIEW 3.1: ACCELERATED ROUND NOMINATIONS -->
@@ -932,7 +963,7 @@
   <circle cx="24" cy="20.5" r="10" fill="#fff"/>
   <path d="M14.9 18.6c4.6 2.6 13.6 2.6 18.2 0M14.9 22.4c4.6 2.6 13.6 2.6 18.2 0" stroke="#0b3fae" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1.6 1.9"/>
   <rect x="22" y="30" width="4" height="10.5" rx="2" fill="#fff"/>
-</svg> <span>IPL Auction Studio <strong>v14.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
+</svg> <span>IPL Auction Studio <strong>v15.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
@@ -1015,7 +1046,7 @@
       <div class="modal-head">
         <div>
           <h3>Terms &amp; Conditions and Fair Play Policy</h3>
-          <p class="muted tiny">IPL Auction Studio v14.0 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
+          <p class="muted tiny">IPL Auction Studio v15.0 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
         </div>
         <button id="closeTermsModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
@@ -1219,13 +1250,83 @@
     </button>
     <button type="button" class="mnav-btn" data-mview="ticker">
       <span class="mnav-pill"><svg class="mnav-svg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>
-      <span class="mnav-lbl">Feed</span>
+      <span class="mnav-lbl">Up next</span>
     </button>
   </nav>
+
+  <!-- v15 MOBILE MENU SHEET -->
+  <div id="mSheetBackdrop" class="m-sheet-backdrop" hidden></div>
+  <section id="mSheet" class="m-sheet" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+    <div class="m-sheet-grab" aria-hidden="true"><span></span></div>
+    <div class="m-sheet-scroll">
+      <button type="button" class="m-profile-row" id="mRowProfile">
+        <span id="mSheetAvatar" class="m-avatar m-avatar-lg">M</span>
+        <span class="m-profile-text"><strong id="mSheetName">Manager</strong><span id="mSheetSub">Edit your manager profile</span></span>
+        <svg class="m-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+
+      <div class="m-room-card" id="mRoomCard">
+        <div class="m-room-top">
+          <div class="m-room-id"><span class="m-cap">Room code</span><strong id="mRoomCode">------</strong></div>
+          <span id="mRoomStatus" class="m-room-status">Lobby</span>
+        </div>
+        <div class="m-room-btns">
+          <button type="button" id="mBtnInvite" class="btn btn-primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg>Invite</button>
+          <button type="button" id="mBtnCopyCode" class="btn btn-secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>Copy code</button>
+        </div>
+        <div class="m-online">
+          <div class="m-online-head"><span class="m-online-dot"></span><span id="mOnlineCount">0 online</span></div>
+          <div id="mOnlineList" class="m-online-list"></div>
+        </div>
+        <a class="m-voice-link" href="https://discord.gg/aaE8KhtkS" target="_blank" rel="noopener noreferrer">
+          <span class="m-row-ico" style="--c:#5865f2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h.01M16 12h.01"/><path d="M7 17c-2.5-.5-4-1.5-4-1.5 0-5 1.5-8.5 3-10C7.5 5 9 4.5 9 4.5l.6 1.2a14 14 0 0 1 4.8 0l.6-1.2s1.5.5 3 1c1.5 1.5 3 5 3 10 0 0-1.5 1-4 1.5l-1-2"/><path d="M8 15c2.5 1.2 5.5 1.2 8 0"/></svg></span>
+          <span class="m-row-lbl">Voice channel<small>Live room audio on Discord</small></span>
+          <svg class="m-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </a>
+      </div>
+
+      <div class="m-group">
+        <button type="button" class="m-row" id="mRowRules">
+          <span class="m-row-ico" style="--c:#0a62d6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+          <span class="m-row-lbl">Rules &amp; scoring</span><svg class="m-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="m-row" id="mRowRegister">
+          <span class="m-row-ico" style="--c:#6b3fe0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <span class="m-row-lbl">Player register</span><span class="m-row-val">344</span><svg class="m-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="m-row hidden" id="mRowInstall">
+          <span class="m-row-ico" style="--c:#1f8a3e"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span>
+          <span class="m-row-lbl">Install the app</span><svg class="m-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+      </div>
+
+      <div class="m-group">
+        <div class="m-row m-row-static">
+          <span class="m-row-ico" style="--c:#8e8e93"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor"/></svg></span>
+          <span class="m-row-lbl">Appearance</span>
+          <div class="m-seg" role="radiogroup" aria-label="Appearance">
+            <button type="button" role="radio" data-theme-pick="light">Light</button>
+            <button type="button" role="radio" data-theme-pick="dark">Dark</button>
+          </div>
+        </div>
+        <label class="m-row m-row-static" for="mSoundToggle">
+          <span class="m-row-ico" style="--c:#e0582a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></span>
+          <span class="m-row-lbl">Sound effects</span>
+          <input type="checkbox" id="mSoundToggle" class="m-switch" checked />
+        </label>
+      </div>
+
+      <div class="m-group" id="mGroupExit">
+        <button type="button" class="m-row m-row-danger" id="mRowLeave">Leave room</button>
+        <button type="button" class="m-row m-row-danger" id="mRowSignOut">Sign out</button>
+      </div>
+      <p class="m-sheet-foot">IPL Auction Studio &middot; Made in India</p>
+    </div>
+  </section>
 
   <!-- TOAST CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=14.0"></script>
+  <script src="/app.js?v=15.0"></script>
 </body>
 </html>
