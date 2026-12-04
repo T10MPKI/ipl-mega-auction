@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0d1526" id="metaThemeColor" />
+  <meta name="theme-color" content="#f5f5f7" id="metaThemeColor" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 3L42 10.5V23.5C42 34.4 34.2 41.8 24 45C13.8 41.8 6 34.4 6 23.5V10.5L24 3Z' fill='%231A73E8'/%3E%3Cpath d='M21 13.5L31.5 24L27.4 28L17 17.6Z' fill='%23F59E0B'/%3E%3Crect x='13' y='33.5' width='14' height='3.2' rx='1.6' fill='%23FDE68A'/%3E%3C/svg%3E" />
-  <title>IPL Auction Studio v11.0 — Live Cricket Mega Auction 🏏</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%233d8bff'/%3E%3Cstop offset='1' stop-color='%230b3fae'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='48' height='48' rx='13' fill='url(%23g)'/%3E%3Ccircle cx='24' cy='20.5' r='10' fill='white'/%3E%3Crect x='22' y='30' width='4' height='10.5' rx='2' fill='white'/%3E%3C/svg%3E" />
+  <title>IPL Auction Studio — Live Mega Auction</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=11.0" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css?v=14.0" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -24,29 +24,16 @@
     <div class="topbar-inner">
       <div class="brand" id="btnBrandHome" role="button" tabindex="0" title="Go to Home">
         <span class="brand-logo-wrap"><svg class="studio-logo-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <defs>
-    <linearGradient id="iasBg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1E40AF"/>
-      <stop offset="55%" stop-color="#1A73E8"/>
-      <stop offset="100%" stop-color="#5B21B6"/>
-    </linearGradient>
-    <linearGradient id="iasGold" x1="12" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FDE68A"/>
-      <stop offset="50%" stop-color="#F59E0B"/>
-      <stop offset="100%" stop-color="#D97706"/>
-    </linearGradient>
-  </defs>
-  <path d="M24 3L42 10.5V23.5C42 34.4 34.2 41.8 24 45C13.8 41.8 6 34.4 6 23.5V10.5L24 3Z" fill="url(#iasBg)"/>
-  <path d="M24 5.5L39.5 12V23.2C39.5 32.6 32.8 39.2 24 42.2C15.2 39.2 8.5 32.6 8.5 23.2V12L24 5.5Z" stroke="url(#iasGold)" stroke-width="1.6" stroke-opacity="0.85"/>
-  <path d="M21.2 13.5L31.5 23.8L27.4 27.9L17.1 17.6L21.2 13.5Z" fill="url(#iasGold)"/>
-  <path d="M27 24.2L34.2 31.4C35 32.2 35 33.4 34.2 34.2C33.4 35 32.2 35 31.4 34.2L24.2 27L27 24.2Z" fill="#FFFFFF"/>
-  <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
-  <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
+  <defs><linearGradient id="iasMark" x1="6" y1="2" x2="42" y2="46" gradientUnits="userSpaceOnUse"><stop stop-color="#3d8bff"/><stop offset="1" stop-color="#0b3fae"/></linearGradient></defs>
+  <rect width="48" height="48" rx="13" fill="url(#iasMark)"/>
+  <circle cx="24" cy="20.5" r="10" fill="#fff"/>
+  <path d="M14.9 18.6c4.6 2.6 13.6 2.6 18.2 0M14.9 22.4c4.6 2.6 13.6 2.6 18.2 0" stroke="#0b3fae" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1.6 1.9"/>
+  <rect x="22" y="30" width="4" height="10.5" rx="2" fill="#fff"/>
 </svg></span>
         <div class="brand-title">
           <div class="brand-wordmark">
             <h1>IPL Auction Studio</h1>
-            <span class="brand-sub-tag">Mega Auction &middot; v11.0</span>
+            <span class="brand-sub-tag">Season 2027</span>
           </div>
         </div>
       </div>
@@ -101,47 +88,50 @@
   <main id="viewAuth" class="auth-full-layout">
     <section class="auth-hero-pane">
       <div class="auth-hero-inner">
-        <div class="auth-logo-hero"><svg class="studio-logo-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <defs>
-    <linearGradient id="iasBg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1E40AF"/>
-      <stop offset="55%" stop-color="#1A73E8"/>
-      <stop offset="100%" stop-color="#5B21B6"/>
-    </linearGradient>
-    <linearGradient id="iasGold" x1="12" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FDE68A"/>
-      <stop offset="50%" stop-color="#F59E0B"/>
-      <stop offset="100%" stop-color="#D97706"/>
-    </linearGradient>
-  </defs>
-  <path d="M24 3L42 10.5V23.5C42 34.4 34.2 41.8 24 45C13.8 41.8 6 34.4 6 23.5V10.5L24 3Z" fill="url(#iasBg)"/>
-  <path d="M24 5.5L39.5 12V23.2C39.5 32.6 32.8 39.2 24 42.2C15.2 39.2 8.5 32.6 8.5 23.2V12L24 5.5Z" stroke="url(#iasGold)" stroke-width="1.6" stroke-opacity="0.85"/>
-  <path d="M21.2 13.5L31.5 23.8L27.4 27.9L17.1 17.6L21.2 13.5Z" fill="url(#iasGold)"/>
-  <path d="M27 24.2L34.2 31.4C35 32.2 35 33.4 34.2 34.2C33.4 35 32.2 35 31.4 34.2L24.2 27L27 24.2Z" fill="#FFFFFF"/>
-  <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
-  <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
-</svg></div>
-        <div class="dev-hero-pill light"><span class="dev-pill-dot gold-dot"></span><strong>v11.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong> &middot; Made in India</div>
-        <h2 class="hero-display light">🏏 Raise the Paddle. Build a Dynasty.</h2>
-        <p class="hero-sub light">Feel the roar of the auction hall! Draft from <strong>344 unlocked IPL superstars</strong> 🔥 with real-time bidding wars, official increment slabs, live public rooms, trade-desk drama, and 3-tier AI standings. 🏆</p>
-        <div class="auth-highlight-strip">
-          <div><strong class="mono">344</strong><span>Unlocked IPL Players</span></div>
-          <div><strong class="mono">19 Seasons</strong><span>Official IPL Records</span></div>
-          <div><strong class="mono">3 Boards</strong><span>XII · Squad · Combined</span></div>
+        <p class="hero-eyebrow">Mega Auction &middot; Season 2027</p>
+        <h2 class="hero-display">Raise the paddle.<br/><em>Build a dynasty.</em></h2>
+        <p class="hero-sub">A live auction table for 344 IPL players. Real increment slabs, a ticking clock, a trade desk and AI-scored standings, made for friends who take cricket a little too seriously.</p>
+        <div class="hero-cta-row">
+          <button type="button" id="btnGuestQuickDemo" class="btn btn-primary btn-lg"><span>Try the live demo</span></button>
+          <span class="hero-cta-note">No sign-in needed. You against 9 AI franchises.</span>
         </div>
-        <div class="auth-demo-cta-wrap">
-          <button type="button" id="btnGuestQuickDemo" class="btn btn-demo-hero btn-lg">
-            <span>&#9889; Try Live Auction Demo (No Sign-In)</span>
-          </button>
-          <span class="tiny" style="color:rgba(255,255,255,0.72);">Instant 1-click floor vs 9 smart AI franchises &middot; Zero setup</span>
+
+        <div class="hero-product" aria-hidden="true">
+          <div class="hp-card">
+            <div class="hp-top">
+              <span class="hp-lot">Lot 14 &middot; Marquee set</span>
+              <span class="hp-live"><i></i>Live</span>
+            </div>
+            <div class="hp-player">
+              <div class="hp-avatar">JB<span>OVR 97</span></div>
+              <div class="hp-who">
+                <strong>Jasprit Bumrah</strong>
+                <small>India &middot; Fast bowler &middot; Base &#8377;2 Cr</small>
+              </div>
+            </div>
+            <div class="hp-bid">
+              <div>
+                <small>Current bid</small>
+                <strong class="hp-amount">&#8377;18.50 Cr</strong>
+                <small class="hp-by"><b></b>Mumbai Indians</small>
+              </div>
+              <div class="hp-ring-wrap">
+                <svg class="hp-ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="hp-ring-track"/><circle cx="22" cy="22" r="19" class="hp-ring-fill" pathLength="100"/></svg>
+                <span>7s</span>
+              </div>
+            </div>
+            <div class="hp-btn">Place bid &mdash; &#8377;18.75 Cr</div>
+          </div>
+          <div class="hp-chip hp-chip-a"><b class="c-red"></b>RCB raise to &#8377;18.25 Cr</div>
+          <div class="hp-chip hp-chip-b"><b class="c-green"></b>Sold &middot; Rashid Khan to GT</div>
         </div>
       </div>
     </section>
 
     <section class="auth-form-pane">
       <div class="auth-form-inner">
-        <h3 class="section-title" style="font-size:26px;margin-bottom:4px;">🏏 Step Up to the Auction Table</h3>
-        <p class="muted" style="margin-bottom:20px;">Sign in to host rooms, customize your manager avatar, and sync franchises across devices.</p>
+        <h3 class="auth-title">Sign in to the Studio.</h3>
+        <p class="auth-lede">Host rooms, keep your manager profile, and pick up any auction on any device.</p>
 
         <div class="segmented-control">
           <button type="button" id="tabSignIn" class="seg-btn active">Sign In</button>
@@ -199,48 +189,35 @@
     <!-- FULL-BLEED STADIUM NIGHT HERO BANNER (EDGE-TO-EDGE) -->
     <section class="home-stadium-banner">
       <div class="home-banner-inner">
-        <div class="home-banner-top">
-          <div class="home-banner-brand">
-            <div class="banner-kicker-row">
-              <span class="live-season-pill"><span class="pulse-dot gold-dot"></span>🏏 LIVE MEGA AUCTION FLOOR · SEASON 2027</span>
-              <span class="ver-chip">v11.0 &middot; T-10MPKI &middot; Made in India</span>
-            </div>
-            <h2 class="hero-display light">Outbid Rivals. Lift the Trophy. 🏆</h2>
-            <p class="hero-sub light">Every second counts on the clock ⚡ — draft from <strong>344 unlocked IPL stars</strong>, spark fierce bidding wars 🔥, pull off deadline trades 🤝, and lock your championship Match Sheet. 🏏</p>
-          </div>
+        <p class="hero-eyebrow"><span class="live-dot"></span><span id="homeGreeting">Welcome back</span></p>
+        <h2 class="hero-display">Outbid the room.<br/><em>Lift the trophy.</em></h2>
+        <p class="hero-sub">Draft from 344 IPL players against friends or AI franchises. Win the bidding war, work the trade desk, then lock in your Match Sheet.</p>
+        <div class="hero-cta-row center">
+          <button type="button" class="btn btn-primary btn-lg" onclick="document.querySelector('.launch-studio-band').scrollIntoView({behavior:'smooth',block:'start'})">Open a room</button>
+          <button type="button" class="link-cta" onclick="document.getElementById('btnLandingQuickDemo').click()">Try the live demo <span aria-hidden="true">&rsaquo;</span></button>
+        </div>
 
-          <div id="homeManagerCard" class="home-manager-inline">
-            <div class="hmc-top">
-              <div id="homeMgrAvatar" class="mgr-avatar-lg">M</div>
-              <div class="hmc-info">
-                <span class="hmc-eyebrow light">Active Manager</span>
-                <strong id="homeMgrName">Manager</strong>
-                <p id="homeMgrTagline" class="tiny">Add a strategy bio &amp; photo for Final Standings</p>
-              </div>
+        <div id="homeManagerCard" class="home-manager-inline">
+          <div class="hmc-top">
+            <div id="homeMgrAvatar" class="mgr-avatar-lg">M</div>
+            <div class="hmc-info">
+              <strong id="homeMgrName">Manager</strong>
+              <p id="homeMgrTagline" class="tiny">Add a strategy bio &amp; photo for Final Standings</p>
             </div>
-            <div class="hmc-foot">
-              <span id="homeMgrFav" class="hmc-fav-chip light">No Favorite Franchise</span>
-              <button type="button" id="btnHomeEditProfile" class="btn btn-glass btn-xs">Edit Profile</button>
-            </div>
+          </div>
+          <div class="hmc-foot">
+            <span id="homeMgrFav" class="hmc-fav-chip">No Favorite Franchise</span>
+            <button type="button" id="btnHomeEditProfile" class="btn btn-secondary btn-sm">Edit profile</button>
           </div>
         </div>
 
-        <!-- Edge-to-Edge Telemetry Ribbon -->
         <div class="banner-telemetry-bar">
-          <div class="bt-item"><strong class="mono">344</strong><span>Unlocked Players</span></div>
-          <div class="bt-item"><strong class="mono">₹120 Cr</strong><span>Standard Mega Purse</span></div>
-          <div class="bt-item"><strong class="mono">Public / Private</strong><span>Live Open Lobby Rooms</span></div>
-          <div class="bt-item"><strong class="mono">11 + 4 + C</strong><span>Match Sheet &amp; Captain</span></div>
-          <div class="bt-item"><strong class="mono">3 Boards</strong><span>XII · Squad · Combined</span></div>
+          <div class="bt-item"><strong class="mono">344</strong><span>Players in the pool</span></div>
+          <div class="bt-item"><strong class="mono">&#8377;120 Cr</strong><span>Purse per franchise</span></div>
+          <div class="bt-item"><strong class="mono">10</strong><span>Franchises at the table</span></div>
+          <div class="bt-item"><strong class="mono">11 + 4</strong><span>Starters and impact subs</span></div>
+          <div class="bt-item"><strong class="mono">3</strong><span>Leaderboards at the end</span></div>
         </div>
-      </div>
-      <!-- Smooth Flowing Multi-Layer Cricket Stadium Wave Horizon -->
-      <div class="hero-wave-wrap" aria-hidden="true">
-        <svg class="hero-wave-svg" viewBox="0 0 1440 110" preserveAspectRatio="none">
-          <path class="wave-layer wave-back" d="M0,56 C240,104 480,12 720,58 C960,104 1200,18 1440,56 L1440,110 L0,110 Z"></path>
-          <path class="wave-layer wave-mid" d="M0,68 C280,18 540,108 840,60 C1100,18 1280,92 1440,66 L1440,110 L0,110 Z"></path>
-          <path class="wave-layer wave-front" d="M0,80 C320,38 620,106 960,72 C1180,50 1340,86 1440,76 L1440,110 L0,110 Z"></path>
-        </svg>
       </div>
     </section>
 
@@ -255,11 +232,12 @@
 
         <div class="launch-split">
           <!-- LEFT: HOST A MEGA AUCTION ROOM -->
-          <div class="launch-pane launch-host-pane">
+          <div class="launch-pane launch-host-pane" data-reveal>
             <div class="pane-kicker-row">
-              <span class="eyebrow-pill">🔨 Host a Live Auction Room</span>
+              <span class="eyebrow-pill" data-reveal>Host</span>
               <span class="tiny muted">All 344 players unlocked &middot; 6-char invite code</span>
             </div>
+            <h3 class="pane-title">Open a room. <em>Your rules, your clock.</em></h3>
 
             <div class="form-row">
               <div class="form-group">
@@ -315,17 +293,17 @@
               </label>
             </div>
 
-            <button id="btnCreateRoom" class="btn btn-primary btn-lg btn-full">🏏 Launch Mega Auction Room</button>
-            <button type="button" id="btnLandingQuickDemo" class="btn btn-outline btn-full" style="margin-top:8px;">&#9889; Instant 1-Click Live Demo vs 9 AI Bots</button>
+            <button id="btnCreateRoom" class="btn btn-primary btn-lg btn-full">Open the room</button>
+            <button type="button" id="btnLandingQuickDemo" class="btn btn-outline btn-full" style="margin-top:8px;">Or try a quick demo against 9 AI franchises</button>
           </div>
 
           <!-- RIGHT: JOIN OR RESUME ROOM -->
-          <div class="launch-pane launch-join-pane">
+          <div class="launch-pane launch-join-pane" data-reveal>
             <div class="pane-kicker-row">
-              <span class="eyebrow-pill emerald">⚡ Jump Into the Action</span>
+              <span class="eyebrow-pill">Join</span>
               <span class="tiny muted">Multi-day room persistence</span>
             </div>
-            <h3 class="card-title" style="margin-bottom:4px;">Enter a Room Code</h3>
+            <h3 class="pane-title">Have a code? <em>Jump in.</em></h3>
             <p class="muted tiny" style="margin-bottom:14px;">Join a friend's live room or resume a paused multi-day auction using the same 6-character code.</p>
 
             <div class="form-group">
@@ -333,7 +311,7 @@
               <input id="joinCode" type="text" placeholder="X7K9P2" maxlength="6" class="code-input mono" />
             </div>
 
-            <button id="btnJoinRoom" class="btn btn-emerald btn-lg btn-full">🔥 Enter Auction Floor</button>
+            <button id="btnJoinRoom" class="btn btn-emerald btn-lg btn-full">Join room</button>
             <p id="landingError" class="error-text"></p>
 
             <div class="quick-rules-open">
@@ -362,11 +340,11 @@
     <!-- FULL-WIDTH LIVE PUBLIC AUCTION ROOMS (PLAY WITH ANONYMOUS PLAYERS) -->
     <section class="fluid-band tinted-band home-sec-rooms" id="homeSecPublicRooms">
       <div class="fluid-inner">
-        <div class="home-section-head">
+        <div class="home-section-head" data-reveal>
           <div>
-            <span class="eyebrow-pill emerald"><span class="pulse-dot" style="background:var(--green);"></span>Open Multiplayer Floor</span>
-            <h3 class="section-title" style="font-size:26px;">🏟️ Live Public Auction Rooms</h3>
-            <p class="muted tiny">🔥 Real-time bidding wars happening now — grab an open franchise and challenge managers live!</p>
+            <span class="eyebrow-pill"><span class="live-dot"></span>Live now</span>
+            <h3 class="section-title">Public rooms. <em>Pull up a chair.</em></h3>
+            <p class="muted tiny">Open rooms you can walk into right now. Grab an unclaimed franchise and start bidding.</p>
           </div>
           <button type="button" id="btnRefreshPublicRooms" class="btn btn-outline btn-sm">Refresh Rooms</button>
         </div>
@@ -397,10 +375,10 @@
           </div>
         </div>
 
-        <div class="home-section-head">
+        <div class="home-section-head" data-reveal>
           <div>
-            <span class="eyebrow-pill">Manager History</span>
-            <h3 class="section-title" style="font-size:26px;">🏆 Your Past &amp; Active Games</h3>
+            <span class="eyebrow-pill">History</span>
+            <h3 class="section-title">Your auctions. <em>Right where you left them.</em></h3>
           </div>
           <button type="button" id="btnRefreshPastGames" class="link-btn">Refresh &rsaquo;</button>
         </div>
@@ -417,15 +395,15 @@
     <div class="section-header-bar">
       <div>
         <span class="eyebrow-pill" id="lobbyModeBadge">Franchise Selection</span>
-        <h2 class="section-title">🏏 Claim Your Franchise.</h2>
-        <p class="muted" id="lobbyModeSub">Select an IPL franchise crest below. Unclaimed teams can be managed automatically.</p>
+        <h2 class="section-title">Claim your franchise. <em>Ten paddles, one trophy.</em></h2>
+        <p class="muted" id="lobbyModeSub">Pick a franchise to bid for. Any team nobody claims is run by an AI manager.</p>
       </div>
       <div class="lobby-actions">
         <button class="btn btn-secondary" onclick="openRulesModal()">Rules</button>
         <div id="hostLobbyControls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="btnToggleVisibility" class="btn btn-secondary">Room: Public</button>
           <button id="btnPreviewDemo" class="btn btn-outline">Preview Post-Auction</button>
-          <button id="btnStartAuction" class="btn btn-primary">🔨 Start Live Auction</button>
+          <button id="btnStartAuction" class="btn btn-primary">Start the auction &rarr;</button>
         </div>
       </div>
     </div>
@@ -448,7 +426,7 @@
     <section class="top-broadcast-deck">
       <div class="ticker-card">
         <div class="ticker-head">
-          <span class="ticker-title">Upcoming in this set <span class="rand-pill">Random Draw</span></span>
+          <span class="ticker-title">Up next in this set <span class="rand-pill">Random draw</span></span>
           <span id="upcomingSetCount" class="mono muted tiny">0 remaining</span>
         </div>
         <div id="upcomingSetStrip" class="h-scroll-strip ticker-marquee-viewport">
@@ -461,7 +439,7 @@
     <aside class="sidebar-left">
       <div class="sidebar-head">
         <h3>Franchises</h3>
-        <span class="muted tiny">Inspect</span>
+        <span class="muted tiny">Purse left</span>
       </div>
       <div id="teamPurseList" class="purse-list"></div>
     </aside>
@@ -589,16 +567,19 @@
         <div class="bid-panel">
           <div class="bid-readout">
             <div class="bid-block">
-              <span class="label">Current Bid</span>
+              <span class="label">Current bid</span>
               <div id="currentBidText" class="bid-amount mono">₹2.00 Cr</div>
             </div>
             <div class="bid-block center-block">
-              <span class="label">Highest Bidder</span>
+              <span class="label">Highest bidder</span>
               <div id="highestBidderText" class="bidder-badge">Opening Bid</div>
             </div>
             <div class="bid-block right-block">
-              <span class="label">Time Left</span>
-              <div id="timerText" class="timer-num mono">15s</div>
+              <span class="label">Time left</span>
+              <div class="timer-ring-wrap">
+                <svg class="timer-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="tr-track" cx="22" cy="22" r="19"/><circle id="timerRingFill" class="tr-fill" cx="22" cy="22" r="19" pathLength="100"/></svg>
+                <div id="timerText" class="timer-num mono">15s</div>
+              </div>
             </div>
           </div>
 
@@ -607,9 +588,9 @@
           <div id="bidTape" class="bid-tape"></div>
 
           <div class="bid-action-row">
-            <button id="btnBid" class="btn btn-bid">Place Bid — ₹2.00 Cr <span class="kbd">Space</span></button>
+            <button id="btnBid" class="btn btn-bid">Bid ₹2.00 Cr <span class="kbd">Space</span></button>
             <div class="withdraw-wrap">
-              <button type="button" id="btnWithdraw" class="btn btn-withdraw" title="Withdraw options">Withdraw &#9662;</button>
+              <button type="button" id="btnWithdraw" class="btn btn-withdraw" title="Pass or withdraw">Pass</button>
               <div id="withdrawMenu" class="withdraw-menu hidden">
                 <button type="button" id="btnWithdrawTemp" class="wmenu-item">
                   <strong>Pass Temporarily</strong>
@@ -633,7 +614,9 @@
 
     <!-- Right Column: Room Feed -->
     <aside class="sidebar-right">
-      <div class="sidebar-head">
+      <div id="bidDock" class="bid-dock"></div>
+      <div class="feed-card">
+      <div class="sidebar-head feed-head">
         <h3>Room Feed</h3>
         <div class="quick-reacts">
           <button class="react-btn" data-msg="🔥 What a bid!">🔥</button>
@@ -644,7 +627,7 @@
       </div>
       <div id="chatBox" class="chat-box"></div>
       <form id="chatForm" class="chat-form">
-        <input id="chatInput" type="text" placeholder="Message room..." maxlength="240" />
+        <input id="chatInput" type="text" placeholder="Message the room" maxlength="240" />
         <button class="btn btn-primary btn-sm" type="submit">Send</button>
       </form>
       <div class="emoji-comm-bar" aria-label="Reactions">
@@ -667,6 +650,7 @@
           <button type="button" class="emoji-send-btn" data-emoji="🫡">🫡</button>
           <button type="button" class="emoji-send-btn" data-emoji="❤️">❤️</button>
         </div>
+      </div>
       </div>
     </aside>
 
@@ -943,25 +927,12 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <span class="footer-brand-line"><svg class="studio-logo-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <defs>
-    <linearGradient id="iasBg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1E40AF"/>
-      <stop offset="55%" stop-color="#1A73E8"/>
-      <stop offset="100%" stop-color="#5B21B6"/>
-    </linearGradient>
-    <linearGradient id="iasGold" x1="12" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FDE68A"/>
-      <stop offset="50%" stop-color="#F59E0B"/>
-      <stop offset="100%" stop-color="#D97706"/>
-    </linearGradient>
-  </defs>
-  <path d="M24 3L42 10.5V23.5C42 34.4 34.2 41.8 24 45C13.8 41.8 6 34.4 6 23.5V10.5L24 3Z" fill="url(#iasBg)"/>
-  <path d="M24 5.5L39.5 12V23.2C39.5 32.6 32.8 39.2 24 42.2C15.2 39.2 8.5 32.6 8.5 23.2V12L24 5.5Z" stroke="url(#iasGold)" stroke-width="1.6" stroke-opacity="0.85"/>
-  <path d="M21.2 13.5L31.5 23.8L27.4 27.9L17.1 17.6L21.2 13.5Z" fill="url(#iasGold)"/>
-  <path d="M27 24.2L34.2 31.4C35 32.2 35 33.4 34.2 34.2C33.4 35 32.2 35 31.4 34.2L24.2 27L27 24.2Z" fill="#FFFFFF"/>
-  <rect x="13" y="33.5" width="14" height="3.2" rx="1.6" fill="url(#iasGold)"/>
-  <circle cx="33.5" cy="14.5" r="2.2" fill="#FDE68A"/>
-</svg> <span>IPL Auction Studio <strong>v11.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
+  <defs><linearGradient id="iasMark" x1="6" y1="2" x2="42" y2="46" gradientUnits="userSpaceOnUse"><stop stop-color="#3d8bff"/><stop offset="1" stop-color="#0b3fae"/></linearGradient></defs>
+  <rect width="48" height="48" rx="13" fill="url(#iasMark)"/>
+  <circle cx="24" cy="20.5" r="10" fill="#fff"/>
+  <path d="M14.9 18.6c4.6 2.6 13.6 2.6 18.2 0M14.9 22.4c4.6 2.6 13.6 2.6 18.2 0" stroke="#0b3fae" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1.6 1.9"/>
+  <rect x="22" y="30" width="4" height="10.5" rx="2" fill="#fff"/>
+</svg> <span>IPL Auction Studio <strong>v14.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
@@ -1044,7 +1015,7 @@
       <div class="modal-head">
         <div>
           <h3>Terms &amp; Conditions and Fair Play Policy</h3>
-          <p class="muted tiny">IPL Auction Studio v11.0 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
+          <p class="muted tiny">IPL Auction Studio v14.0 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
         </div>
         <button id="closeTermsModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
@@ -1255,6 +1226,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=11.0"></script>
+  <script src="/app.js?v=14.0"></script>
 </body>
 </html>

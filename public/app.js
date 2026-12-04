@@ -332,6 +332,12 @@ function updateUserUI(user) {
       : escapeHtml(getInitials(user.name));
   }
   if ($('homeMgrName')) $('homeMgrName').textContent = user.name;
+  if ($('homeGreeting')) {
+    const hr = new Date().getHours();
+    const part = hr < 5 ? 'Up late' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+    const first = String(user.name || '').trim().split(/\s+/)[0];
+    $('homeGreeting').textContent = first ? `${part}, ${first}` : part;
+  }
   if ($('homeMgrTagline')) {
     $('homeMgrTagline').textContent = user.tagline
       ? user.tagline
@@ -876,7 +882,7 @@ $('btnSound').onclick = () => {
 // Studio Light (Default) / Broadcast Dark Theme Switcher + Android Status Bar Theme Color
 function syncThemeMeta(theme) {
   const m = $('metaThemeColor');
-  if (m) m.setAttribute('content', theme === 'dark' ? '#0b0f17' : '#ffffff');
+  if (m) m.setAttribute('content', theme === 'dark' ? '#000000' : '#f5f5f7');
 }
 (function initTheme() {
   const saved = localStorage.getItem('ipl_auction_theme') || 'light';
@@ -886,14 +892,29 @@ function syncThemeMeta(theme) {
   if (btn) btn.innerHTML = saved === 'dark' ? SVG_SUN : SVG_MOON;
 })();
 
-$('btnTheme').onclick = () => {
+$('btnTheme').onclick = (ev) => {
   const cur = document.documentElement.getAttribute('data-theme') || 'light';
   const next = cur === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('ipl_auction_theme', next);
-  syncThemeMeta(next);
-  $('btnTheme').innerHTML = next === 'dark' ? SVG_SUN : SVG_MOON;
-  showToast(next === 'dark' ? 'Dark appearance enabled' : 'Light appearance enabled', 'info');
+  const apply = () => {
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('ipl_auction_theme', next);
+    syncThemeMeta(next);
+    $('btnTheme').innerHTML = next === 'dark' ? SVG_SUN : SVG_MOON;
+  };
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!document.startViewTransition || reduce) { apply(); return; }
+  // Circular reveal that grows out of the toggle button.
+  const r = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : null;
+  const x = r ? r.left + r.width / 2 : window.innerWidth - 40;
+  const y = r ? r.top + r.height / 2 : 26;
+  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  const t = document.startViewTransition(apply);
+  t.ready.then(() => {
+    document.documentElement.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+      { duration: 700, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+    );
+  }).catch(() => {});
 };
 
 // Host Controls
@@ -1202,6 +1223,11 @@ function renderLobby() {
 
   const grid = $('franchiseGrid');
   grid.innerHTML = '';
+  if (!grid.dataset.revealed) {
+    grid.dataset.revealed = '1';
+    grid.classList.add('stagger-in');
+    setTimeout(() => grid.classList.remove('stagger-in'), 1400);
+  }
   teamsArr.forEach((t) => {
     const div = document.createElement('div');
     const isMine = t.id === myTeamId;
@@ -1211,15 +1237,17 @@ function renderLobby() {
     div.innerHTML = `
       <div class="team-card-head">
         ${renderFranchiseCrest(t.id, 'lg')}
-        <span class="team-badge" style="background:${t.color};color:${t.text}">${t.id}</span>
+        <span class="team-code mono">${t.id}</span>
       </div>
       <h4>${t.name}</h4>
       <div class="lobby-team-stats">
-        <span class="mono"><strong>${fmtLakhs(t.purseLakhs)}</strong> purse</span>
+        <span class="team-stat-lbl">Purse</span>
+        <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
       </div>
       <div class="team-claim-row ${isMine ? 'is-mine' : claimed ? 'is-claimed' : 'is-open'}">
         ${claimed ? renderAvatarHtml(t.ownerName, t.ownerPicture, 'mgr-avatar-sm') : ''}
-        <span>${isMine ? `Your Franchise (${escapeHtml(t.ownerName)})` : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Tap to Claim Franchise'}</span>
+        <span>${isMine ? `Your franchise · ${escapeHtml(t.ownerName)}` : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Claim franchise'}</span>
+        ${!claimed ? '<span class="claim-arrow" aria-hidden="true">&rsaquo;</span>' : ''}
       </div>
     `;
     div.onclick = () => {
@@ -1246,19 +1274,22 @@ function renderArena() {
       const item = document.createElement('div');
       item.className = `purse-item ${state.highestBidder === t.id ? 'leading' : ''}`;
       const pct = Math.min(100, Math.round((t.squad.length / state.settings.maxSquad) * 100));
+      const minSq = state.settings.minSquad || 18;
+      const metMin = t.squad.length >= minSq;
+      item.style.setProperty('--team-color', (FRANCHISE_MAP[t.id] || {}).color || 'var(--accent)');
       item.innerHTML = `
         <div class="purse-top">
           <div class="purse-id-group">
-            <span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span>
-            ${renderFranchiseCrest(t.id, 'xs')}
-            <strong class="purse-code">${t.id}</strong>
-            <span class="muted tiny purse-owner">${escapeHtml(t.ownerName || 'Open')}</span>
+            ${renderFranchiseCrest(t.id, 'sm')}
+            <div class="purse-id-text">
+              <strong class="purse-code">${t.id}<span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span></strong>
+              <span class="purse-owner">${escapeHtml(t.ownerName || 'Open')}</span>
+            </div>
           </div>
-          <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
-        </div>
-        <div class="tiny muted" style="display:flex;justify-content:space-between;margin-top:4px;">
-          <span class="${t.squad.length >= (state.settings.minSquad || 18) ? 'text-success' : ''}">Squad ${t.squad.length}/${state.settings.maxSquad} ${t.squad.length >= (state.settings.minSquad || 18) ? '✓' : `(min ${state.settings.minSquad || 18})`}</span>
-          <span>OS ${t.overseasCount}/${state.settings.maxOverseas}</span>
+          <div class="purse-money">
+            <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
+            <span class="purse-sq mono ${metMin ? 'text-success' : ''}">${t.squad.length}/${state.settings.maxSquad} &middot; OS ${t.overseasCount}/${state.settings.maxOverseas}</span>
+          </div>
         </div>
         <div class="mini-bar"><div class="mini-bar-fill" style="transform:scaleX(${pct / 100})"></div></div>
       `;
@@ -1273,6 +1304,11 @@ function renderArena() {
     const stagePlayerKey = `${p.id}|${state.currentIndex}|${state.totalInQueue}|${state.isAccelerated ? 1 : 0}|${state.soldCount}|${state.unsoldCount}`;
     if (stagePlayerKey !== lastStagePlayerKey) {
       lastStagePlayerKey = stagePlayerKey;
+      document.querySelectorAll('#viewArena .player-hero, #viewArena .scout-brief-box, #viewArena .stats-panel').forEach(el => {
+        el.classList.remove('lot-enter');
+        void el.offsetWidth;
+        el.classList.add('lot-enter');
+      });
       $('setBadge').textContent = state.isAccelerated ? 'Accelerated Round' : (state.setNames[p.set] || `Set ${p.set}`);
       $('queueProgress').textContent = `${state.currentIndex + 1} / ${state.totalInQueue}`;
       if ($('arenaSoldCount')) $('arenaSoldCount').textContent = String(state.soldCount || 0);
@@ -1310,10 +1346,23 @@ function renderArena() {
     }
 
     // 3) Live Bid Readout, Tape & Action Buttons (lightweight update on bids)
-    $('currentBidText').textContent = state.highestBidder ? fmtLakhs(state.currentBid) : fmtLakhs(p.basePrice);
-    $('highestBidderText').textContent = state.highestBidder
-      ? `${state.highestBidder} · ${state.teams[state.highestBidder].ownerName}`
-      : 'Opening Bid';
+    const bidEl = $('currentBidText');
+    const bidTxt = state.highestBidder ? fmtLakhs(state.currentBid) : fmtLakhs(p.basePrice);
+    if (bidEl.textContent !== bidTxt) {
+      bidEl.textContent = bidTxt;
+      bidEl.classList.remove('bump');
+      void bidEl.offsetWidth;
+      bidEl.classList.add('bump');
+    }
+    const hbEl = $('highestBidderText');
+    const hbKey = state.highestBidder ? `${state.highestBidder}|${state.teams[state.highestBidder].ownerName}` : '';
+    if (hbEl.dataset.key !== hbKey) {
+      hbEl.dataset.key = hbKey;
+      hbEl.classList.toggle('is-open', !state.highestBidder);
+      hbEl.innerHTML = state.highestBidder
+        ? `${renderFranchiseCrest(state.highestBidder, 'xs')}<strong>${escapeHtml(state.highestBidder)}</strong><span>${escapeHtml(state.teams[state.highestBidder].ownerName || '')}</span>`
+        : '<span>Awaiting opening paddle</span>';
+    }
 
     const tape = $('bidTape');
     if (state.bidHistory && state.bidHistory.length > 0) {
@@ -1337,16 +1386,16 @@ function renderArena() {
     const squadFull = myTeam && myTeam.squad.length >= state.settings.maxSquad;
 
     btn.innerHTML = isPermOut
-      ? 'WITHDRAWN FROM THIS PLAYER'
+      ? 'You\u2019re out on this player'
       : exceedsSafeMax
-      ? `RESERVE GUARD LOCKED (Safe Max ${fmtLakhs(myTeam.maxAllowedBid)})`
+      ? `Purse guard \u00b7 max ${fmtLakhs(myTeam.maxAllowedBid)}`
       : isTempOut
-      ? `REJOIN & BID — ${fmtLakhs(state.nextBid)} <span class="kbd">SPACE</span>`
-      : `PLACE BID — ${fmtLakhs(state.nextBid)} <span class="kbd">SPACE</span>`;
+      ? `Rejoin at ${fmtLakhs(state.nextBid)} <span class="kbd">Space</span>`
+      : `Bid ${fmtLakhs(state.nextBid)} <span class="kbd">Space</span>`;
     btn.disabled = !myTeam || state.status !== 'LIVE' || state.phase !== 'BIDDING' || state.highestBidder === myTeamId || isPermOut || exceedsSafeMax || overLimit || squadFull;
 
     if (btnW) {
-      btnW.innerHTML = isPermOut ? 'Out' : isTempOut ? 'Passed &#9662;' : 'Withdraw &#9662;';
+      btnW.innerHTML = isPermOut ? 'Out' : isTempOut ? 'Passed' : 'Pass';
       btnW.classList.toggle('withdrawn', isPermOut);
       btnW.classList.toggle('temp-withdrawn', isTempOut && !isPermOut);
       btnW.disabled = !myTeam || state.status !== 'LIVE' || state.phase !== 'BIDDING' || state.highestBidder === myTeamId || isPermOut;
@@ -1469,6 +1518,11 @@ function updateTimerUI() {
   $('timerText').classList.toggle('urgent', state.timeLeft <= 4);
   const ratio = Math.max(0, Math.min(1, state.timeLeft / max));
   $('timerBar').style.transform = `scaleX(${ratio})`;
+  const ring = $('timerRingFill');
+  if (ring) {
+    ring.style.strokeDashoffset = String(100 - ratio * 100);
+    ring.classList.toggle('urgent', state.timeLeft <= 4);
+  }
 }
 
 function renderStats() {
@@ -3671,7 +3725,7 @@ async function launchQuickDemo(btnEl) {
       state = res.room;
       window.history.replaceState({}, '', `/room/${res.code}`);
       renderAll();
-      showToast('Live Demo started! Tap PLACE BID or press SPACE to bid against 9 AI teams.', 'ok');
+      showToast('You\u2019re on the floor. Tap Bid or press Space to raise your paddle.', 'ok');
     });
   } catch (err) {
     if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig; }
@@ -3847,3 +3901,34 @@ setInterval(() => {
     loadPublicRooms();
   }
 }, 15000);
+
+
+// v13: on wide screens the bid console + auctioneer line dock into the right-hand podium.
+(function dockBidConsole() {
+  const dock = document.getElementById('bidDock');
+  const stage = document.querySelector('#viewArena .player-stage');
+  const panel = document.querySelector('#viewArena .bid-panel');
+  const ticker = document.getElementById('auctioneerTicker');
+  if (!dock || !stage || !panel || !ticker) return;
+  const mq = window.matchMedia('(min-width: 1100px)');
+  const apply = () => {
+    if (mq.matches) { if (panel.parentElement !== dock) dock.append(ticker, panel); }
+    else if (panel.parentElement !== stage) stage.append(ticker, panel);
+  };
+  if (mq.addEventListener) mq.addEventListener('change', apply); else mq.addListener(apply);
+  apply();
+})();
+
+
+// v14: gentle scroll reveals for marketing sections (content stays visible if JS or IO is unavailable).
+(function initReveal() {
+  if (!('IntersectionObserver' in window)) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.documentElement.classList.add('js-reveal');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+  document.querySelectorAll('[data-reveal]').forEach((el) => io.observe(el));
+})();
