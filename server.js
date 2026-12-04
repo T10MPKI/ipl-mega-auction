@@ -4066,7 +4066,7 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`IPL Auction Studio v10.9 running on http://localhost:${PORT}/room (storage: ${dbPool ? 'PostgreSQL (accounts + rooms)' : 'local JSON'})`);
+  console.log(`IPL Auction Studio v11.0 running on http://localhost:${PORT}/room (storage: ${dbPool ? 'PostgreSQL (accounts + rooms)' : 'local JSON'})`);
 });
 
 let shuttingDown = false;
