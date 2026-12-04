@@ -312,6 +312,23 @@ $('btnDeclineTerms')?.addEventListener('click', () => {
   $('btnSignOut').click();
 });
 
+// Time-of-day greeting followed by the manager's profile name, e.g. "Good evening, Rishi Varma".
+function greetingPart(date = new Date()) {
+  const hr = date.getHours();
+  return hr < 5 ? 'Up late' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+}
+function managerGreeting(name) {
+  const n = String(name || '').trim();
+  return n ? `${greetingPart()}, ${n}` : greetingPart();
+}
+function refreshGreeting() {
+  const text = managerGreeting(CURRENT_USER?.name);
+  ['homeGreeting', 'mHomeGreeting'].forEach(id => { const el = $(id); if (el && el.textContent !== text) el.textContent = text; });
+  const part = greetingPart();
+  if ($('mSheetGreet') && $('mSheetGreet').textContent !== part) $('mSheetGreet').textContent = part;
+}
+setInterval(refreshGreeting, 60 * 1000);
+
 function updateUserUI(user) {
   if (!user) return;
   $('userPillName').textContent = user.name;
@@ -332,12 +349,7 @@ function updateUserUI(user) {
       : escapeHtml(getInitials(user.name));
   }
   if ($('homeMgrName')) $('homeMgrName').textContent = user.name;
-  if ($('homeGreeting')) {
-    const hr = new Date().getHours();
-    const part = hr < 5 ? 'Up late' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-    const first = String(user.name || '').trim().split(/\s+/)[0];
-    $('homeGreeting').textContent = first ? `${part}, ${first}` : part;
-  }
+  refreshGreeting();
   if ($('homeMgrTagline')) {
     $('homeMgrTagline').textContent = user.tagline
       ? user.tagline
@@ -4016,7 +4028,7 @@ setInterval(() => {
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     });
     $('mSoundToggle').checked = !!soundEnabled;
-    if ($('mHomeGreeting') && $('homeGreeting')) $('mHomeGreeting').textContent = $('homeGreeting').textContent;
+    refreshGreeting();
   }
 
   let queued = false;
@@ -4065,7 +4077,7 @@ setInterval(() => {
   backdrop.addEventListener('click', closeSheet);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
   const mqPhone = window.matchMedia('(max-width: 768px)');
-  const onResize = () => { if (!mqPhone.matches) closeSheet(); };
+  const onResize = () => closeSheet();
   if (mqPhone.addEventListener) mqPhone.addEventListener('change', onResize); else mqPhone.addListener(onResize);
 
   // Swipe the grabber down to dismiss.
@@ -4129,4 +4141,178 @@ setInterval(() => {
   });
 
   sync();
+})();
+
+// v16: desktop navigation. A global bar with a sliding highlight that follows the pointer and
+// the section you are reading, plus a room bar that shows where the auction is and who is here.
+(function desktopNav() {
+  const nav = $('dNav');
+  const bar = $('roomStatusBar');
+  if (!nav || !bar) return;
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const links = [...nav.querySelectorAll('.d-nav-link')];
+  const thumb = nav.querySelector('.d-nav-thumb');
+  const SECTION = { play: '.launch-studio-band', rooms: '#homeSecPublicRooms', history: '#homeSecProfile' };
+  const isShown = (id) => { const el = $(id); return !!el && !el.classList.contains('hidden'); };
+  let activeKey = null;
+  let hoverKey = null;
+
+  function placeThumb() {
+    const key = hoverKey || activeKey;
+    const link = key && links.find(l => l.dataset.dnav === key && l.offsetParent);
+    if (!link) { nav.classList.remove('has-thumb'); return; }
+    nav.style.setProperty('--tx', `${link.offsetLeft}px`);
+    nav.style.setProperty('--tw', `${link.offsetWidth}px`);
+    nav.classList.add('has-thumb');
+    nav.classList.toggle('thumb-hover', !!hoverKey && hoverKey !== activeKey);
+  }
+  function setActive(key) {
+    if (key === activeKey) return;
+    activeKey = key;
+    links.forEach(l => l.classList.toggle('active', l.dataset.dnav === key));
+    placeThumb();
+  }
+  links.forEach(link => {
+    link.addEventListener('pointerenter', () => { hoverKey = link.dataset.dnav; placeThumb(); });
+    link.addEventListener('focus', () => { hoverKey = link.dataset.dnav; placeThumb(); });
+    link.addEventListener('blur', () => { hoverKey = null; placeThumb(); });
+    link.addEventListener('click', () => {
+      const key = link.dataset.dnav;
+      if (key === 'rules') return $('btnRules')?.click();
+      if (key === 'players') return $('btnRegister')?.click();
+      const target = document.querySelector(SECTION[key]);
+      if (!target) return;
+      const top = target.getBoundingClientRect().top + window.scrollY - 64;
+      window.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+  });
+  nav.addEventListener('pointerleave', () => { hoverKey = null; placeThumb(); });
+
+  // Which links make sense depends on where you are.
+  function syncLinks() {
+    const inRoom = !!state && isShown('roomPill');
+    const onHome = !inRoom && isShown('viewLanding');
+    nav.dataset.context = inRoom ? 'room' : onHome ? 'home' : 'out';
+    if (!onHome) setActive(null);
+    requestAnimationFrame(placeThumb);
+  }
+
+  // Scroll spy for the home sections.
+  const spy = () => {
+    if (nav.dataset.context !== 'home') return;
+    const line = window.innerHeight * 0.35;
+    let current = null;
+    Object.entries(SECTION).forEach(([key, sel]) => {
+      const el = document.querySelector(sel);
+      if (!el || !el.offsetParent) return;
+      const r = el.getBoundingClientRect();
+      if (r.top <= line && r.bottom > line) current = key;
+    });
+    setActive(current);
+  };
+  let spyQueued = false;
+  window.addEventListener('scroll', () => {
+    document.body.classList.toggle('d-scrolled', window.scrollY > 4);
+    if (spyQueued) return;
+    spyQueued = true;
+    requestAnimationFrame(() => { spyQueued = false; spy(); });
+  }, { passive: true });
+  window.addEventListener('resize', () => requestAnimationFrame(placeThumb));
+
+  // Room bar
+  const STATUS = {
+    LOBBY: ['Lobby', 0], LIVE: ['Live', 1], PAUSED: ['Paused', 1], ACCEL_NOMINATE: ['Accelerated round', 1],
+    TRADE_WINDOW: ['Trade window', 2], SELECT_XI: ['Match sheet', 3], ENDED: ['Final standings', 4]
+  };
+  const stepsWrap = $('rbStepsWrap');
+  const steps = [...stepsWrap.querySelectorAll('li')];
+  function placeStep(index) {
+    const li = steps[index];
+    if (!li) return;
+    stepsWrap.style.setProperty('--sx', `${li.offsetLeft}px`);
+    stepsWrap.style.setProperty('--sw', `${li.offsetWidth}px`);
+    steps.forEach((s, i) => {
+      s.classList.toggle('done', i < index);
+      s.classList.toggle('current', i === index);
+      if (i === index) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current');
+    });
+  }
+  let presenceKey = '';
+  function syncRoomBar() {
+    if (!state || bar.classList.contains('hidden')) return;
+    const [label, step] = STATUS[state.status] || ['In the room', 0];
+    $('rbCode').textContent = state.code;
+    $('rbStatusText').textContent = label;
+    $('rbStatus').dataset.status = state.status;
+    placeStep(step);
+
+    const people = Object.values(state.participants || {}).filter(p => p.online);
+    const key = people.map(p => `${p.name}:${p.teamId || ''}:${p.picture || ''}`).join('|');
+    if (key !== presenceKey) {
+      presenceKey = key;
+      const shown = people.slice(0, 5);
+      $('rbStack').innerHTML = shown.map((p, i) => {
+        const team = p.teamId && state.teams?.[p.teamId];
+        const ring = team ? team.color : 'var(--fill-strong, #c7c7cc)';
+        const face = p.picture
+          ? `<img src="${escapeHtml(p.picture)}" alt="" />`
+          : escapeHtml(getInitials(p.name));
+        return `<span class="rb-face" style="--ring:${ring};--i:${i}">${face}</span>`;
+      }).join('') + (people.length > shown.length ? `<span class="rb-face rb-more" style="--i:${shown.length}">+${people.length - shown.length}</span>` : '');
+    }
+  }
+
+  $('rbCopy').addEventListener('click', () => {
+    if (!state) return;
+    navigator.clipboard?.writeText(state.code);
+    const btn = $('rbCopy');
+    btn.classList.add('copied');
+    setTimeout(() => btn.classList.remove('copied'), 1600);
+    showToast(`Room code ${state.code} copied`, 'ok');
+  });
+  $('rbInvite').addEventListener('click', () => $('btnCopyLink')?.click());
+  $('rbLeave').addEventListener('click', () => $('btnLogout')?.click());
+
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; syncLinks(); syncRoomBar(); spy(); });
+  };
+  const watcher = new MutationObserver(schedule);
+  ['viewAuth', 'viewLanding', 'viewLobby', 'viewArena', 'viewAccelNominate', 'viewTrades', 'viewSelectXI',
+    'viewRatings', 'roomPill', 'roomStatusBar', 'pauseBadge']
+    .forEach(id => { const el = $(id); if (el) watcher.observe(el, { attributes: true, attributeFilter: ['class'] }); });
+  ['onlineManagersList', 'onlineCount', 'roomCodeText'].forEach(id => {
+    const el = $(id); if (el) watcher.observe(el, { childList: true, subtree: true, characterData: true });
+  });
+  if (document.fonts?.ready) document.fonts.ready.then(schedule);
+  schedule();
+})();
+
+// v16: numbers in the home stats count up the first time they come into view.
+(function countUpStats() {
+  const bar = document.querySelector('.banner-telemetry-bar');
+  if (!bar || !('IntersectionObserver' in window)) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cells = [...bar.querySelectorAll('.bt-item strong')];
+  const originals = cells.map(c => c.textContent);
+  const run = () => {
+    const start = performance.now();
+    const duration = 1400;
+    const ease = (t) => 1 - Math.pow(1 - t, 4);
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      cells.forEach((c, i) => {
+        c.textContent = originals[i].replace(/\d+/g, (n) => String(Math.round(Number(n) * ease(t))));
+      });
+      if (t < 1) requestAnimationFrame(tick);
+      else cells.forEach((c, i) => { c.textContent = originals[i]; });
+    };
+    requestAnimationFrame(tick);
+  };
+  const io = new IntersectionObserver((entries) => {
+    if (entries.some(e => e.isIntersecting)) { io.disconnect(); run(); }
+  }, { threshold: 0.4 });
+  io.observe(bar);
 })();
