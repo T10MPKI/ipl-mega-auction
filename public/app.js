@@ -1211,15 +1211,17 @@ function renderLobby() {
     div.innerHTML = `
       <div class="team-card-head">
         ${renderFranchiseCrest(t.id, 'lg')}
-        <span class="team-badge" style="background:${t.color};color:${t.text}">${t.id}</span>
+        <span class="team-code mono">${t.id}</span>
       </div>
       <h4>${t.name}</h4>
       <div class="lobby-team-stats">
-        <span class="mono"><strong>${fmtLakhs(t.purseLakhs)}</strong> purse</span>
+        <span class="team-stat-lbl">Purse</span>
+        <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
       </div>
       <div class="team-claim-row ${isMine ? 'is-mine' : claimed ? 'is-claimed' : 'is-open'}">
         ${claimed ? renderAvatarHtml(t.ownerName, t.ownerPicture, 'mgr-avatar-sm') : ''}
-        <span>${isMine ? `Your Franchise (${escapeHtml(t.ownerName)})` : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Tap to Claim Franchise'}</span>
+        <span>${isMine ? `Your franchise · ${escapeHtml(t.ownerName)}` : claimed ? `Claimed by ${escapeHtml(t.ownerName)}` : 'Claim this paddle'}</span>
+        ${!claimed ? '<span class="claim-arrow" aria-hidden="true">&rarr;</span>' : ''}
       </div>
     `;
     div.onclick = () => {
@@ -1246,19 +1248,22 @@ function renderArena() {
       const item = document.createElement('div');
       item.className = `purse-item ${state.highestBidder === t.id ? 'leading' : ''}`;
       const pct = Math.min(100, Math.round((t.squad.length / state.settings.maxSquad) * 100));
+      const minSq = state.settings.minSquad || 18;
+      const metMin = t.squad.length >= minSq;
+      item.style.setProperty('--team-color', (FRANCHISE_MAP[t.id] || {}).color || 'var(--accent)');
       item.innerHTML = `
         <div class="purse-top">
           <div class="purse-id-group">
-            <span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span>
-            ${renderFranchiseCrest(t.id, 'xs')}
-            <strong class="purse-code">${t.id}</strong>
-            <span class="muted tiny purse-owner">${escapeHtml(t.ownerName || 'Open')}</span>
+            ${renderFranchiseCrest(t.id, 'sm')}
+            <div class="purse-id-text">
+              <strong class="purse-code">${t.id}<span class="status-dot ${t.online || t.isBot ? 'on' : 'off'}"></span></strong>
+              <span class="purse-owner">${escapeHtml(t.ownerName || 'Open')}</span>
+            </div>
           </div>
-          <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
-        </div>
-        <div class="tiny muted" style="display:flex;justify-content:space-between;margin-top:4px;">
-          <span class="${t.squad.length >= (state.settings.minSquad || 18) ? 'text-success' : ''}">Squad ${t.squad.length}/${state.settings.maxSquad} ${t.squad.length >= (state.settings.minSquad || 18) ? '✓' : `(min ${state.settings.minSquad || 18})`}</span>
-          <span>OS ${t.overseasCount}/${state.settings.maxOverseas}</span>
+          <div class="purse-money">
+            <strong class="mono">${fmtLakhs(t.purseLakhs)}</strong>
+            <span class="purse-sq mono ${metMin ? 'text-success' : ''}">${t.squad.length}/${state.settings.maxSquad} &middot; OS ${t.overseasCount}/${state.settings.maxOverseas}</span>
+          </div>
         </div>
         <div class="mini-bar"><div class="mini-bar-fill" style="transform:scaleX(${pct / 100})"></div></div>
       `;
@@ -1311,9 +1316,15 @@ function renderArena() {
 
     // 3) Live Bid Readout, Tape & Action Buttons (lightweight update on bids)
     $('currentBidText').textContent = state.highestBidder ? fmtLakhs(state.currentBid) : fmtLakhs(p.basePrice);
-    $('highestBidderText').textContent = state.highestBidder
-      ? `${state.highestBidder} · ${state.teams[state.highestBidder].ownerName}`
-      : 'Opening Bid';
+    const hbEl = $('highestBidderText');
+    const hbKey = state.highestBidder ? `${state.highestBidder}|${state.teams[state.highestBidder].ownerName}` : '';
+    if (hbEl.dataset.key !== hbKey) {
+      hbEl.dataset.key = hbKey;
+      hbEl.classList.toggle('is-open', !state.highestBidder);
+      hbEl.innerHTML = state.highestBidder
+        ? `${renderFranchiseCrest(state.highestBidder, 'xs')}<strong>${escapeHtml(state.highestBidder)}</strong><span>${escapeHtml(state.teams[state.highestBidder].ownerName || '')}</span>`
+        : '<span>Awaiting opening paddle</span>';
+    }
 
     const tape = $('bidTape');
     if (state.bidHistory && state.bidHistory.length > 0) {
@@ -3847,3 +3858,20 @@ setInterval(() => {
     loadPublicRooms();
   }
 }, 15000);
+
+
+// v13: on wide screens the bid console + auctioneer line dock into the right-hand podium.
+(function dockBidConsole() {
+  const dock = document.getElementById('bidDock');
+  const stage = document.querySelector('#viewArena .player-stage');
+  const panel = document.querySelector('#viewArena .bid-panel');
+  const ticker = document.getElementById('auctioneerTicker');
+  if (!dock || !stage || !panel || !ticker) return;
+  const mq = window.matchMedia('(min-width: 1100px)');
+  const apply = () => {
+    if (mq.matches) { if (panel.parentElement !== dock) dock.append(ticker, panel); }
+    else if (panel.parentElement !== stage) stage.append(ticker, panel);
+  };
+  if (mq.addEventListener) mq.addEventListener('change', apply); else mq.addListener(apply);
+  apply();
+})();

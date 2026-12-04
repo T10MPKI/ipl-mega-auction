@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=12.0" />
+  <link rel="stylesheet" href="/style.css?v=13.0" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -235,6 +235,7 @@
               <span class="eyebrow-pill">Host a room</span>
               <span class="tiny muted">All 344 players unlocked &middot; 6-char invite code</span>
             </div>
+            <h3 class="pane-title">Open a <em>room.</em></h3>
 
             <div class="form-row">
               <div class="form-group">
@@ -300,7 +301,7 @@
               <span class="eyebrow-pill emerald">Join a room</span>
               <span class="tiny muted">Multi-day room persistence</span>
             </div>
-            <h3 class="card-title" style="margin-bottom:4px;">Enter a Room Code</h3>
+            <h3 class="pane-title">Have a <em>code?</em></h3>
             <p class="muted tiny" style="margin-bottom:14px;">Join a friend's live room or resume a paused multi-day auction using the same 6-character code.</p>
 
             <div class="form-group">
@@ -341,7 +342,7 @@
           <div>
             <span class="eyebrow-pill emerald"><span class="pulse-dot" style="background:var(--green);"></span>Open Multiplayer Floor</span>
             <h3 class="section-title">Live public <em>rooms.</em></h3>
-            <p class="muted tiny">🔥 Real-time bidding wars happening now — grab an open franchise and challenge managers live!</p>
+            <p class="muted tiny">Open rooms you can walk into right now. Grab an unclaimed franchise and start bidding.</p>
           </div>
           <button type="button" id="btnRefreshPublicRooms" class="btn btn-outline btn-sm">Refresh Rooms</button>
         </div>
@@ -400,7 +401,7 @@
         <div id="hostLobbyControls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="btnToggleVisibility" class="btn btn-secondary">Room: Public</button>
           <button id="btnPreviewDemo" class="btn btn-outline">Preview Post-Auction</button>
-          <button id="btnStartAuction" class="btn btn-primary">🔨 Start Live Auction</button>
+          <button id="btnStartAuction" class="btn btn-primary">Start the auction &rarr;</button>
         </div>
       </div>
     </div>
@@ -435,8 +436,8 @@
     <!-- Left Column: Franchises -->
     <aside class="sidebar-left">
       <div class="sidebar-head">
-        <h3>Franchises</h3>
-        <span class="muted tiny">Inspect</span>
+        <h3>Paddles</h3>
+        <span class="muted tiny mono">Purse</span>
       </div>
       <div id="teamPurseList" class="purse-list"></div>
     </aside>
@@ -608,7 +609,8 @@
 
     <!-- Right Column: Room Feed -->
     <aside class="sidebar-right">
-      <div class="sidebar-head">
+      <div id="bidDock" class="bid-dock"></div>
+      <div class="sidebar-head feed-head">
         <h3>Room Feed</h3>
         <div class="quick-reacts">
           <button class="react-btn" data-msg="🔥 What a bid!">🔥</button>
@@ -923,7 +925,7 @@
   <circle cx="24" cy="19.5" r="6.2" fill="none" stroke="#141414" stroke-width="1.6" stroke-opacity="0.55"/>
   <rect x="21.6" y="29" width="4.8" height="12" rx="2.4" fill="#E9B949"/>
   <path d="M21.4 17.2h5.2M24 17.2v5.6" stroke="#141414" stroke-width="2" stroke-linecap="round"/>
-</svg> <span>IPL Auction Studio <strong>v12.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
+</svg> <span>IPL Auction Studio <strong>v13.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
@@ -1006,7 +1008,7 @@
       <div class="modal-head">
         <div>
           <h3>Terms &amp; Conditions and Fair Play Policy</h3>
-          <p class="muted tiny">IPL Auction Studio v12.0 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
+          <p class="muted tiny">IPL Auction Studio v13.0 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
         </div>
         <button id="closeTermsModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
@@ -1217,6 +1219,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=12.0"></script>
+  <script src="/app.js?v=13.0"></script>
 </body>
 </html>
