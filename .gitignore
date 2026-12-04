@@ -1,3 +1,4 @@
 node_modules/
 data/users.json
 .redesign-preview/
+data/rooms.json
