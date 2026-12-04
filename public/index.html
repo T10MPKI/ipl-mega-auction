@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=17.0" />
+  <link rel="stylesheet" href="/style.css?v=17.1" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -926,6 +926,7 @@
             <div><h3>Team sheet</h3><p>Drag or use the arrows to reorder. <span id="xbRoleMix" class="xb-rolemix"></span></p></div>
             <span id="xbStrength" class="xb-strength"></span>
           </div>
+          <div id="xbArmband" class="xb-armband hidden" aria-live="polite"></div>
           <ol id="xiBattingOrderList" class="xb-order"></ol>
           <div class="xb-sub-head"><h4>Impact subs</h4><span id="xbImpactCount">0 / 4</span></div>
           <div id="xbImpactList" class="xb-impact"></div>
@@ -998,6 +999,17 @@
         <div id="rankingsList" class="st-list"></div>
       </section>
 
+      <section class="st-section st-why hidden" id="stWhy" aria-live="polite">
+        <div class="st-section-head">
+          <div><h3>Why this order</h3><p class="st-why-mode" id="stWhyMode"></p></div>
+          <span id="stWhyBadge"></span>
+        </div>
+        <p id="stWhyLead" class="st-why-lead"></p>
+        <div id="stWhyFormula" class="st-why-formula"></div>
+        <div id="stWhyMoves" class="st-why-moves"></div>
+        <ol id="stWhyPairs" class="st-why-pairs"></ol>
+      </section>
+
       <section class="st-section">
         <div class="st-section-head"><h3>Auction honours</h3><span class="muted" id="rankingsCountLabel"></span></div>
         <div id="awardsGrid" class="st-awards"></div>
@@ -1019,7 +1031,7 @@
   <circle cx="24" cy="20.5" r="10" fill="#fff"/>
   <path d="M14.9 18.6c4.6 2.6 13.6 2.6 18.2 0M14.9 22.4c4.6 2.6 13.6 2.6 18.2 0" stroke="#0b3fae" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1.6 1.9"/>
   <rect x="22" y="30" width="4" height="10.5" rx="2" fill="#fff"/>
-</svg> <span>IPL Auction Studio <strong>v17.0</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
+</svg> <span>IPL Auction Studio <strong>v17.1</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
@@ -1105,7 +1117,7 @@
       <div class="modal-head">
         <div>
           <h3>Terms &amp; Conditions and Fair Play Policy</h3>
-          <p class="muted tiny">IPL Auction Studio v17.0 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
+          <p class="muted tiny">IPL Auction Studio v17.1 &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></p>
         </div>
         <button id="closeTermsModal" class="btn-modal-close" aria-label="Close">&times;</button>
       </div>
@@ -1209,15 +1221,16 @@
           <div class="dual-rules-grid">
             <div class="sub-rule-box">
               <strong>Playing XII Leaderboard (60% of Combined)</strong>
-              <p class="muted tiny">Evaluates Starting XI, primary Impact Player, Batting Order, Bowling Phases, and Captaincy:</p>
+              <p class="muted tiny">Evaluates the Starting XI, best impact sub, batting order and bowling phases, then adds the armband:</p>
               <div class="pillar-mini-list">
-                <span><strong>25%</strong> Batting</span>
-                <span><strong>25%</strong> Bowling</span>
-                <span><strong>12%</strong> Captaincy</span>
-                <span><strong>12%</strong> All-Round</span>
-                <span><strong>13%</strong> Balance</span>
-                <span><strong>13%</strong> Form</span>
+                <span><strong>27%</strong> Batting</span>
+                <span><strong>27%</strong> Bowling</span>
+                <span><strong>17%</strong> Form</span>
+                <span><strong>16%</strong> Balance</span>
+                <span><strong>13%</strong> All-Round</span>
+                <span><strong>&minus;4 to +5</strong> Armband</span>
               </div>
+              <p class="muted tiny" style="margin-top:8px;"><strong>Armband:</strong> the captain's leadership rating (80 is neutral, every 6 points above or below is worth 1), plus form, role and whether he earns his place; a strong vice-captain and other senior leaders on the field add a little more. Naming no captain costs 4 points.</p>
             </div>
             <div class="sub-rule-box">
               <strong>Full Squad Depth Leaderboard (40% of Combined)</strong>
@@ -1445,7 +1458,8 @@
 
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=17.0"></script>
-  <script src="/studio17.js?v=17.0"></script>
+  <script src="/app.js?v=17.1"></script>
+  <script src="/captaincy.js?v=17.1"></script>
+  <script src="/studio17.js?v=17.1"></script>
 </body>
 </html>

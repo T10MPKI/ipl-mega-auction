@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const { Server } = require('socket.io');
 const { PLAYERS, SET_NAMES } = require('./data/players');
+const Captaincy = require('./public/captaincy');
 
 const app = express();
 const server = http.createServer(app);
@@ -2390,6 +2391,17 @@ function pickDefaultCaptain(xi) {
   };
 }
 
+function captainRef(p) {
+  return p ? { id: p.id, name: p.name, role: p.role, ovr: p.ovr, captaincy: p.captaincy || 60, captaincyLabel: p.captaincyLabel || 'Team Captain' } : null;
+}
+
+// Teams that never chose an armband (bots, auto-locked sheets) get the best captain and vice-captain pair.
+function assignBestArmband(t, xi) {
+  const top = Captaincy.best(xi);
+  t.captain = top && top.captain ? captainRef(top.captain) : pickDefaultCaptain(xi);
+  t.viceCaptain = top && top.vice ? captainRef(top.vice) : null;
+}
+
 function scoreToGradeGlobal(s) {
   return s >= 90 ? 'S' :
     s >= 84 ? 'A+' :
@@ -2417,7 +2429,8 @@ function buildStrengthsAndGaps(t) {
   else if (m.bowling >= 74) strengths.push(`Balanced bowling options across phases (${m.bowling}/100)`);
 
   if (m.allRound >= 78) strengths.push(`Strong all-round flexibility (${m.allRound}/100)`);
-  if (m.captaincy >= 86 && t.captain) strengths.push(`Proven captaincy under ${t.captain.name} (${m.captaincy}/100 leadership)`);
+  const cy = t.captaincy;
+  if (cy && cy.captain && cy.total >= 2.5) strengths.push(`Armband adds +${cy.total} to the XII: ${cy.captain.name}, ${cy.tier.toLowerCase()} leader (${cy.captain.lead})`);
   if (t.impactSub) strengths.push(`Impact option ${t.impactSub.name} (${t.impactSub.role}, OVR ${t.impactSub.ovr}) enhances tactical depth`);
   if (t.meetsMinSquad) strengths.push(`Meets mandatory ${targetSquad}-player minimum (${t.squadCount}/25 signed)`);
   if (m.backupCoverage >= 80) strengths.push(`Comprehensive bench & injury cover (${m.backupCoverage}/100)`);
@@ -2429,7 +2442,12 @@ function buildStrengthsAndGaps(t) {
   if (m.batting < 74) gaps.push(`Playing XII batting firepower (${m.batting}/100) trails top contenders`);
   if (m.bowling < 74) gaps.push(`Bowling penetration (${m.bowling}/100) leaves middle/death overs vulnerable`);
   if (m.allRound < 68) gaps.push(`Limited all-round depth (${m.allRound}/100) restricts match-day flexibility`);
-  if (m.captaincy < 72 && t.captain) gaps.push(`Inexperienced captaincy choice in ${t.captain.name} (${m.captaincy}/100 leadership)`);
+  if (cy && cy.missed >= 1 && cy.best && cy.best.captain) {
+    const alt = cy.best.captain.id === cy.captain?.id
+      ? `${cy.best.vice ? cy.best.vice.name : 'a stronger'} as vice-captain`
+      : `${cy.best.captain.name} (leadership ${cy.best.captain.lead}) as captain`;
+    gaps.unshift(`Armband leaves ${cy.missed} XII points unused: ${alt} scores higher`);
+  } else if (cy && cy.total < 0) gaps.push(`Captaincy costs ${Math.abs(cy.total)} XII points (${cy.captain ? `${cy.captain.name}, leadership ${cy.captain.lead}` : 'no captain named'})`);
   if (t.roleSplit && t.roleSplit.WK === 0) gaps.push('No specialist wicketkeeper signed');
   else if (!bc.backupWK) gaps.push('No backup wicketkeeper on the bench');
   if (!bc.backupBowl) gaps.push('Thin specialist bowling reserves on the bench');
@@ -2502,7 +2520,7 @@ function buildDetailedAIReport(t, rank, totalTeams, neighborAbove, neighborBelow
   // 2. Batting Order Assessment
   const battingTone = m.batting >= 84 ? 'explosive, match-winning' : m.batting >= 76 ? 'well-structured, dependable' : m.batting >= 68 ? 'functional but slightly top-heavy' : 'fragile and underpowered';
   const battingDetail = xi.length >= 7
-    ? `Rated ${m.batting}/100 for Playing XII Batting (25% of XII score) — a ${battingTone} order. The innings is set up by openers ${openers}${oneDown ? `, anchored at #3 by ${oneDown}` : ''}, supported through the middle overs by ${middle}, and closed out by finishers ${finishers}. Combined with a Recent Form score of ${m.formStars}/100, this batting spine directly explains their Playing XII output.`
+    ? `Rated ${m.batting}/100 for Playing XII Batting (27% of XII score) — a ${battingTone} order. The innings is set up by openers ${openers}${oneDown ? `, anchored at #3 by ${oneDown}` : ''}, supported through the middle overs by ${middle}, and closed out by finishers ${finishers}. Combined with a Recent Form score of ${m.formStars}/100, this batting spine directly explains their Playing XII output.`
     : `Rated ${m.batting}/100 for Playing XII Batting based on the ${xi.length} selected starters (${xi.map(p => p.name).join(', ') || 'none'}).`;
 
   // 3. Bowling Attack & Phase Plan
@@ -2510,7 +2528,7 @@ function buildDetailedAIReport(t, rank, totalTeams, neighborAbove, neighborBelow
   const impactPhrase = t.impactSub
     ? `Naming ${t.impactSub.name} (${t.impactSub.role}, OVR ${t.impactSub.ovr}) as the primary Impact Player adds crucial tactical flexibility, lifting Tactical Balance to ${m.balance}/100.`
     : `Without a high-impact substitute option, Tactical Balance sits at ${m.balance}/100.`;
-  const bowlingDetail = `Rated ${m.bowling}/100 for Playing XII Bowling (25% of XII score) with an All-Round rating of ${m.allRound}/100 — a ${bowlingTone} unit. Phase assignments cover Powerplay (1–6): ${ppNames}; Middle Overs (7–15): ${midNames}; and Death Overs (16–20): ${deathNames}. ${impactPhrase}`;
+  const bowlingDetail = `Rated ${m.bowling}/100 for Playing XII Bowling (27% of XII score) with an All-Round rating of ${m.allRound}/100 — a ${bowlingTone} unit. Phase assignments cover Powerplay (1–6): ${ppNames}; Middle Overs (7–15): ${midNames}; and Death Overs (16–20): ${deathNames}. ${impactPhrase}`;
 
   // 4. Squad Depth, Bench & Purse Value
   const missingBackups = [];
@@ -2534,15 +2552,22 @@ function buildDetailedAIReport(t, rank, totalTeams, neighborAbove, neighborBelow
     ? `What earned ${t.overall}/100: ${t.strengths[0] || bestUnit.name}. What prevented an even higher score: ${t.gaps[0]}.`
     : `What earned ${t.overall}/100: ${t.strengths.slice(0, 2).join('; ')} with no critical roster vulnerabilities.`;
 
-  const capScore = m.captaincy ?? 65;
-  const capObj = t.captain;
-  const capTone = capScore >= 88 ? 'championship-calibre tactical leadership'
-    : capScore >= 78 ? 'composed, experienced franchise leadership'
-    : capScore >= 68 ? 'steady emerging leadership'
-    : 'untested leadership under pressure';
-  const captaincyDetail = capObj
-    ? `Captaincy & Leadership rated ${capScore}/100 (12% of Playing XII score) under ${capObj.name} (${capObj.captaincyLabel || capObj.role}, OVR ${capObj.ovr}) — bringing ${capTone}. In tight chases and death-over bowling rotations, captaincy directly shapes match-day composure and tactical execution.`
-    : `No specialist captain was designated in the Starting XI, capping Leadership at ${capScore}/100.`;
+  const cy = t.captaincy;
+  let captaincyDetail;
+  if (cy && cy.captain) {
+    const pr = cy.parts || {};
+    const sign = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}`;
+    const pieces = [`leadership ${sign(pr.leadership || 0)}`, `form ${sign(pr.form || 0)}`, `role ${sign(pr.role || 0)}`];
+    if (pr.place) pieces.push(`place in the side ${sign(pr.place)}`);
+    const vicePart = cy.vice ? `, vice-captain ${cy.vice.name} ${sign(cy.vcPts)}` : ', no vice-captain named (+0)';
+    const groupPart = cy.groupPts ? `, leadership group ${sign(cy.groupPts)} (${cy.group.join(', ')})` : '';
+    const missedPart = cy.missed >= 0.5 && cy.best
+      ? ` The best available pair (${cy.best.captain.name} as captain${cy.best.vice ? `, ${cy.best.vice.name} as vice` : ''}) would have scored ${sign(cy.best.total)}, so this choice left ${cy.missed} XII points unused.`
+      : ' No pair in this XI scores higher, so the armband is optimal.';
+    captaincyDetail = `The armband is worth ${sign(cy.total)} Playing XII points. ${cy.captain.name} is a ${cy.tier.toLowerCase()} leader (${cy.captain.lead}/99${cy.captain.label ? `, ${cy.captain.label}` : ''}): ${pieces.join(', ')}${vicePart}${groupPart}.${missedPart}`;
+  } else {
+    captaincyDetail = 'No captain was named, which costs 4 Playing XII points.';
+  }
 
   return {
     headline: tierDesc,
@@ -2823,8 +2848,8 @@ function buildNicheAwards(scored, room) {
   if (spin) push('midBowl', 'Middle-overs squeeze', spin.teamId, `${spin.phases.midBowl}/99`, 'Best attack for overs 7–15');
   const fin = best('deathBat', t => t.phases.deathBat);
   if (fin) push('deathBat', 'Finishing school', fin.teamId, `${fin.phases.deathBat}/99`, 'Best hitters for the last five');
-  const cap = best('cap', t => t.metrics.captaincy);
-  if (cap) push('armband', 'Armband', cap.teamId, cap.captain ? cap.captain.name : `${cap.metrics.captaincy}`, `Leadership ${cap.metrics.captaincy}/99`);
+  const cap = best('cap', t => (t.captaincy ? t.captaincy.total : -9));
+  if (cap && cap.captaincy && cap.captaincy.captain) push('armband', 'Armband', cap.teamId, cap.captaincy.captain.name, `${cap.captaincy.tier} leader · +${cap.captaincy.total} to the XII`);
   const bench = best('bench', t => t.squadDepthRating);
   if (bench) push('bench', 'Deepest bench', bench.teamId, `${bench.squadDepthRating}/100 depth`, 'Injury cover in every role');
   const hawk = best('hawk', t => t.meetsMinSquad ? t.purseLeftLakhs : -1);
@@ -2898,24 +2923,26 @@ function calculateTeamRatings(room) {
       (avgOvr(playingXII) * 0.74) + Math.min(26, p12Hot * 4.2)
     ));
 
-    const chosenCap = (team.captain && xi.some(p => p.id === team.captain.id))
-      ? team.captain
-      : pickDefaultCaptain(xi);
-    const otherLeaders = chosenCap ? xi.filter(p => p.id !== chosenCap.id && (p.captaincy || 60) >= 85).length : 0;
-    const vc = (team.viceCaptain && xi.some(p => p.id === team.viceCaptain.id)) ? team.viceCaptain : null;
-    const vcBonus = vc ? Math.min(3, Math.max(0, Math.round(((vc.captaincy || 60) - 70) / 8))) : 0;
+    // Captaincy: the armband adds or removes Playing XII points (see public/captaincy.js).
+    const capIdIn = (team.captain && xi.some(p => p.id === team.captain.id)) ? team.captain.id : null;
+    const vcIdIn = (team.viceCaptain && xi.some(p => p.id === team.viceCaptain.id)) ? team.viceCaptain.id : null;
+    let armband;
+    if (capIdIn) armband = Captaincy.review(xi, capIdIn, vcIdIn);
+    else {
+      const bestPair = Captaincy.best(xi);
+      armband = Captaincy.review(xi, bestPair?.captain?.id, bestPair?.vice?.id);
+    }
+    const chosenCap = armband.captain ? captainRef(xi.find(p => p.id === armband.captain.id)) : null;
+    const vc = armband.vice ? captainRef(xi.find(p => p.id === armband.vice.id)) : null;
+    // Leadership metric (0-99) for display: captain's rating, lifted by a strong vice and leadership group.
     const p12Captaincy = playingXII.length === 0 ? 0 : Math.min(99, Math.round(
-      (chosenCap ? (chosenCap.captaincy || 60) : 52) + Math.min(4, otherLeaders * 2) + vcBonus
+      (chosenCap ? chosenCap.captaincy : 52) + armband.groupPts * 3 + Math.max(0, armband.vcPts) * 2
     ));
 
-    const playing12Rating = playingXII.length === 0 ? 0 : Math.round(
-      p12Batting * 0.25 +
-      p12Bowling * 0.25 +
-      p12AllRound * 0.12 +
-      p12Balance * 0.13 +
-      p12Form * 0.13 +
-      p12Captaincy * 0.12
-    );
+    const XII_WEIGHTS = { batting: 0.27, bowling: 0.27, allRound: 0.13, balance: 0.16, form: 0.17 };
+    const p12Base = p12Batting * XII_WEIGHTS.batting + p12Bowling * XII_WEIGHTS.bowling +
+      p12AllRound * XII_WEIGHTS.allRound + p12Balance * XII_WEIGHTS.balance + p12Form * XII_WEIGHTS.form;
+    const playing12Rating = playingXII.length === 0 ? 0 : Math.max(0, Math.min(99, Math.round(p12Base + armband.total)));
 
     // ---- PART B: FULL SQUAD & REAL-LIFE BACKUP RATING (0-100, Min 18 Players Rule) ----
     const benchWK = bench.filter(p => p.role === 'WK');
@@ -2951,12 +2978,8 @@ function calculateTeamRatings(room) {
       Math.min(100, (totalOvr / Math.max(1, spentLakhs / 100)) * 7.2)
     ));
 
-    const rawSquadRating = sq.length === 0 ? 0 : Math.round(
-      backupCoverage * 0.35 +
-      benchQuality * 0.25 +
-      squadCompleteness * 0.25 +
-      valueScore * 0.15
-    );
+    const rawSquadExact = backupCoverage * 0.35 + benchQuality * 0.25 + squadCompleteness * 0.25 + valueScore * 0.15;
+    const rawSquadRating = sq.length === 0 ? 0 : Math.round(rawSquadExact);
     // Official 18-player minimum rule penalty if squad is incomplete
     const squadDepthRating = sq.length === 0 ? 0 : (meetsMinSquad ? rawSquadRating : Math.max(0, rawSquadRating - 12));
 
@@ -3034,6 +3057,36 @@ function calculateTeamRatings(room) {
       squadGrade,
       captain: chosenCap,
       viceCaptain: vc,
+      captaincy: armband,
+      // The model's own working. Never changed by host reordering, so explanations can
+      // always compare the host's order with what the numbers say.
+      breakdown: {
+        xii: {
+          parts: [
+            { key: 'batting', label: 'Batting', score: p12Batting, weight: XII_WEIGHTS.batting },
+            { key: 'bowling', label: 'Bowling', score: p12Bowling, weight: XII_WEIGHTS.bowling },
+            { key: 'allRound', label: 'All-round', score: p12AllRound, weight: XII_WEIGHTS.allRound },
+            { key: 'balance', label: 'Balance', score: p12Balance, weight: XII_WEIGHTS.balance },
+            { key: 'form', label: 'Form', score: p12Form, weight: XII_WEIGHTS.form }
+          ],
+          base: Math.round(p12Base * 10) / 10,
+          captain: armband.total,
+          total: playing12Rating
+        },
+        depth: {
+          parts: [
+            { key: 'cover', label: 'Injury cover', score: backupCoverage, weight: 0.35 },
+            { key: 'bench', label: 'Bench quality', score: benchQuality, weight: 0.25 },
+            { key: 'size', label: 'Squad size', score: squadCompleteness, weight: 0.25 },
+            { key: 'value', label: 'Purse value', score: valueScore, weight: 0.15 }
+          ],
+          base: Math.round(rawSquadExact * 10) / 10,
+          penalty: sq.length === 0 || meetsMinSquad ? 0 : -12,
+          total: squadDepthRating
+        },
+        weights: { xii: 0.6, depth: 0.4 },
+        overall
+      },
       ...buildNicheProfile(team, xi, impactSubs, playingXII, room),
       metrics: {
         batting: p12Batting,
@@ -3058,13 +3111,19 @@ function calculateTeamRatings(room) {
     };
   });
 
-  // Compute independent ranks & orders for Playing XII, Full Squad, and Combined
-  const p12Sorted = [...scored].sort((a, b) => b.playing12Rating - a.playing12Rating || b.overall - a.overall);
+  // Compute independent ranks & orders for Playing XII, Full Squad, and Combined.
+  // Ties on the rounded score are broken by the unrounded model score, so every
+  // adjacent pair has a reason the explanation can point to.
+  const exact = (t) => t.breakdown.weights.xii * t.breakdown.xii.total + t.breakdown.weights.depth * t.breakdown.depth.total;
+  const xiiExact = (t) => t.breakdown.xii.base + t.breakdown.xii.captain;
+  const depthExact = (t) => t.breakdown.depth.base + t.breakdown.depth.penalty;
+  scored.forEach(t => { t.breakdown.exact = Math.round(exact(t) * 10) / 10; });
+  const p12Sorted = [...scored].sort((a, b) => b.playing12Rating - a.playing12Rating || xiiExact(b) - xiiExact(a) || b.overall - a.overall);
   p12Sorted.forEach((t, i) => { t.playing12Rank = i + 1; t.origPlaying12Rank = i + 1; });
-  const sqSorted = [...scored].sort((a, b) => b.squadDepthRating - a.squadDepthRating || b.overall - a.overall);
+  const sqSorted = [...scored].sort((a, b) => b.squadDepthRating - a.squadDepthRating || depthExact(b) - depthExact(a) || b.overall - a.overall);
   sqSorted.forEach((t, i) => { t.squadRank = i + 1; t.origSquadRank = i + 1; });
 
-  scored.sort((a, b) => b.overall - a.overall);
+  scored.sort((a, b) => b.overall - a.overall || exact(b) - exact(a) || xiiExact(b) - xiiExact(a));
   scored.forEach((t, i) => {
     t.rank = i + 1;
     t.aiRank = i + 1;
@@ -3116,7 +3175,7 @@ function finalizeRatings(room) {
       const { xi, impactSubs } = pickBestXI(t.squad);
       t.selectedXI = xi;
       t.selectedImpactSubs = impactSubs;
-      t.captain = pickDefaultCaptain(xi);
+      assignBestArmband(t, xi);
       t.xiLocked = true;
     }
   });
@@ -3142,7 +3201,7 @@ function startSelectXI(room) {
       const { xi, impactSubs } = pickBestXI(t.squad);
       t.selectedXI = xi;
       t.selectedImpactSubs = impactSubs;
-      t.captain = pickDefaultCaptain(xi);
+      assignBestArmband(t, xi);
       t.xiLocked = true;
     } else {
       t.xiLocked = false;
@@ -3525,7 +3584,7 @@ io.on('connection', (socket) => {
       captaincyLabel: capPlayer.captaincyLabel || 'Team Captain'
     };
     const vcPlayer = chosen.find(p => p.id === Number(viceCaptainId) && p.id !== capPlayer.id);
-    team.viceCaptain = vcPlayer ? { id: vcPlayer.id, name: vcPlayer.name, role: vcPlayer.role, captaincy: vcPlayer.captaincy || 60 } : null;
+    team.viceCaptain = captainRef(vcPlayer || null);
     const matchPool = [...chosen, ...chosenImp];
     const mapPhase = (ids) => Array.from(new Set((ids || []).map(Number)))
       .map(id => matchPool.find(p => p.id === id))
