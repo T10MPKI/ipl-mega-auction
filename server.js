@@ -345,7 +345,7 @@ function hydrateRoomFromSnapshot(snap) {
   };
 
   const teams = {};
-  FRANCHISES.forEach(f => {
+  franchisesFor(snap.settings).forEach(f => {
     const st = snap.teams?.[f.id];
     const squad = (st?.squad || []).map(hydrateSold).filter(Boolean);
     const bySquadId = new Map(squad.map(p => [p.id, p]));
@@ -1006,6 +1006,7 @@ app.get('/api/public-rooms', (req, res) => {
       purseCr: room.settings.purseCr || 120,
       timerSec: room.settings.timerSec || 15,
       poolMode: room.settings.poolMode || 'full333',
+      teamCount: Object.keys(room.teams || {}).length,
       currentPlayer: room.currentPlayer ? room.currentPlayer.name : null,
       soldCount: (room.soldHistory || []).length
     });
@@ -1762,6 +1763,10 @@ const FRANCHISES = [
   { id: 'LSG',  name: 'Lucknow Super Giants',         color: '#0057E2', accent: '#60A5FA', text: '#FFFFFF' }
 ];
 
+// A room plays with all ten franchises, or the classic eight (2008-2021, no GT or LSG).
+const normTeamCount = (n) => (Number(n) === 8 ? 8 : 10);
+const franchisesFor = (settings) => normTeamCount(settings?.teamCount) === 8 ? FRANCHISES.slice(0, 8) : FRANCHISES;
+
 const rooms = new Map();
 
 function genRoomCode() {
@@ -1845,9 +1850,10 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
   const aiBots = Boolean(settings?.aiBots ?? true);
   const poolMode = ['full333', 'top120', 'blitz60'].includes(settings?.poolMode) ? settings.poolMode : 'full333';
   const isPublic = Boolean(settings?.isPublic ?? true);
+  const teamCount = normTeamCount(settings?.teamCount);
 
   const teams = {};
-  FRANCHISES.forEach(f => {
+  franchisesFor({ teamCount }).forEach(f => {
     teams[f.id] = {
       ...f,
       ownerSessionId: null,
@@ -1872,7 +1878,7 @@ function createRoomState(hostSessionId, hostSocketId, hostName, hostPassword, se
     hostSessionId,
     status: 'LOBBY',       // LOBBY | LIVE | PAUSED | ACCEL_NOMINATE | TRADE_WINDOW | SELECT_XI | ENDED
     phase: 'IDLE',         // IDLE | BIDDING | TRANSITION
-    settings: { purseCr, timerSec, minSquad, maxSquad, maxOverseas, aiBots, poolMode, isPublic },
+    settings: { purseCr, timerSec, minSquad, maxSquad, maxOverseas, aiBots, poolMode, isPublic, teamCount },
     participants: {},      // sessionId -> { sessionId, socketId, name, teamId, online, disconnectTimer }
     accounts: {},          // nameLower -> { sessionId, name, passwordHash }
     teams,
@@ -3978,7 +3984,7 @@ io.on('connection', (socket) => {
     room.ratingsPublished = false;
     room.status = 'TRADE_WINDOW';
     room.phase = 'IDLE';
-    pushSystemMsg(room, 'Demo Preview launched! All 10 franchises have sample 18-player squads — test the Trade Window, Match Sheet (11 + 4 Impact), and AI Rankings.');
+    pushSystemMsg(room, `Demo Preview launched! All ${Object.keys(room.teams).length} franchises have sample 18-player squads — test the Trade Window, Match Sheet (11 + 4 Impact), and AI Rankings.`);
     broadcastRoom(room);
     cb?.({ ok: true });
   });
@@ -4152,6 +4158,35 @@ io.on('connection', (socket) => {
     pushSystemMsg(room, `Room visibility changed to ${room.settings.isPublic ? 'PUBLIC (visible on Home Page)' : 'PRIVATE (invite code only)'}.`);
     broadcastRoom(room);
     cb?.({ ok: true, isPublic: room.settings.isPublic });
+  });
+
+  socket.on('host:setTeamCount', ({ teamCount } = {}, cb) => {
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostSessionId !== currentSessionId) return cb?.({ ok: false, error: 'Host only' });
+    if (room.status !== 'LOBBY') return cb?.({ ok: false, error: 'Team count is fixed once the auction starts' });
+    const next = normTeamCount(teamCount);
+    if (normTeamCount(room.settings.teamCount) === next) return cb?.({ ok: true, teamCount: next });
+    const keep = new Set(franchisesFor({ teamCount: next }).map(f => f.id));
+    if (next === 8) {
+      const claimed = Object.values(room.teams).filter(t => !keep.has(t.id) && t.ownerSessionId);
+      if (claimed.length) {
+        return cb?.({ ok: false, error: `${claimed.map(t => t.id).join(' and ')} ${claimed.length > 1 ? 'are' : 'is'} already claimed. Ask ${claimed.length > 1 ? 'those managers' : 'that manager'} to pick another team first.` });
+      }
+    }
+    const purse = room.settings.purseCr * 100;
+    const teams = {};
+    franchisesFor({ teamCount: next }).forEach(f => {
+      teams[f.id] = room.teams[f.id] || {
+        ...f, ownerSessionId: null, ownerName: null, ownerPicture: null, ownerTagline: '', online: false, isBot: false,
+        purseLakhs: purse, startingPurseLakhs: purse, squad: [], selectedXI: [], selectedImpactSubs: [],
+        bowlingPlan: { powerplay: [], middle: [], death: [] }, captain: null, xiLocked: false
+      };
+    });
+    room.teams = teams;
+    room.settings.teamCount = next;
+    pushSystemMsg(room, next === 8 ? 'This room now plays with the classic 8 franchises (no GT or LSG).' : 'This room now plays with all 10 franchises.');
+    broadcastRoom(room);
+    cb?.({ ok: true, teamCount: next });
   });
 
   socket.on('host:skip', () => {

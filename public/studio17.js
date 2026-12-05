@@ -1457,11 +1457,11 @@
     sec.classList.toggle('hidden', !sd);
     if (!sd) return;
     const list = r.rankings;
-    $('stSeasonMode').textContent = sd.ipl ? `${sd.rows[0].games} games each · ${SEASON_SIMS.toLocaleString('en-IN')} simulated seasons` : `Home and away · ${SEASON_SIMS.toLocaleString('en-IN')} simulated seasons`;
+    $('stSeasonMode').textContent = `${sd.ipl ? '' : 'Home and away · '}${sd.rows[0].games} games each · ${SEASON_SIMS.toLocaleString('en-IN')} simulated seasons`;
     $('stSeasonLead').textContent = seasonLead(sd);
     $('stSeasonTable').innerHTML = seasonTableHtml(sd, list);
     bindHeatTips($('stSeasonTable'));
-    $('stSeasonNote').textContent = `${sd.ipl ? 'Groups are snake-seeded from the overall standings. Each side plays its group twice, the other group once and its mirror team twice. ' : ''}Each match goes to the higher-rated side with a probability set by the gap in overall rating: a 5-point edge wins about 62% of the time. The top four play Qualifier 1, the Eliminator, Qualifier 2 and the Final.`;
+    $('stSeasonNote').textContent = `${sd.ipl ? 'Groups are snake-seeded from the overall standings. Each side plays its group twice, the other group once and its mirror team twice. ' : `All ${sd.n} sides play each other home and away. `}Each match goes to the higher-rated side with a probability set by the gap in overall rating: a 5-point edge wins about 62% of the time. The top four play Qualifier 1, the Eliminator, Qualifier 2 and the Final.`;
   }
 
   function seasonPlainText(r, sd) {
