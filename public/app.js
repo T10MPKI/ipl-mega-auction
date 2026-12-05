@@ -1196,7 +1196,9 @@ function renderAll() {
   $('viewAuth').classList.add('hidden');
   $('viewLanding').classList.add('hidden');
   $('viewLobby').classList.toggle('hidden', state.status !== 'LOBBY');
-  const inArena = (state.status === 'LIVE' || state.status === 'PAUSED');
+  // In the break after a set, a manager can step out of the arena into the trade desk.
+  const midTrades = typeof window.midTradeView === 'function' && window.midTradeView();
+  const inArena = (state.status === 'LIVE' || state.status === 'PAUSED') && !midTrades;
   const wasInArena = document.body.classList.contains('in-live-arena');
   document.body.classList.toggle('in-live-arena', inArena);
   if (inArena && !wasInArena) {
@@ -1210,7 +1212,7 @@ function renderAll() {
   $('viewArena').setAttribute('data-mview', activeMobileView);
   $('mobileBottomNav')?.classList.toggle('hidden', !inArena);
   $('viewAccelNominate').classList.toggle('hidden', state.status !== 'ACCEL_NOMINATE');
-  $('viewTrades').classList.toggle('hidden', state.status !== 'TRADE_WINDOW');
+  $('viewTrades').classList.toggle('hidden', !(state.status === 'TRADE_WINDOW' || midTrades));
   $('viewSelectXI').classList.toggle('hidden', state.status !== 'SELECT_XI');
   $('viewRatings').classList.toggle('hidden', state.status !== 'ENDED');
 

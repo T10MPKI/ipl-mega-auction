@@ -2300,7 +2300,8 @@ function openAcceleratedNominations(room) {
 // ---------- Host picks the next set ----------
 // When a set finishes, the auction pauses on a set break and the host chooses which remaining set
 // comes next. If the host has not picked within SET_BREAK_SEC, the next set in order starts.
-const SET_BREAK_SEC = Number(process.env.SET_BREAK_SEC) || 60;
+const SET_BREAK_SEC = Number(process.env.SET_BREAK_SEC) || 90;
+const SET_BREAK_OFFER_SEC = Math.min(30, SET_BREAK_SEC); // a new trade offer leaves at least this long to answer it
 
 function remainingSets(room) {
   const rest = (room.queue || []).slice(room.currentIndex + 1);
@@ -2349,17 +2350,17 @@ function shouldBreakForSet(room) {
   return new Set(room.queue.slice(room.currentIndex).map(p => p.set)).size >= 2;
 }
 
-function armSetBreak(room) {
+function armSetBreak(room, sec = SET_BREAK_SEC) {
   if (room.setBreakTimeout) clearTimeout(room.setBreakTimeout);
   room.setBreakTimeout = null;
   if (room.phase !== 'SET_BREAK' || !room.setBreak) return;
   if (room.status !== 'LIVE') { room.setBreak.deadline = null; return; }
-  room.setBreak.deadline = Date.now() + SET_BREAK_SEC * 1000;
+  room.setBreak.deadline = Date.now() + sec * 1000;
   room.setBreakTimeout = setTimeout(() => {
     if (room.phase !== 'SET_BREAK' || room.status !== 'LIVE') return;
     const next = remainingSets(room)[0];
     if (next) startChosenSet(room, next.set, true);
-  }, SET_BREAK_SEC * 1000);
+  }, sec * 1000);
 }
 
 function enterSetBreak(room) {
@@ -2369,7 +2370,7 @@ function enterSetBreak(room) {
   room.currentPlayer = null;
   room.setBreak = { completedSet: done, deadline: null };
   const host = room.participants?.[room.hostSessionId];
-  pushSystemMsg(room, `${SET_NAMES[done] || 'Set ' + done} is complete. ${host?.name || 'The host'} is choosing the next set.`);
+  pushSystemMsg(room, `${SET_NAMES[done] || 'Set ' + done} is complete. ${host?.name || 'The host'} is choosing the next set. Trading is open until it starts.`);
   armSetBreak(room);
   broadcastRoom(room);
 }
@@ -2378,6 +2379,10 @@ function clearSetBreak(room) {
   if (room.setBreakTimeout) clearTimeout(room.setBreakTimeout);
   room.setBreakTimeout = null;
   room.setBreak = null;
+  // Set-break trading closes with the break: offers nobody answered lapse.
+  const lapsed = (room.trades || []).filter(t => t.status === 'PENDING');
+  lapsed.forEach(t => { t.status = 'EXPIRED'; });
+  if (lapsed.length) pushSystemMsg(room, `${lapsed.length === 1 ? '1 pending trade offer' : `${lapsed.length} pending trade offers`} lapsed when bidding resumed.`);
 }
 
 // Move the chosen set to the front of what is left, keep every other set in its order, then open it.
@@ -3422,6 +3427,11 @@ function finishAuction(room) {
   broadcastRoom(room);
 }
 
+// Trades are open in the post-auction window and in the break after each set.
+function tradesOpen(room) {
+  return room.status === 'TRADE_WINDOW' || ((room.status === 'LIVE' || room.status === 'PAUSED') && room.phase === 'SET_BREAK');
+}
+
 function tradeIdList(single, many) {
   const raw = Array.isArray(many) && many.length ? many : (single ? [single] : []);
   return Array.from(new Set(raw.map(Number).filter(n => Number.isFinite(n) && n > 0))).slice(0, 4);
@@ -3462,8 +3472,25 @@ function validateAndExecuteTrade(room, tr, execute = false) {
 
   if (newFromSq.length > maxSq) return { ok: false, error: `${fromT.id} would go over the ${maxSq}-player cap.` };
   if (newToSq.length > maxSq) return { ok: false, error: `${toT.id} would go over the ${maxSq}-player cap.` };
-  if (newToSq.length < minReq && newToSq.length < toT.squad.length) return { ok: false, error: `${toT.id} can't drop below the ${minReq}-player minimum. Add a player to your side.` };
-  if (newFromSq.length < minReq && newFromSq.length < fromT.squad.length) return { ok: false, error: `${fromT.id} can't drop below the ${minReq}-player minimum.` };
+  if (room.status === 'TRADE_WINDOW') {
+    if (newToSq.length < minReq && newToSq.length < toT.squad.length) return { ok: false, error: `${toT.id} can't drop below the ${minReq}-player minimum. Add a player to your side.` };
+    if (newFromSq.length < minReq && newFromSq.length < fromT.squad.length) return { ok: false, error: `${fromT.id} can't drop below the ${minReq}-player minimum.` };
+  } else {
+    // Mid-auction: squads are still being built, so instead of the minimum squad each side must keep
+    // the same reserve the bidding rules use, ₹30L for every slot it still has to fill.
+    const headroom = (purse, len) => purse - Math.max(0, minReq - len) * MIN_BASE_PRICE_LAKHS;
+    const sides = [
+      [fromT, fromT.purseLakhs + askCash - cash, newFromSq.length],
+      [toT, toT.purseLakhs + cash - askCash, newToSq.length]
+    ];
+    for (const [t, purse, len] of sides) {
+      const after = headroom(purse, len);
+      if (after < 0 && after < headroom(t.purseLakhs, t.squad.length)) {
+        const slots = Math.max(0, minReq - len);
+        return { ok: false, error: `${t.id} must keep ₹${(slots * MIN_BASE_PRICE_LAKHS / 100).toFixed(2)} Cr to fill ${slots} more ${slots === 1 ? 'slot' : 'slots'}.` };
+      }
+    }
+  }
 
   const fromOS = newFromSq.filter(p => p.overseas).length;
   const toOS = newToSq.filter(p => p.overseas).length;
@@ -3635,8 +3662,8 @@ io.on('connection', (socket) => {
 
   socket.on('trade:propose', ({ toTeamId, offerPlayerId, requestPlayerId, offerPlayerIds, requestPlayerIds, cashLakhs, askCashLakhs, note }, cb) => {
     const room = rooms.get(currentRoomCode);
-    if (!room || room.status !== 'TRADE_WINDOW' || !currentSessionId) {
-      return cb?.({ ok: false, error: 'The trade window is not open.' });
+    if (!room || !tradesOpen(room) || !currentSessionId) {
+      return cb?.({ ok: false, error: room?.status === 'LIVE' ? 'Trading opens in the break after each set.' : 'The trade window is not open.' });
     }
     const fromTeamId = room.participants[currentSessionId]?.teamId;
     if (!fromTeamId) return cb?.({ ok: false, error: 'Claim a franchise to propose trades.' });
@@ -3655,6 +3682,7 @@ io.on('connection', (socket) => {
       status: 'PENDING',
       createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
     };
+    if (room.status !== 'TRADE_WINDOW') tr.afterSet = room.setBreak?.completedSet || null;
     tr.offerPlayerId = tr.offerPlayerIds[0] || null;
     tr.requestPlayerId = tr.requestPlayerIds[0] || null;
 
@@ -3686,13 +3714,17 @@ io.on('connection', (socket) => {
     }
 
     pushSystemMsg(room, `${fromTeamId} sent ${toTeamId} an offer for ${targetLabel}`);
+    // In a set break, a fresh offer always leaves the other manager time to answer it.
+    if (room.phase === 'SET_BREAK' && room.status === 'LIVE' && room.setBreak?.deadline && room.setBreak.deadline - Date.now() < SET_BREAK_OFFER_SEC * 1000) {
+      armSetBreak(room, SET_BREAK_OFFER_SEC);
+    }
     broadcastRoom(room);
     cb?.({ ok: true });
   });
 
   socket.on('trade:respond', ({ tradeId, accept }, cb) => {
     const room = rooms.get(currentRoomCode);
-    if (!room || room.status !== 'TRADE_WINDOW' || !currentSessionId) return cb?.({ ok: false, error: 'Trade Window closed.' });
+    if (!room || !tradesOpen(room) || !currentSessionId) return cb?.({ ok: false, error: room?.status === 'LIVE' ? 'Bidding has resumed, so this offer has lapsed.' : 'Trade Window closed.' });
     const myTeamId = room.participants[currentSessionId]?.teamId;
     const tr = room.trades.find(t => t.id === tradeId && t.status === 'PENDING');
     if (!tr) return cb?.({ ok: false, error: 'Trade offer no longer pending.' });

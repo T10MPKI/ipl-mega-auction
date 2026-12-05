@@ -55,6 +55,13 @@
      TRADE DESK
   --------------------------------------------------------------------------- */
   const TD = { partner: null, give: new Set(), get: new Set(), dir: 'pay', roleGive: 'ALL', roleGet: 'ALL' };
+  // Trading also opens in the break after each set. Until the auction ends, the minimum squad does not
+  // apply; each side keeps ₹30L for every slot it still has to fill, the same reserve bidding uses.
+  const RESERVE_PER_SLOT = 30;
+  const inSetBreak = () => Boolean(state?.setBreak) && (state.status === 'LIVE' || state.status === 'PAUSED');
+  const midAuctionTrades = () => Boolean(state) && state.status !== 'TRADE_WINDOW';
+  let midTradeOpen = false;
+  window.midTradeView = () => midTradeOpen && inSetBreak();
   if (activeTradeFilter === 'ALL') activeTradeFilter = 'INBOX';
 
   function tdCash() { return Math.max(0, Math.round(Number($('tradeCashLakhs')?.value) || 0)); }
@@ -87,7 +94,7 @@
       </div>
       <div class="td-me-meters">
         ${meter('Purse left', myTeam.purseLakhs, start, { text: cr(myTeam.purseLakhs) })}
-        ${meter('Squad', myTeam.squad.length, s.maxSquad || 25, { mark: minSq, warn: myTeam.squad.length < minSq })}
+        ${meter('Squad', myTeam.squad.length, s.maxSquad || 25, { mark: minSq, warn: !midAuctionTrades() && myTeam.squad.length < minSq })}
         ${meter('Overseas', myTeam.overseasCount, s.maxOverseas || 8)}
       </div>`;
   }
@@ -95,7 +102,7 @@
   function renderPartners(myId) {
     const bar = $('tradeTeamQuickBar');
     if (!bar) return [];
-    const others = Object.values(state.teams).filter(t => t.id !== myId && t.squad.length > 0);
+    const others = Object.values(state.teams).filter(t => t.id !== myId && (t.squad.length > 0 || midAuctionTrades()));
     if (!TD.partner || !others.some(t => t.id === TD.partner)) {
       TD.partner = others[0]?.id || null;
       TD.get.clear();
@@ -153,7 +160,8 @@
     if (!listEl) return;
     if (!team) { listEl.innerHTML = '<p class="td-empty">Pick a trade partner first.</p>'; return; }
     const rows = [...team.squad].sort(byRoleThenOvr).filter(p => role === 'ALL' || p.role === role);
-    listEl.innerHTML = rows.map(p => playerRow(p, set.has(p.id), side)).join('') || '<p class="td-empty">No players in this role.</p>';
+    listEl.innerHTML = rows.map(p => playerRow(p, set.has(p.id), side)).join('')
+      || `<p class="td-empty">${team.squad.length ? 'No players in this role.' : side === 'get' ? `${team.id} has no players yet. You can still sell them one for cash.` : 'You have no players yet. You can still buy one for cash.'}</p>`;
     listEl.classList.toggle('is-disabled', Boolean(disabled));
     listEl.querySelectorAll('.td-prow').forEach(b => {
       b.onclick = () => {
@@ -192,13 +200,22 @@
     if (ask > other.purseLakhs) issues.push(`${other.id} only has ${cr(other.purseLakhs)}.`);
     if (mySq > maxSq) issues.push(`You would have ${mySq} players (max ${maxSq}).`);
     if (theirSq > maxSq) issues.push(`${other.id} would have ${theirSq} players (max ${maxSq}).`);
-    if (theirSq < minReq && theirSq < other.squad.length) issues.push(`${other.id} would drop below ${minReq} players.`);
-    if (mySq < minReq && mySq < myTeam.squad.length) issues.push(`You would drop below ${minReq} players.`);
+    const mid = midAuctionTrades();
+    const reserve = (len) => Math.max(0, minReq - len) * RESERVE_PER_SLOT;
+    const headOk = (purse, len, team) => { const h = purse - reserve(len); return h >= 0 || h >= team.purseLakhs - reserve(team.squad.length); };
+    const myMinOk = mid || !(mySq < minReq && mySq < myTeam.squad.length);
+    const theirMinOk = mid || !(theirSq < minReq && theirSq < other.squad.length);
+    const myPurseOk = myPurse >= 0 && (!mid || headOk(myPurse, mySq, myTeam));
+    const theirPurseOk = theirPurse >= 0 && (!mid || headOk(theirPurse, theirSq, other));
+    if (!theirMinOk) issues.push(`${other.id} would drop below ${minReq} players.`);
+    if (!myMinOk) issues.push(`You would drop below ${minReq} players.`);
+    if (mid && myPurse >= 0 && !myPurseOk) issues.push(`You must keep ${cr(reserve(mySq))} to fill ${plural(minReq - mySq, 'more slot')}.`);
+    if (mid && theirPurse >= 0 && !theirPurseOk) issues.push(`${other.id} must keep ${cr(reserve(theirSq))} to fill ${plural(minReq - theirSq, 'more slot')}.`);
     if (myOS > maxOS && myOS > myTeam.overseasCount) issues.push(`You would have ${myOS} overseas (max ${maxOS}).`);
     if (theirOS > maxOS && theirOS > other.overseasCount) issues.push(`${other.id} would have ${theirOS} overseas (max ${maxOS}).`);
     const giveVal = give.reduce((a, p) => a + playerValue(p), 0) + pay;
     const getVal = get.reduce((a, p) => a + playerValue(p), 0) + ask;
-    return { give, get, pay, ask, mySq, theirSq, myOS, theirOS, myPurse, theirPurse, minReq, maxSq, maxOS, issues, giveVal, getVal };
+    return { give, get, pay, ask, mySq, theirSq, myOS, theirOS, myPurse, theirPurse, minReq, maxSq, maxOS, issues, giveVal, getVal, myMinOk, theirMinOk, myPurseOk, theirPurseOk };
   }
 
   function sideChips(players, cashAmt) {
@@ -246,14 +263,14 @@
       <div class="td-checks">
         <ul>
           <li class="td-checks-title">${myTeam.id} after</li>
-          ${chk('Purse', sim.myPurse >= 0, cr(sim.myPurse))}
-          ${chk('Squad', sim.mySq <= sim.maxSq && !(sim.mySq < sim.minReq && sim.mySq < myTeam.squad.length), `${sim.mySq}/${sim.maxSq}`)}
+          ${chk('Purse', sim.myPurseOk, cr(sim.myPurse))}
+          ${chk('Squad', sim.mySq <= sim.maxSq && sim.myMinOk, `${sim.mySq}/${sim.maxSq}`)}
           ${chk('Overseas', !(sim.myOS > sim.maxOS && sim.myOS > myTeam.overseasCount), `${sim.myOS}/${sim.maxOS}`)}
         </ul>
         <ul>
           <li class="td-checks-title">${other.id} after</li>
-          ${chk('Purse', sim.theirPurse >= 0, cr(sim.theirPurse))}
-          ${chk('Squad', sim.theirSq <= sim.maxSq && !(sim.theirSq < sim.minReq && sim.theirSq < other.squad.length), `${sim.theirSq}/${sim.maxSq}`)}
+          ${chk('Purse', sim.theirPurseOk, cr(sim.theirPurse))}
+          ${chk('Squad', sim.theirSq <= sim.maxSq && sim.theirMinOk, `${sim.theirSq}/${sim.maxSq}`)}
           ${chk('Overseas', !(sim.theirOS > sim.maxOS && sim.theirOS > other.overseasCount), `${sim.theirOS}/${sim.maxOS}`)}
         </ul>
       </div>
@@ -316,7 +333,7 @@
           </div>
           ${tr.note ? `<p class="td-offer-note">&ldquo;${escapeHtml(tr.note)}&rdquo;</p>` : ''}
           <footer>
-            <span class="td-offer-time mono">${escapeHtml(tr.completedAt || tr.createdAt || '')}</span>
+            <span class="td-offer-time mono">${tr.afterSet ? `<span class="td-offer-when">After Set ${tr.afterSet}</span>` : ''}${escapeHtml(tr.completedAt || tr.createdAt || '')}</span>
             ${incoming ? `
               <div class="td-offer-actions">
                 <button type="button" class="btn btn-ghost btn-xs" data-act="decline" data-id="${tr.id}">Decline</button>
@@ -355,8 +372,30 @@
     showToast('Their offer is loaded. Adjust it and send it back.', 'info');
   }
 
+  const TRADE_HEAD_DEFAULT = {
+    eyebrow: $('tradeWindowEyebrow')?.innerHTML || '',
+    sub: $('tradeWindowSub')?.textContent || '',
+    note: $('tradeRulesNote')?.textContent || ''
+  };
+  function syncTradeHeader() {
+    const mid = midAuctionTrades();
+    const sb = state.setBreak;
+    $('viewTrades')?.classList.toggle('td-midbreak', mid);
+    $('midTradeCtrls')?.classList.toggle('hidden', !mid);
+    if (mid) $('hostTradeCtrls')?.classList.add('hidden');
+    if ($('tradeWindowEyebrow')) $('tradeWindowEyebrow').innerHTML = mid ? `Set break &middot; ${escapeHtml(sb?.completedName || 'Set')} done` : TRADE_HEAD_DEFAULT.eyebrow;
+    if ($('tradeWindowSub')) $('tradeWindowSub').textContent = mid
+      ? 'Deals done now count straight away. Offers nobody answers lapse when bidding resumes, and a new offer always leaves at least 30 seconds to answer it.'
+      : TRADE_HEAD_DEFAULT.sub;
+    if ($('tradeRulesNote')) $('tradeRulesNote').textContent = mid
+      ? `Tap a franchise to open its squad. The ${Math.max(18, state.settings.minSquad || 18)}-player minimum waits until the auction ends; until then each side keeps ₹30L for every slot it still has to fill.`
+      : TRADE_HEAD_DEFAULT.note;
+    if ($('btnBackToAuction')) $('btnBackToAuction').textContent = isHost() ? 'Pick the next set' : 'Back to the auction';
+  }
+
   window.renderTradeWindow = function renderTradeWindowV17() {
     if (!state) return;
+    syncTradeHeader();
     const myId = myTeamId();
     const myTeam = myId ? state.teams[myId] : null;
     renderMyStrip(myTeam);
@@ -2186,6 +2225,15 @@
   }
 
   function setBreakTick() {
+    const mt = document.getElementById('midTradeClock');
+    if (mt) {
+      const live = state?.setBreak && state.status === 'LIVE' && setBreakEndsAt;
+      const left = live ? Math.max(0, Math.round((setBreakEndsAt - Date.now()) / 1000)) : 0;
+      mt.textContent = !state?.setBreak ? '' : state.status === 'PAUSED' ? 'Paused' : live ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
+      mt.closest('.mt-clock')?.classList.toggle('soon', Boolean(live) && left <= 10);
+      const lbl = document.getElementById('midTradeClockLbl');
+      if (lbl) lbl.textContent = state?.status === 'PAUSED' ? 'Auction' : 'Next set in';
+    }
     const el = document.getElementById('setBreakClock');
     if (!el) return;
     if (!state?.setBreak || state.status !== 'LIVE' || !setBreakEndsAt) {
@@ -2254,6 +2302,7 @@
             ${s.topBuy ? `<span class="sb-top">Top buy ${crest(s.topBuy.teamId)}<b>${escapeHtml(s.topBuy.name)}</b> <span class="mono">${cr(s.topBuy.price)}</span></span>` : ''}
           </div>
         </div>
+        <div class="sb-trade" id="sbTrade"></div>
         <p class="sb-lead">${host
           ? `Pick the set to auction next. ${plural(sb.options.length, 'set')} left.`
           : `${escapeHtml(hostName)} is picking the next set. ${plural(sb.options.length, 'set')} left.`}</p>
@@ -2279,8 +2328,64 @@
         };
       });
     }
+    renderSetBreakTrades();
     if (!setBreakClock) setBreakClock = setInterval(setBreakTick, 500);
     setBreakTick();
+  }
+
+  /* Trading in the set break: a bar in the break panel opens the trade desk, and new offers raise a toast. */
+  function renderSetBreakTrades() {
+    const box = $('sbTrade');
+    if (!box) return;
+    const myId = myTeamId();
+    const set = state.setBreak?.completedSet;
+    const trades = (state.trades || []).filter(t => t.afterSet === set);
+    const inbox = trades.filter(t => t.status === 'PENDING' && t.toTeam === myId).length;
+    const done = trades.filter(t => t.status === 'ACCEPTED').length;
+    const key = JSON.stringify([myId, set, inbox, done]);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    const sub = myId
+      ? (inbox ? `${plural(inbox, 'offer')} waiting for you.` : 'Swap players or cash with any franchise before the next set starts.')
+      : 'Managers can swap players and cash until the next set starts.';
+    box.innerHTML = `
+      <span class="sb-trade-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/></svg></span>
+      <span class="sb-trade-txt"><strong>Trading is open</strong><span>${sub}${done ? ` ${plural(done, 'deal')} done this break.` : ''}</span></span>
+      <button type="button" class="btn ${inbox ? 'btn-primary' : 'btn-secondary'} btn-sm" id="btnOpenMidTrades">${myId ? 'Open trades' : 'See trades'}${inbox ? ` <span class="td-count">${inbox}</span>` : ''}</button>`;
+    $('btnOpenMidTrades').onclick = () => openMidTrades(inbox ? 'INBOX' : null);
+  }
+
+  function openMidTrades(filter) {
+    if (!inSetBreak()) return;
+    midTradeOpen = true;
+    if (filter) activeTradeFilter = filter;
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+  function closeMidTrades() {
+    midTradeOpen = false;
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+  $('btnBackToAuction')?.addEventListener('click', closeMidTrades);
+
+  let seenOffers = null;
+  function syncMidTrades() {
+    if (midTradeOpen && !inSetBreak()) {
+      midTradeOpen = false;
+      showToast('Bidding is back on, so set-break trading has closed.', 'info');
+      renderAll();
+      return;
+    }
+    if (window.midTradeView()) renderTradeWindow();
+    // Toast new offers to me while I'm on the auction screen
+    const myId = myTeamId();
+    const incoming = (state.trades || []).filter(t => t.status === 'PENDING' && t.toTeam === myId);
+    if (!seenOffers) { seenOffers = new Set(incoming.map(t => t.id)); return; }
+    incoming.filter(t => !seenOffers.has(t.id)).forEach(t => {
+      seenOffers.add(t.id);
+      if (!window.midTradeView()) showToast(`${t.fromTeam} sent you a trade offer. Tap Open trades to answer it.`, 'info');
+    });
   }
 
   if (typeof window.renderArena === 'function') {
@@ -2288,6 +2393,7 @@
     window.renderArena = function renderArenaV17() {
       baseRenderArena();
       renderSetBreak();
+      syncMidTrades();
     };
   }
 })();
