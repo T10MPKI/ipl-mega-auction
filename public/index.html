@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=17.5" />
+  <link rel="stylesheet" href="/style.css?v=17.6" />
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -335,12 +335,22 @@
 
             <div class="form-row">
               <div class="form-group">
+                <label for="createTeams">Teams</label>
+                <select id="createTeams">
+                  <option value="10" selected>10 teams</option>
+                  <option value="8">8 teams (classic)</option>
+                </select>
+              </div>
+              <div class="form-group">
                 <label for="createMinSquad">Minimum Squad</label>
                 <select id="createMinSquad">
                   <option value="18" selected>18 Players (IPL Standard)</option>
                   <option value="20">20 Players</option>
                 </select>
               </div>
+            </div>
+
+            <div class="form-row">
               <div class="form-group">
                 <label for="createVisibility">Room Privacy</label>
                 <select id="createVisibility">
@@ -348,13 +358,13 @@
                   <option value="private">Private (Invite Code Only)</option>
                 </select>
               </div>
-            </div>
-
-            <div class="form-group" style="margin-top:2px;">
-              <label class="toggle-row" style="margin:4px 0;">
-                <input id="createBots" type="checkbox" checked />
-                <span>AI managers for open teams</span>
-              </label>
+              <div class="form-group">
+                <span class="form-label-like" aria-hidden="true">Open teams</span>
+                <label class="toggle-row create-bots-row">
+                  <input id="createBots" type="checkbox" checked />
+                  <span>Run by AI managers</span>
+                </label>
+              </div>
             </div>
 
             <button id="btnCreateRoom" class="btn btn-primary btn-lg btn-full">Open the room</button>
@@ -459,12 +469,16 @@
     <div class="section-header-bar">
       <div>
         <span class="eyebrow-pill" id="lobbyModeBadge">Franchise Selection</span>
-        <h2 class="section-title">Claim your franchise. <em>Ten paddles, one trophy.</em></h2>
+        <h2 class="section-title">Claim your franchise. <em id="lobbyPaddles">Ten paddles, one trophy.</em></h2>
         <p class="muted" id="lobbyModeSub">Pick a franchise to bid for. Any team nobody claims is run by an AI manager.</p>
       </div>
       <div class="lobby-actions">
         <button class="btn btn-secondary" onclick="openRulesModal()">Rules</button>
         <div id="hostLobbyControls" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div class="seg-teams" role="group" aria-label="Number of teams">
+            <button type="button" class="seg-teams-btn" data-teams="10">10 teams</button>
+            <button type="button" class="seg-teams-btn" data-teams="8">8 teams</button>
+          </div>
           <button id="btnToggleVisibility" class="btn btn-secondary">Room: Public</button>
           <button id="btnPreviewDemo" class="btn btn-outline">Preview Post-Auction</button>
           <button id="btnStartAuction" class="btn btn-primary">Start the auction &rarr;</button>
@@ -473,6 +487,7 @@
     </div>
 
     <div class="rules-strip">
+      <div class="rule-pill">Teams <strong id="lobbyTeams">10</strong></div>
       <div class="rule-pill">Visibility <strong id="lobbyVisibility">Public</strong></div>
       <div class="rule-pill">Pool <strong>All 344 Players Unlocked</strong></div>
       <div class="rule-pill">Purse <strong id="lobbyPurse">₹120 Cr</strong></div>
@@ -1043,7 +1058,7 @@
   <circle cx="24" cy="20.5" r="10" fill="#fff"/>
   <path d="M14.9 18.6c4.6 2.6 13.6 2.6 18.2 0M14.9 22.4c4.6 2.6 13.6 2.6 18.2 0" stroke="#0b3fae" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1.6 1.9"/>
   <rect x="22" y="30" width="4" height="10.5" rx="2" fill="#fff"/>
-</svg> <span>IPL Auction Studio <strong>v17.5</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
+</svg> <span>IPL Auction Studio <strong>v17.6</strong> &middot; Designed &amp; Developed by <strong>T-10MPKI</strong></span></span>
       <span class="footer-links">
         <button type="button" class="link-btn tiny" onclick="openTermsModal(false)">Terms &amp; Conditions</button>
         <span>&middot;</span>
@@ -1179,7 +1194,7 @@
       </div>
       <div class="modal-body rules-body">
         <ol class="how-it-works" aria-label="How it works">
-          <li><span class="hiw-ico" style="--c:#0a62d6"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><strong>Claim a team</strong><p>Pick one of ten franchises in the lobby. Unclaimed teams are run by AI.</p></li>
+          <li><span class="hiw-ico" style="--c:#0a62d6"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><strong>Claim a team</strong><p>Play with all ten franchises or the classic eight. Unclaimed teams are run by AI.</p></li>
           <li><span class="hiw-ico" style="--c:#c2510a"><svg viewBox="0 0 24 24"><path d="m14.5 12.5-8 8a2.12 2.12 0 0 1-3-3l8-8"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg></span><strong>Bid live</strong><p>Players come up set by set. Every bid resets the clock; the hammer falls at zero.</p></li>
           <li><span class="hiw-ico" style="--c:#6b3fe0"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/></svg></span><strong>Trade</strong><p>Swap up to four players a side, add cash either way, counter offers.</p></li>
           <li><span class="hiw-ico" style="--c:#1f8a3e"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span><strong>Match sheet</strong><p>Eleven in batting order, captain and vice-captain, four impact subs, bowling plan.</p></li>
@@ -1470,8 +1485,8 @@
 
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="/app.js?v=17.5"></script>
-  <script src="/captaincy.js?v=17.5"></script>
-  <script src="/studio17.js?v=17.5"></script>
+  <script src="/app.js?v=17.6"></script>
+  <script src="/captaincy.js?v=17.6"></script>
+  <script src="/studio17.js?v=17.6"></script>
 </body>
 </html>

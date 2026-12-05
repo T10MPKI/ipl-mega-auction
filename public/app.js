@@ -825,7 +825,8 @@ $('btnCreateRoom').onclick = () => {
     minSquad: Number($('createMinSquad').value) || 18,
     poolMode: $('createPool').value,
     aiBots: $('createBots').checked,
-    isPublic: ($('createVisibility')?.value || 'public') === 'public'
+    isPublic: ($('createVisibility')?.value || 'public') === 'public',
+    teamCount: Number($('createTeams')?.value) === 8 ? 8 : 10
   };
   socket.emit('room:create', { token: AUTH_TOKEN, name, settings }, (res) => {
     if (!res?.ok) {
@@ -1223,6 +1224,14 @@ function renderAll() {
     $('lobbyPurse').textContent = `₹${state.settings.purseCr} Cr`;
     $('lobbyTimer').textContent = `${state.settings.timerSec}s`;
     $('lobbySquad').textContent = `${state.settings.minSquad}–${state.settings.maxSquad}`;
+    const teamCount = Object.keys(state.teams || {}).length;
+    if ($('lobbyTeams')) $('lobbyTeams').textContent = teamCount === 8 ? '8 · classic' : String(teamCount);
+    if ($('lobbyPaddles')) $('lobbyPaddles').textContent = `${teamCount === 8 ? 'Eight' : 'Ten'} paddles, one trophy.`;
+    document.querySelectorAll('.seg-teams-btn').forEach(b => {
+      const on = Number(b.dataset.teams) === teamCount;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
     renderLobby();
   } else if (state.status === 'LIVE' || state.status === 'PAUSED') {
     $('hostControlsBar').classList.toggle('hidden', !isHost);
@@ -1278,6 +1287,7 @@ function renderLobby() {
 
   const grid = $('franchiseGrid');
   grid.innerHTML = '';
+  grid.dataset.count = String(Object.keys(state.teams || {}).length);
   if (!grid.dataset.revealed) {
     grid.dataset.revealed = '1';
     grid.classList.add('stagger-in');
@@ -3010,6 +3020,16 @@ function updateAuctioneerCommentary() {
 // ============================================================================
 // v10.6 PUBLIC / PRIVATE ROOMS & LIVE PUBLIC ROOMS DIRECTORY
 // ============================================================================
+document.querySelectorAll('.seg-teams-btn').forEach(btn => btn.addEventListener('click', () => {
+  if (!state || state.status !== 'LOBBY') return;
+  const teamCount = Number(btn.dataset.teams);
+  if (Object.keys(state.teams || {}).length === teamCount) return;
+  socket.emit('host:setTeamCount', { teamCount }, (res) => {
+    if (!res?.ok) return showToast(res?.error || 'Could not change the number of teams.', 'err');
+    showToast(res.teamCount === 8 ? 'Playing with the classic 8 franchises.' : 'Playing with all 10 franchises.', 'ok');
+  });
+}));
+
 $('btnToggleVisibility')?.addEventListener('click', () => {
   if (!state) return;
   const nextPub = !(state.settings.isPublic !== false);
@@ -3058,7 +3078,7 @@ async function loadPublicRooms() {
             <p class="tiny muted">${rm.currentPlayer ? `On block: ${escapeHtml(rm.currentPlayer)} · ${rm.soldCount} sold` : `${rm.openTeams} open franchises · ₹${rm.purseCr} Cr · ${rm.timerSec}s · ${poolLbl}`}</p>
           </div>
           <div class="prc-foot">
-            <span class="prc-players mono">${rm.onlineHumans} online · ${rm.claimedTeams}/10 claimed</span>
+            <span class="prc-players mono">${rm.onlineHumans} online · ${rm.claimedTeams}/${rm.teamCount || 10} claimed</span>
             <button type="button" class="btn btn-primary btn-xs" onclick="joinPublicRoom('${rm.code}')">Join &rsaquo;</button>
           </div>
         </div>
